@@ -32,6 +32,15 @@ class AccommodationType extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('gallery')->useDisk(config('media-library.disk_name'))->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+        $this->addMediaCollection('header')->useDisk(config('media-library.disk_name'))->singleFile()->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /**
+     * The wide banner at the top of the room page: the header photo, or the first gallery photo.
+     */
+    public function headerImageUrl(): ?string
+    {
+        return $this->imageUrl('header', 'hero') ?? $this->imageUrl('gallery', 'hero');
     }
 
     /**

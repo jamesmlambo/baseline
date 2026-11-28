@@ -84,6 +84,7 @@ class BookQuotation
                 createdBy: $by,
                 additionalRooms: $rooms,
                 chargeLines: $this->serviceLines($items['services'] ?? []),
+                discount: $locked->discount(),
             ));
 
             $locked->forceFill(['booking_id' => $booking->id])->save();
@@ -104,10 +105,13 @@ class BookQuotation
         }
 
         try {
-            $current = QuoteBuilder::total($this->quotes->linesForItems($quotation->items));
+            $subtotal = QuoteBuilder::total($this->quotes->linesForItems($quotation->items));
         } catch (InvalidArgumentException) {
             return null;
         }
+
+        // The quote's discount applies to the booking too.
+        $current = $subtotal->subtract($quotation->discount()?->amountOff($subtotal) ?? Money::zero());
 
         return $current->equals($quotation->total_cents) ? null : $current;
     }

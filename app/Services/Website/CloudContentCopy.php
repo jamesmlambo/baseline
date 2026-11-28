@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 /**
  * Copies website room content from one database to another (the laptop to the Laravel Cloud
  * staging site): amenities (by name), room types (by slug), their rooms (by code), ticked
- * amenities and gallery photos with their website sizes. Bookings, guests, payments and users
+ * amenities, and header and gallery photos with their website sizes. Bookings, guests, payments and users
  * are never touched. Running it again only adds what is missing and updates what changed.
  */
 final class CloudContentCopy
@@ -167,7 +167,7 @@ final class CloudContentCopy
     {
         $uploads = [];
 
-        foreach ($this->source->table('media')->where('model_type', self::TYPE_MODEL)->where('model_id', $type->id)->where('collection_name', 'gallery')->orderBy('order_column')->get() as $media) {
+        foreach ($this->source->table('media')->where('model_type', self::TYPE_MODEL)->where('model_id', $type->id)->whereIn('collection_name', ['header', 'gallery'])->orderBy('collection_name')->orderBy('order_column')->get() as $media) {
             if ($media->disk !== 'public') {
                 $this->note("    ! photo {$media->file_name} is not on the public disk, skipped");
 
@@ -176,16 +176,21 @@ final class CloudContentCopy
 
             $exists = $targetTypeId !== 0 && $this->target->table('media')
                 ->where('model_type', self::TYPE_MODEL)->where('model_id', $targetTypeId)
-                ->where('collection_name', 'gallery')->where('file_name', $media->file_name)->exists();
+                ->where('collection_name', $media->collection_name)->where('file_name', $media->file_name)->exists();
 
             if ($exists) {
                 continue;
             }
 
-            $this->note("    + photo {$media->file_name}");
+            $this->note('    + '.($media->collection_name === 'header' ? 'header photo' : 'photo')." {$media->file_name}");
             $this->counts['photos']++;
 
             if ($apply) {
+                // A room type has one header photo: a new one replaces the old.
+                if ($media->collection_name === 'header') {
+                    $this->target->table('media')->where('model_type', self::TYPE_MODEL)->where('model_id', $targetTypeId)->where('collection_name', 'header')->delete();
+                }
+
                 $row = collect((array) $media)->except(['id', 'uuid', 'model_id', 'created_at', 'updated_at'])->all();
                 $uploads[] = [(int) $media->id, (int) $this->target->table('media')->insertGetId($row + ['uuid' => (string) Str::uuid(), 'model_id' => $targetTypeId, 'created_at' => now(), 'updated_at' => now()])];
             }

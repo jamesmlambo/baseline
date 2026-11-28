@@ -56,6 +56,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | PAY-08 / DEC-06 | Dual-approval refunds | Tested (code + DB) | `RefundWorkflow`, CHECK | `PaymentsTest`, `FinanceAdminTest` |
 | PAY-09 | No card data stored | Implemented (hosted page only) | Gateway design | — |
 | PAY-10 | Exceptions queue, reconciliation | Partly: exceptions queue built; reconciliation CSV export NOT built (final verification) | Payments screen | `PaymentsTest` |
+| PAY-11 | Discounts on invoices and quotations (percentage or amount, before VAT; carried into bookings from quotes) — client request 28 Nov 2026 | Tested | `Discount`, `DiscountFields`, `DocumentIssuer::amounts`, `IssueBookingInvoice`, `CreateReservation` | `DiscountsTest` |
 | PEND-02 | Late EFT path | Tested | `ReinstateBooking`, exception flag | `PaymentsTest` |
 | PEND-06 | Owner-only overrides | Tested | `BookingPolicy::confirmWithoutPayment` | `FinanceAdminTest` |
 | WA-04/05 | Unpaid invoice, confirm on verified payment | Tested (WhatsApp sending in M6) | Mails, `PaymentLedger` | `OnlineBookingTest` |

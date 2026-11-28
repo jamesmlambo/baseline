@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Quotations;
 
+use App\Filament\Forms\DiscountFields;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\Invoices\EmailHistory;
 use App\Filament\Resources\Invoices\InvoiceActions;
@@ -137,6 +138,7 @@ class QuotationResource extends Resource
                             TextInput::make('sessions')->integer()->minValue(1)->default(1)->required(),
                         ]),
                 ]),
+            DiscountFields::section(),
             Section::make('Quotation')
                 ->columns(2)
                 ->schema([
@@ -238,6 +240,13 @@ class QuotationResource extends Resource
                             TextEntry::make('quantity')->formatStateUsing(fn ($state): string => rtrim(rtrim((string) $state, '0'), '.')),
                             TextEntry::make('total_cents')->label('Amount')->formatStateUsing(fn (Money $state): string => $state->format()),
                         ]),
+                    TextEntry::make('subtotal_cents')->label('Subtotal')->formatStateUsing(fn (Money $state): string => $state->format())
+                        ->visible(fn (Quotation $record): bool => $record->hasDiscount()),
+                    TextEntry::make('discount_cents')
+                        ->label(fn (Quotation $record): string => $record->discountLabel())
+                        ->formatStateUsing(fn (Money $state): string => '− '.$state->format())
+                        ->color('success')
+                        ->visible(fn (Quotation $record): bool => $record->hasDiscount()),
                     TextEntry::make('total_cents')->label('Total')->formatStateUsing(fn (Money $state): string => $state->format())->weight('bold'),
                 ]),
         ]);
@@ -317,9 +326,22 @@ class QuotationResource extends Resource
             return 'Complete the items above to see the total.';
         }
 
-        $total = array_reduce($lines, fn (Money $carry, array $line): Money => $carry->add($line['total']), Money::zero());
+        $subtotal = QuoteBuilder::total($lines);
+        $items = sprintf('%d %s', count($lines), count($lines) === 1 ? 'item' : 'items');
 
-        return sprintf('Total before VAT: %s (%d %s). Room types without a price are not listed.', $total->format(), count($lines), count($lines) === 1 ? 'item' : 'items');
+        try {
+            $discount = DiscountFields::fromData([
+                'discount_type' => $get('discount_type'),
+                'discount_percent' => $get('discount_percent'),
+                'discount_amount' => $get('discount_amount'),
+            ])?->amountOff($subtotal);
+        } catch (InvalidArgumentException) {
+            $discount = null;
+        }
+
+        return $discount !== null && $discount->cents > 0
+            ? sprintf('Subtotal %s, discount − %s: total before VAT %s (%s).', $subtotal->format(), $discount->format(), $subtotal->subtract($discount)->format(), $items)
+            : sprintf('Total before VAT: %s (%s). Room types without a price are not listed.', $subtotal->format(), $items);
     }
 
     public static function getPages(): array

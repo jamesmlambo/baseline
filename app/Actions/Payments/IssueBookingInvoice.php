@@ -10,7 +10,9 @@ use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Services\Finance\DocumentIssuer;
+use App\Services\Finance\FinanceSettings;
 use App\Services\Payments\PaymentLedger;
+use App\Support\Discount;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -34,24 +36,25 @@ class IssueBookingInvoice
         private readonly DocumentIssuer $documents,
         private readonly PaymentLedger $payments,
         private readonly AddCharge $addCharge,
+        private readonly FinanceSettings $finance,
     ) {}
 
-    public function handle(Booking $booking, string $kind, User $by, ?string $description = null, int $quantity = 1, ?Money $unitPrice = null): Invoice
+    public function handle(Booking $booking, string $kind, User $by, ?string $description = null, int $quantity = 1, ?Money $unitPrice = null, ?Discount $discount = null): Invoice
     {
         if (! $by->can('create', Invoice::class)) {
             throw new AuthorizationException('You cannot issue invoices.');
         }
 
         return match ($kind) {
-            self::STAY => $this->stayInvoice($booking, $by),
-            self::CHARGE => $this->addCharge->handle($booking, (string) $description, $quantity, $unitPrice ?? Money::zero(), $by),
+            self::STAY => $this->stayInvoice($booking, $by, $discount),
+            self::CHARGE => $this->addCharge->handle($booking, (string) $description, $quantity, $unitPrice ?? Money::zero(), $by, $discount),
             default => throw new InvalidArgumentException('Choose what to invoice.'),
         };
     }
 
-    private function stayInvoice(Booking $booking, User $by): Invoice
+    private function stayInvoice(Booking $booking, User $by, ?Discount $discount): Invoice
     {
-        return DB::transaction(function () use ($booking, $by): Invoice {
+        return DB::transaction(function () use ($booking, $by, $discount): Invoice {
             /** @var Booking $locked */
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
@@ -65,7 +68,14 @@ class IssueBookingInvoice
                 throw new InvalidArgumentException("Booking {$locked->reference} already has invoice {$existing->number}. Send that one, or invoice an extra charge.");
             }
 
-            $invoice = $this->documents->invoiceForBooking($locked, $by);
+            $invoice = $this->documents->invoiceForBooking($locked, $by, $discount);
+
+            // PAY-11: a discounted stay lowers what the guest owes and the deposit needed to confirm.
+            if ($invoice->hasDiscount()) {
+                $total = $locked->total_cents->subtract($invoice->discount_cents);
+                $locked->forceFill(['total_cents' => $total, 'deposit_due_cents' => $this->finance->depositFor($total)])->save();
+            }
+
             $this->payments->sync($locked);
 
             return $invoice;

@@ -1,6 +1,6 @@
 @php
     $gallery = $type->getMedia('gallery');
-    $hero = $gallery->first();
+    $headerImage = $type->headerImageUrl();
     $roomSchema = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'HotelRoom',
@@ -9,20 +9,21 @@
         'url' => route('rooms.show', $type->slug),
         'occupancy' => ['@type' => 'QuantitativeValue', 'maxValue' => $type->max_occupancy],
         'amenityFeature' => $type->amenities->map(fn ($amenity) => ['@type' => 'LocationFeatureSpecification', 'name' => $amenity->name, 'value' => true])->all() ?: null,
-        'image' => $hero ? $type->imageUrl('gallery', 'hero') : null,
+        'image' => $headerImage,
     ]);
 @endphp
-<x-layouts.site :title="$type->name" :description="$type->summary" :image="$hero ? $type->imageUrl('gallery', 'hero') : null">
+<x-layouts.site :title="$type->name" :description="$type->summary" :image="$headerImage">
     @push('head')
         <script type="application/ld+json">{!! json_encode($roomSchema, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endpush
 
     <x-site.page-header :title="$type->name" :summary="$type->summary" eyebrow="Room" :demo="$type->is_demo"
-        :image="$hero ? $type->imageUrl('gallery', 'hero') : null" />
+        :image="$headerImage" />
 
     <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[2fr_1fr]">
         <div>
-            @if ($gallery->count() > 1)
+            {{-- With a separate header photo the gallery shows every photo; without one, the first is already the banner. --}}
+            @if ($gallery->count() > ($type->getFirstMedia('header') ? 0 : 1))
                 <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
                     @foreach ($gallery as $media)
                         <li>

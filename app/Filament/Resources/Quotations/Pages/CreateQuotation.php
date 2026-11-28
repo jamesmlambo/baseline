@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Quotations\Pages;
 
+use App\Filament\Forms\DiscountFields;
 use App\Filament\Resources\Quotations\QuotationResource;
 use App\Models\Quotation;
 use App\Services\Finance\DocumentIssuer;
@@ -33,6 +34,7 @@ class CreateQuotation extends CreateRecord
                 $data['notes'] ?? null,
                 auth()->user(),
                 QuotationResource::items($data),
+                DiscountFields::fromData($data),
             );
         } catch (InvalidArgumentException $exception) {
             Notification::make()->title('Quotation not created')->body($exception->getMessage())->danger()->send();

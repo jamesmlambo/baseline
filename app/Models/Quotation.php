@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Models\Concerns\HasDiscount;
 use App\Models\Concerns\HasEmailHistory;
 use App\Models\Concerns\IsIssuedDocument;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,13 +17,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A quotation is not an invoice (PAY-01). It can be converted into one without retyping (PAY-04).
  */
 #[Fillable([
-    'number', 'booking_id', 'guest_id', 'recipient_name', 'recipient_email', 'recipient_phone', 'subtotal_cents', 'tax_cents', 'total_cents',
+    'number', 'booking_id', 'guest_id', 'recipient_name', 'recipient_email', 'recipient_phone', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents', 'total_cents',
     'valid_until', 'notes', 'items', 'public_token', 'converted_invoice_id', 'issued_by', 'issued_at',
 ])]
 #[Hidden(['public_token'])]
 class Quotation extends Model
 {
-    use HasEmailHistory, IsIssuedDocument;
+    use HasDiscount, HasEmailHistory, IsIssuedDocument;
 
     /**
      * The customer's own link to this quotation (PDF). The QR code on the quotation points here.
@@ -81,6 +82,8 @@ class Quotation extends Model
             'recipient_phone' => 'encrypted',
             'items' => 'array',
             'subtotal_cents' => MoneyCast::class,
+            'discount_cents' => MoneyCast::class,
+            'discount_percent' => 'decimal:2',
             'tax_cents' => MoneyCast::class,
             'total_cents' => MoneyCast::class,
             'valid_until' => 'immutable_date',

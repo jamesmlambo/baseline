@@ -51,6 +51,9 @@
 
         <table class="totals">
             <tr><td>Subtotal</td><td class="num">{{ $document->subtotal_cents->format() }}</td></tr>
+            @if (method_exists($document, 'hasDiscount') && $document->hasDiscount())
+                <tr><td>{{ $document->discountLabel() }}</td><td class="num">&minus; {{ $document->discount_cents->format() }}</td></tr>
+            @endif
             @if (! $document->tax_cents->isZero())
                 <tr><td>VAT</td><td class="num">{{ $document->tax_cents->format() }}</td></tr>
             @endif

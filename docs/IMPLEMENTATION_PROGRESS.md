@@ -573,3 +573,17 @@ php artisan app:copy-content-to-cloud --apply  # copies it
 
 ### Tests
 3 new in `tests/Feature/Website/CloudContentCopyTest.php` (against an empty copy of all tables in a separate schema).
+
+## Separate header photo for room types (25 Nov 2026)
+
+Bookings › Rooms & rates › Photos and amenities now has a **Header photo** box (one wide banner, about 2400 × 1350, 16:9) above **Gallery photos** (cards, about 2400 × 1800, 4:3). Without a header photo the first gallery photo is the banner, as before. `app:copy-content-to-cloud` copies header photos too (a new one replaces the old on Cloud). 3 tests in `tests/Feature/Website/RoomHeaderPhotoTest.php`.
+
+## Discounts on invoices and quotations (PAY-11, 28 Nov 2026)
+
+- New invoice and New quotation have a **Discount (optional)** section: no discount, a **percentage** (0.01–100%) or an **amount** in rand, with an optional reason printed on the document. It comes off the subtotal before VAT; an amount larger than the subtotal is reduced to it.
+- Stored on the document: `discount_cents`, `discount_percent` (null for an amount) and `discount_reason` (migration `2026_12_05_100000`, with a check constraint). The PDF shows "Discount 10% (Returning guest) − R…" between Subtotal and Total; the admin pages show it too; the quotation form's live total includes it.
+- A discounted whole-stay invoice lowers the booking's total and deposit, so paying the invoice confirms the booking. Extra-charge invoices add the discounted amount to what the guest owes. Booking a discounted quotation applies the same discount to the booking and its invoice (a percentage on today's prices; the "prices changed" warning includes the discount). Converting a quotation to an invoice keeps its discount.
+- `App\Support\Discount`, `App\Filament\Forms\DiscountFields`, `HasDiscount` on Invoice and Quotation, `DocumentIssuer::amounts()`.
+
+### Tests
+5 new in `tests/Feature/Finance/DiscountsTest.php`.

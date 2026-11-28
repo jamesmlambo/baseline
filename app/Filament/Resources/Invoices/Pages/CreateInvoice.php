@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Invoices\Pages;
 
 use App\Actions\Payments\IssueBookingInvoice;
+use App\Filament\Forms\DiscountFields;
 use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Models\Booking;
 use App\Models\Invoice;
@@ -39,6 +40,7 @@ class CreateInvoice extends CreateRecord
                 $data['description'] ?? null,
                 (int) ($data['quantity'] ?? 1),
                 $unitPrice instanceof Money ? $unitPrice : null,
+                DiscountFields::fromData($data),
             );
         } catch (InvalidArgumentException|AuthorizationException $exception) {
             Notification::make()->title('Invoice not created')->body($exception->getMessage())->danger()->send();

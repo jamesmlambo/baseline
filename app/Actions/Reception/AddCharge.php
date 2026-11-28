@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\User;
 use App\Services\Finance\DocumentIssuer;
 use App\Services\Payments\PaymentLedger;
+use App\Support\Discount;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
@@ -25,7 +26,7 @@ class AddCharge
         private readonly PaymentLedger $payments,
     ) {}
 
-    public function handle(Booking $booking, string $description, int $quantity, Money $unitPrice, User $by): Invoice
+    public function handle(Booking $booking, string $description, int $quantity, Money $unitPrice, User $by, ?Discount $discount = null): Invoice
     {
         if (! $by->can('update', $booking)) {
             throw new AuthorizationException('You cannot add charges to this booking.');
@@ -46,7 +47,7 @@ class AddCharge
             'quantity' => $quantity,
             'unit' => $unitPrice,
             'total' => $total,
-        ]], $by);
+        ]], $by, $discount);
 
         $booking->forceFill(['total_cents' => $booking->total_cents->add($invoice->total_cents)])->save();
         $this->payments->sync($booking);

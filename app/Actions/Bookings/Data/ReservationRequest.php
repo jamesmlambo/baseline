@@ -10,6 +10,7 @@ use App\Enums\PaymentMethod;
 use App\Models\AccommodationType;
 use App\Models\Room;
 use App\Models\User;
+use App\Support\Discount;
 use App\Support\Money;
 use App\Support\StayDates;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,7 @@ final readonly class ReservationRequest
         public ?User $createdBy = null,
         public array $additionalRooms = [],
         public array $chargeLines = [],
+        public ?Discount $discount = null,
     ) {}
 
     /**

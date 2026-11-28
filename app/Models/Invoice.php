@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Enums\PaymentRecordStatus;
+use App\Models\Concerns\HasDiscount;
 use App\Models\Concerns\HasEmailHistory;
 use App\Models\Concerns\IsIssuedDocument;
 use App\Support\Money;
@@ -18,17 +19,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * An issued invoice. Immutable once issued (PAY-03); balance comes from the payments ledger.
  */
 #[Fillable([
-    'number', 'booking_id', 'guest_id', 'quotation_id', 'recipient_name', 'subtotal_cents', 'tax_cents',
+    'number', 'booking_id', 'guest_id', 'quotation_id', 'recipient_name', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents',
     'total_cents', 'due_on', 'public_token', 'issued_by', 'issued_at', 'voided_at',
 ])]
 class Invoice extends Model
 {
-    use HasEmailHistory, IsIssuedDocument;
+    use HasDiscount, HasEmailHistory, IsIssuedDocument;
 
     protected function casts(): array
     {
         return [
             'subtotal_cents' => MoneyCast::class,
+            'discount_cents' => MoneyCast::class,
+            'discount_percent' => 'decimal:2',
             'tax_cents' => MoneyCast::class,
             'total_cents' => MoneyCast::class,
             'due_on' => 'immutable_date',

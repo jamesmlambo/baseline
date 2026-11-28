@@ -56,7 +56,9 @@ class CreateReservation
             ));
 
             $extrasTotal = $this->addExtras($booking, $request)->add($this->addChargeLines($booking, $request));
-            $total = $booking->total_cents->add($extrasTotal);
+            $beforeDiscount = $booking->total_cents->add($extrasTotal);
+            // PAY-11: a discount (e.g. from a quotation) lowers what the guest owes and the deposit.
+            $total = $beforeDiscount->subtract($request->discount?->amountOff($beforeDiscount) ?? Money::zero());
 
             $booking->forceFill([
                 'guest_id' => $guest->id,
@@ -67,7 +69,7 @@ class CreateReservation
                 'terms_accepted_at' => $request->termsAccepted ? now() : null,
             ])->save();
 
-            $this->documents->invoiceForBooking($booking, $request->createdBy);
+            $this->documents->invoiceForBooking($booking, $request->createdBy, $request->discount);
             $booking->refresh()->load(['activeBookingRooms.room', 'extras', 'guest']);
 
             // WA-04 / MSG-03: tell the guest how to pay, once the booking is safely saved.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Invoices;
 
 use App\Actions\Payments\IssueBookingInvoice;
+use App\Filament\Forms\DiscountFields;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\Invoices\Pages\CreateInvoice;
@@ -91,6 +92,10 @@ class InvoiceResource extends Resource
                         ->label('Unit price')
                         ->required(fn (Get $get): bool => $get('kind') === IssueBookingInvoice::CHARGE)
                         ->visible(fn (Get $get): bool => $get('kind') === IssueBookingInvoice::CHARGE),
+                ]),
+            DiscountFields::section(),
+            Section::make('Send')
+                ->schema([
                     Toggle::make('send_email')
                         ->label('Email it to the guest now')
                         ->helperText('Uses the email address on the booking.')
@@ -177,6 +182,14 @@ class InvoiceResource extends Resource
             Section::make('Amounts')
                 ->columns(4)
                 ->schema([
+                    TextEntry::make('subtotal_cents')->label('Subtotal')->formatStateUsing(fn (Money $state): string => $state->format())
+                        ->visible(fn (Invoice $record): bool => $record->hasDiscount()),
+                    TextEntry::make('discount_cents')
+                        ->label(fn (Invoice $record): string => $record->discountLabel())
+                        ->formatStateUsing(fn (Money $state): string => '− '.$state->format())
+                        ->color('success')
+                        ->visible(fn (Invoice $record): bool => $record->hasDiscount())
+                        ->columnSpan(3),
                     TextEntry::make('total_cents')->label('Total')->formatStateUsing(fn (Money $state): string => $state->format())->weight('bold'),
                     TextEntry::make('paid')->state(fn (Invoice $record): string => $record->amountPaid()->format()),
                     TextEntry::make('credited')->state(fn (Invoice $record): string => $record->creditedAmount()->format()),

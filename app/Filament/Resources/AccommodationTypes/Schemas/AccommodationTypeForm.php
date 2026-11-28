@@ -64,8 +64,16 @@ class AccommodationTypeForm
                 Section::make('Photos and amenities')
                     ->description('Shown on the public website.')
                     ->schema([
+                        SpatieMediaLibraryFileUpload::make('header')
+                            ->label('Header photo (wide banner at the top of the room page)')
+                            ->collection('header')
+                            ->disk(config('media-library.disk_name'))
+                            ->image()
+                            ->imageEditor()
+                            ->maxSize(8192)
+                            ->helperText('One wide landscape photo, about 2400 × 1350 px (16:9). Leave empty to use the first gallery photo. JPEG, PNG or WebP up to 8 MB.'),
                         SpatieMediaLibraryFileUpload::make('gallery')
-                            ->label('Photos')
+                            ->label('Gallery photos (shown as cards on the room page and in the room list)')
                             ->collection('gallery')
                             ->disk(config('media-library.disk_name'))
                             ->multiple()
@@ -74,7 +82,7 @@ class AccommodationTypeForm
                             ->imageEditor()
                             ->maxSize(8192)
                             ->maxFiles(20)
-                            ->helperText('The first photo is the main one. JPEG, PNG or WebP up to 8 MB. Location data is removed automatically.'),
+                            ->helperText('Landscape photos, about 2400 × 1800 px (4:3), shown as 4:3 cards. The first one is the room\'s picture in the room list. Drag to reorder. JPEG, PNG or WebP up to 8 MB each. Location data is removed automatically.'),
                         CheckboxList::make('amenities')
                             ->relationship('amenities', 'name', fn ($query) => $query->where('category', 'room')->orderBy('sort_order'))
                             ->getOptionLabelFromRecordUsing(fn (Amenity $record): string => $record->labelWithIcon())

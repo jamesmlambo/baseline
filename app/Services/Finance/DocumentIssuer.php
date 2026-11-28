@@ -14,6 +14,7 @@ use App\Models\Quotation;
 use App\Models\Receipt;
 use App\Models\Refund;
 use App\Models\User;
+use App\Support\Discount;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -34,16 +35,13 @@ class DocumentIssuer
     {
         return DB::transaction(function () use ($booking, $by, $validDays): Quotation {
             $lines = $this->bookingLines($booking);
-            [$subtotal, $tax, $total] = $this->totals($lines);
 
             $quotation = Quotation::query()->create([
                 'number' => $this->numberer->next('quotation'),
                 'booking_id' => $booking->id,
                 'guest_id' => $booking->guest_id,
                 'recipient_name' => $booking->lead_guest_name,
-                'subtotal_cents' => $subtotal,
-                'tax_cents' => $tax,
-                'total_cents' => $total,
+                ...$this->amounts($lines),
                 'valid_until' => today()->addDays($validDays)->toDateString(),
                 'public_token' => Str::random(48),
                 'issued_by' => $by?->id,
@@ -62,8 +60,9 @@ class DocumentIssuer
      * @param  array{name: string, email?: string|null, phone?: string|null}  $customer
      * @param  list<array{description: string, quantity: float|int, unit: Money, total: Money}>  $lines
      * @param  array<string, mixed>|null  $items  what the quote was made of, so it can be booked later
+     * @param  Discount|null  $discount  PAY-11: a percentage or amount off the subtotal
      */
-    public function quotationForCustomer(array $customer, array $lines, int $validDays, ?string $notes = null, ?User $by = null, ?array $items = null): Quotation
+    public function quotationForCustomer(array $customer, array $lines, int $validDays, ?string $notes = null, ?User $by = null, ?array $items = null, ?Discount $discount = null): Quotation
     {
         if ($lines === [] || trim($customer['name']) === '') {
             throw new InvalidArgumentException('A quotation needs a customer name and at least one item.');
@@ -73,17 +72,13 @@ class DocumentIssuer
             throw new InvalidArgumentException('A quotation must be valid for at least one day.');
         }
 
-        return DB::transaction(function () use ($customer, $lines, $validDays, $notes, $by, $items): Quotation {
-            [$subtotal, $tax, $total] = $this->totals($lines);
-
+        return DB::transaction(function () use ($customer, $lines, $validDays, $notes, $by, $items, $discount): Quotation {
             $quotation = Quotation::query()->create([
                 'number' => $this->numberer->next('quotation'),
                 'recipient_name' => trim($customer['name']),
                 'recipient_email' => filled($customer['email'] ?? null) ? trim((string) $customer['email']) : null,
                 'recipient_phone' => filled($customer['phone'] ?? null) ? trim((string) $customer['phone']) : null,
-                'subtotal_cents' => $subtotal,
-                'tax_cents' => $tax,
-                'total_cents' => $total,
+                ...$this->amounts($lines, $discount),
                 'valid_until' => today()->addDays($validDays)->toDateString(),
                 'notes' => filled($notes) ? trim((string) $notes) : null,
                 'items' => $items,
@@ -98,12 +93,12 @@ class DocumentIssuer
         });
     }
 
-    public function invoiceForBooking(Booking $booking, ?User $by = null): Invoice
+    public function invoiceForBooking(Booking $booking, ?User $by = null, ?Discount $discount = null): Invoice
     {
-        return DB::transaction(function () use ($booking, $by): Invoice {
+        return DB::transaction(function () use ($booking, $by, $discount): Invoice {
             $lines = $this->bookingLines($booking);
 
-            return $this->createInvoice($booking, $lines, $by);
+            return $this->createInvoice($booking, $lines, $by, discount: $discount);
         });
     }
 
@@ -112,13 +107,13 @@ class DocumentIssuer
      *
      * @param  list<array{description: string, quantity: float|int, unit: Money, total: Money}>  $lines
      */
-    public function invoiceForCharges(Booking $booking, array $lines, ?User $by = null): Invoice
+    public function invoiceForCharges(Booking $booking, array $lines, ?User $by = null, ?Discount $discount = null): Invoice
     {
         if ($lines === []) {
             throw new InvalidArgumentException('An invoice needs at least one line.');
         }
 
-        return DB::transaction(fn (): Invoice => $this->createInvoice($booking, $lines, $by));
+        return DB::transaction(fn (): Invoice => $this->createInvoice($booking, $lines, $by, discount: $discount));
     }
 
     /**
@@ -152,7 +147,7 @@ class DocumentIssuer
                 'total' => $line->total_cents,
             ])->all();
 
-            $invoice = $this->createInvoice($quotation->booking, $lines, $by, $quotation);
+            $invoice = $this->createInvoice($quotation->booking, $lines, $by, $quotation, discount: $quotation->discount());
             $quotation->forceFill(['converted_invoice_id' => $invoice->id])->save();
 
             return $invoice;
@@ -201,19 +196,15 @@ class DocumentIssuer
     /**
      * @param  list<array{description: string, quantity: float|int, unit: Money, total: Money}>  $lines
      */
-    private function createInvoice(?Booking $booking, array $lines, ?User $by, ?Quotation $quotation = null, ?string $recipientName = null): Invoice
+    private function createInvoice(?Booking $booking, array $lines, ?User $by, ?Quotation $quotation = null, ?string $recipientName = null, ?Discount $discount = null): Invoice
     {
-        [$subtotal, $tax, $total] = $this->totals($lines);
-
         $invoice = Invoice::query()->create([
             'number' => $this->numberer->next('invoice'),
             'booking_id' => $booking?->id,
             'guest_id' => $booking?->guest_id ?? $quotation?->guest_id,
             'quotation_id' => $quotation?->id,
             'recipient_name' => $booking?->lead_guest_name ?? $quotation?->recipient_name ?? $recipientName ?? 'Guest',
-            'subtotal_cents' => $subtotal,
-            'tax_cents' => $tax,
-            'total_cents' => $total,
+            ...$this->amounts($lines, $discount),
             'due_on' => today()->addDays($this->settings->invoiceDueDays())->toDateString(),
             'public_token' => Str::random(48),
             'issued_by' => $by?->id,
@@ -267,18 +258,21 @@ class DocumentIssuer
     }
 
     /**
-     * VAT is only added when a rate is configured (VERIFY with a tax adviser).
+     * The amount columns of an invoice or quotation: subtotal of the lines, then any discount
+     * (PAY-05), then VAT on what is left (only when a rate is configured; VERIFY with a tax adviser).
      *
      * @param  list<array{total: Money}>  $lines
-     * @return array{0: Money, 1: Money, 2: Money}
+     * @return array{subtotal_cents: Money, discount_cents: Money, discount_percent: string|null, discount_reason: string|null, tax_cents: Money, total_cents: Money}
      */
-    private function totals(array $lines): array
+    public function amounts(array $lines, ?Discount $discount = null): array
     {
         $subtotal = array_reduce($lines, fn (Money $carry, array $line): Money => $carry->add($line['total']), Money::zero());
+        $discountColumns = $discount?->columns($subtotal) ?? ['discount_cents' => Money::zero(), 'discount_percent' => null, 'discount_reason' => null];
+        $afterDiscount = $subtotal->subtract($discountColumns['discount_cents']);
         $rate = $this->settings->vatRatePercent();
-        $tax = $rate !== null ? Money::cents(intdiv($subtotal->cents * $rate + 50, 100)) : Money::zero();
+        $tax = $rate !== null ? Money::cents(intdiv($afterDiscount->cents * $rate + 50, 100)) : Money::zero();
 
-        return [$subtotal, $tax, $subtotal->add($tax)];
+        return ['subtotal_cents' => $subtotal, ...$discountColumns, 'tax_cents' => $tax, 'total_cents' => $afterDiscount->add($tax)];
     }
 
     /**
