@@ -29,9 +29,10 @@ it('lets reception see rooms and rates but not change them', function (): void {
         ->and($receptionist->can('update', $type))->toBeFalse();
 });
 
-it('never allows room types or rooms to be deleted', function (): void {
+it('INV-08 never allows a booked room type, or a single room, to be deleted', function (): void {
     $owner = staffUser(StaffRole::Owner);
     $type = AccommodationType::factory()->withRooms(1)->create();
+    bookType($type, stay('2027-10-02', '2027-10-04'));
 
     expect($owner->can('delete', $type))->toBeFalse()
         ->and($owner->can('delete', $type->rooms()->first()))->toBeFalse();

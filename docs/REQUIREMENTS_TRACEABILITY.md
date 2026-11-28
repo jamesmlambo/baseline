@@ -24,6 +24,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | INV-05 | Maintenance / owner blocks | Tested | `BlockRoom`, Room blocks screen | `InventoryTest`, `InventoryAdminTest` |
 | INV-06 | Re-check inside the transaction | Tested | `PlaceBooking` savepoint retry | `LastRoomRaceTest` |
 | INV-07 | Audited reassignment with reason | Tested (portal/housekeeping hooks in M7/M8) | `ReassignRoom` | `InventoryTest` |
+| INV-08 | Delete room types that were never booked (tick boxes in the list, or from the edit page); booked types are kept — client request 28 Nov 2026 | Tested | `DeleteRoomTypes`, `AccommodationTypePolicy` | `RoomTypeDeletionTest`, `InventoryAdminTest` |
 | BOOK-01 | One engine for all sources | Implemented (callers arrive in M4–M6, M12) | `PlaceBooking`, `BookingSource` | `PlaceBookingTest` |
 | BOOK-02 | Multi-room bookings | Partly: engine supports several rooms per booking (tested); no screen books more than one room, and discounts/coupons are NOT built (final verification) | `BookingRequest` | `PlaceBookingTest` |
 | BOOK-03 | Valid transitions + history | Tested | `BookingStateMachine` | `BookingStateMachineTest` |

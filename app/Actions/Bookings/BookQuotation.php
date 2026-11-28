@@ -125,7 +125,8 @@ class BookQuotation
         $requests = [];
 
         foreach ($rows as $row) {
-            $type = AccommodationType::query()->findOrFail($row['accommodation_type_id']);
+            $type = AccommodationType::query()->find($row['accommodation_type_id'])
+                ?? throw new InvalidArgumentException('A quoted room type no longer exists. Make a new quotation.');
 
             for ($i = 0; $i < max(1, (int) $row['rooms']); $i++) {
                 $requests[] = new RoomRequest($type, (int) $row['adults'], (int) $row['children']);

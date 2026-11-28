@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Actions\Inventory\DeleteRoomTypes;
 use App\Models\AccommodationType;
 use App\Models\User;
 use App\Policies\Concerns\ChecksStaffRoles;
 
 /**
- * Types are deactivated, never deleted, so booking history stays intact.
+ * Room types that have never been booked can be deleted; booked ones are switched off instead,
+ * so booking history and invoices stay intact (INV-08).
  */
 class AccommodationTypePolicy
 {
@@ -35,13 +37,16 @@ class AccommodationTypePolicy
         return $this->managesInventory($user);
     }
 
+    /**
+     * INV-08: only a room type that has never been booked can be deleted; booked ones are switched off.
+     */
     public function delete(User $user, AccommodationType $type): bool
     {
-        return false;
+        return $this->managesInventory($user) && ! DeleteRoomTypes::wasEverBooked($type);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->managesInventory($user);
     }
 }

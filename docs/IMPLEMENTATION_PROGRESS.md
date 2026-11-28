@@ -587,3 +587,15 @@ Bookings › Rooms & rates › Photos and amenities now has a **Header photo** b
 
 ### Tests
 5 new in `tests/Feature/Finance/DiscountsTest.php`.
+
+## Deleting room types (INV-08, 28 Nov 2026)
+
+Client request: room types can be deleted from the list with tick boxes, and from a room type's edit page.
+
+- **Bookings › Rooms & rates:** tick room types, then **Delete selected**. **Edit** a room type: **Delete room type** at the top. Both ask for confirmation. Owner, Manager and Administrator only (as for editing room types).
+- A room type is deleted with its rooms, room blocks, seasonal rates, ticked amenities and photos. A room type that has **ever been booked** (any booking, even cancelled) is kept, so booking history and invoices stay intact: the edit page's button is greyed out with the reason, and the bulk delete reports which were kept ("switch off Bookable instead"). Single rooms are still never deleted on their own (lower Number of rooms instead).
+- Booking or re-pricing a quotation whose room type was deleted now says so instead of failing.
+- `App\Actions\Inventory\DeleteRoomTypes`; `AccommodationTypePolicy::delete` now allows never-booked types.
+
+### Tests
+3 new in `tests/Feature/Bookings/RoomTypeDeletionTest.php`; the old "never delete" test now checks booked types and single rooms.
