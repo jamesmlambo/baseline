@@ -125,8 +125,8 @@ final class CloudContentCopy
                 if ($apply) {
                     $this->target->table('rooms')->insert($values + ['code' => $room->code, 'created_at' => now(), 'updated_at' => now()]);
                 }
-            } elseif ($this->changed($existing, $targetTypeId === 0 ? array_diff_key($values, ['accommodation_type_id' => 0]) : $values) !== []) {
-                $this->note("    ~ room {$room->name} ({$room->code})");
+            } elseif (($changed = $this->changed($existing, $targetTypeId === 0 ? array_diff_key($values, ['accommodation_type_id' => 0]) : $values)) !== []) {
+                $this->note("    ~ room {$room->name} ({$room->code}): ".implode(', ', $changed));
                 $this->counts['rooms']++;
                 if ($apply) {
                     $this->target->table('rooms')->where('id', $existing->id)->update($values + ['updated_at' => now()]);

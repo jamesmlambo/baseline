@@ -41,8 +41,8 @@ class AccommodationSeeder extends Seeder
             '9' => 'Room 9', '22' => 'Room 22', '15' => 'Room 15', '20' => 'Room 20',
         ]],
         ['name' => 'Standard Room', 'slug' => 'standard-room', 'rooms' => [
-            '10' => 'Room 10', '11' => 'Room 11', '12' => 'Room 12', '6' => 'Room 6',
-            '8' => 'Room 8', '16' => 'Room 16', '21' => 'Room 21',
+            '10' => 'Standard Room #10', '11' => 'Standard Room #11', '12' => 'Standard Room #12', '6' => 'Standard Room #6',
+            '8' => 'Standard Room #8', '16' => 'Standard Room #16', '21' => 'Standard Room #21',
         ]],
     ];
 
