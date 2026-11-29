@@ -599,3 +599,15 @@ Client request: room types can be deleted from the list with tick boxes, and fro
 
 ### Tests
 3 new in `tests/Feature/Bookings/RoomTypeDeletionTest.php`; the old "never delete" test now checks booked types and single rooms.
+
+## Website content from the client (28–29 Nov 2026)
+
+- **Our rooms order** (client): Family Luxury Room, Vista, Studio Apartment, Standard, Family Room, Twin Double Bed, Honeymoon Suite, Villa Suite, Budget; Luxury Room (hidden) last. `AccommodationSeeder` uses the same order.
+- **Room descriptions:** summary and description for each room type, written from its photos and guest numbers (no prices in the text: the page shows the live price).
+- **Spa & Massage page:** short description, banner and gallery (page **Gallery photos**, new on every page), and a **Treatments & prices** list from Services (category Spa, active, not demo) with a photo per treatment (new Service **Photo** box). Five treatments from the client's price list; booked through reception (no opening hours yet, so not bookable online).
+- **Leisure Facilities** (was Services, now `/leisure-facilities`, menu "Leisure"): Day Visit (R100 pp, pool and braai area), VIP 1 Area (R100 pp) and VIP 2 Area (R150 pp), minimum group 10, each with a photo gallery (new Service **Gallery photos** box). The placeholder Pool, Braai and VIP pages are unpublished; `/services`, `/swimming-pool-and-day-passes`, `/braai-facilities` and `/vip-areas` redirect to the new page. The client's flyer and text named another business: never used.
+- **Public phone:** 057 353 1660 (reception, from the client's price list) in Settings › contact.phone.
+- **`app:copy-content-to-cloud`** now also copies website pages (by key), services (by slug; demo ones only updated, never added), redirects and the contact settings, and keeps page and service photo collections the same as the laptop (removed photos are removed on Cloud too).
+
+### Tests
+`SpaPageTest` (4), `LeisureFacilitiesPageTest` (2), 1 new in `CloudContentCopyTest`; `AccommodationSeederTest` and `PublicSiteTest` updated.

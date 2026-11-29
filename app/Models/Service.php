@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Casts\MoneyCast;
 use App\Enums\ServiceCategory;
 use App\Enums\ServiceResourceType;
+use App\Models\Concerns\HasWebImages;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
+use Spatie\MediaLibrary\HasMedia;
 
 /**
  * A bookable service (LSR-01/02): day pass, braai, VIP area, spa treatment, meal…
@@ -29,9 +31,9 @@ use Spatie\Activitylog\Support\LogOptions;
     'capacity_unit', 'capacity', 'max_party_size', 'min_notice_minutes', 'cancellation_cutoff_hours', 'opening_hours',
     'resource_types', 'restrictions', 'charge_to_room_allowed', 'bookable_by_guests', 'requires_indemnity', 'is_active', 'is_demo', 'sort_order',
 ])]
-class Service extends Model
+class Service extends Model implements HasMedia
 {
-    use LogsActivity;
+    use HasWebImages, LogsActivity;
 
     public const PER_PERSON = 'per_person';
 
@@ -78,6 +80,12 @@ class Service extends Model
             'is_active' => 'boolean',
             'is_demo' => 'boolean',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('photo')->useDisk(config('media-library.disk_name'))->singleFile()->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+        $this->addMediaCollection('gallery')->useDisk(config('media-library.disk_name'))->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Copies room content made on the laptop (room types, rooms, prices, descriptions, amenities and
- * room photos) to the Laravel Cloud site. Pushing to GitHub only moves code, never this content.
+ * Copies website content made on the laptop (room types, rooms, prices, descriptions, amenities,
+ * pages, services, photos, redirects and contact details) to the Laravel Cloud site. Pushing to GitHub only moves code, never this content.
  * Dry run by default; --apply makes the changes. Bookings, guests, payments and users are never copied.
  */
 class CopyContentToCloud extends Command
@@ -21,7 +21,7 @@ class CopyContentToCloud extends Command
     protected $signature = 'app:copy-content-to-cloud
         {--apply : Make the changes (without it, only shows what would change)}';
 
-    protected $description = 'Copy room types, rooms, amenities and room photos from this laptop to the Laravel Cloud site';
+    protected $description = 'Copy website content (rooms, pages, services, photos, redirects, contact details) from this laptop to the Laravel Cloud site';
 
     public function handle(): int
     {
@@ -63,7 +63,8 @@ class CopyContentToCloud extends Command
         }
 
         $counts = $result['counts'];
-        $summary = "{$counts['types']} room type(s), {$counts['rooms']} room(s), {$counts['amenities']} amenity(ies), {$counts['photos']} photo(s)";
+        $summary = "{$counts['types']} room type(s), {$counts['rooms']} room(s), {$counts['amenities']} amenity(ies), {$counts['pages']} page(s), "
+            ."{$counts['services']} service(s), {$counts['redirects']} redirect(s), {$counts['settings']} contact setting(s), {$counts['photos']} photo(s)";
         $result['report'] === []
             ? $this->info('Laravel Cloud already matches this laptop.')
             : $this->info(($apply ? 'Copied: ' : 'Would copy: ').$summary.'.');

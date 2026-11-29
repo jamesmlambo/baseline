@@ -40,7 +40,7 @@ it('serves every public page from the spec', function (string $path): void {
     'rooms' => '/rooms',
     'room details' => '/rooms/garden-room',
     'features' => '/features-and-amenities',
-    'services' => '/services',
+    'leisure facilities' => '/leisure-facilities',
     'pool' => '/swimming-pool-and-day-passes',
     'braai' => '/braai-facilities',
     'vip' => '/vip-areas',

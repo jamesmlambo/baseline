@@ -12,8 +12,10 @@ use Illuminate\Support\Str;
 /**
  * Copies website room content from one database to another (the laptop to the Laravel Cloud
  * staging site): amenities (by name), room types (by slug), their rooms (by code), ticked
- * amenities, and header and gallery photos with their website sizes. Bookings, guests, payments and users
- * are never touched. Running it again only adds what is missing and updates what changed.
+ * amenities, and header and gallery photos with their website sizes; website pages (by key) and
+ * services such as spa treatments and VIP areas (by slug) with their photos; redirects; and the public
+ * contact details. Bookings, guests, payments and users are never touched. Running it again only adds
+ * what is missing and updates what changed.
  */
 final class CloudContentCopy
 {
@@ -23,11 +25,29 @@ final class CloudContentCopy
 
     private const AMENITY_COLUMNS = ['category', 'icon', 'description', 'sort_order', 'is_published', 'is_demo'];
 
+    private const PAGE_MODEL = 'App\\Models\\Page';
+
+    private const SERVICE_MODEL = 'App\\Models\\Service';
+
+    private const PAGE_COLUMNS = ['slug', 'title', 'nav_label', 'summary', 'body', 'meta_title', 'meta_description', 'is_published', 'is_demo'];
+
+    private const SERVICE_COLUMNS = [
+        'name', 'category', 'description', 'duration_minutes', 'slot_interval_minutes', 'price_cents', 'pricing', 'capacity_unit', 'capacity',
+        'max_party_size', 'min_notice_minutes', 'cancellation_cutoff_hours', 'opening_hours', 'resource_types', 'restrictions',
+        'charge_to_room_allowed', 'bookable_by_guests', 'requires_indemnity', 'is_active', 'is_demo', 'sort_order',
+    ];
+
+    /** Only the public contact details: other settings may rightly differ between the laptop and Cloud. */
+    private const SETTING_GROUP = 'contact';
+
     /** @var list<string> */
     private array $report = [];
 
-    /** @var array{types: int, rooms: int, amenities: int, photos: int} */
-    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0];
+    /** @var array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, redirects: int, settings: int} */
+    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0, 'pages' => 0, 'services' => 0, 'redirects' => 0, 'settings' => 0];
+
+    /** @var list<int> target media ids whose files must be removed once the rows are saved */
+    private array $removedMedia = [];
 
     public function __construct(
         private readonly Connection $source,
@@ -38,7 +58,7 @@ final class CloudContentCopy
 
     /**
      * @param  bool  $apply  false = dry run: report what would change, change nothing
-     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int}}
+     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, redirects: int, settings: int}}
      */
     public function run(bool $apply): array
     {
@@ -53,9 +73,17 @@ final class CloudContentCopy
                 $this->copyTickedAmenities($type, $targetTypeId, $targetAmenities, $apply);
                 $uploads = [...$uploads, ...$this->copyPhotoRows($type, $targetTypeId, $apply)];
             }
+
+            $uploads = [...$uploads, ...$this->copyPages($apply), ...$this->copyServices($apply)];
+            $this->copyRedirects($apply);
+            $this->copySettings($apply);
         };
 
         $apply ? $this->target->transaction($work) : $work();
+
+        foreach ($this->removedMedia as $targetId) {
+            $this->targetPhotos->deleteDirectory((string) $targetId);
+        }
 
         // Files go up once the rows are safely saved.
         foreach ($uploads as [$sourceId, $targetId]) {
@@ -193,6 +221,152 @@ final class CloudContentCopy
 
                 $row = collect((array) $media)->except(['id', 'uuid', 'model_id', 'created_at', 'updated_at'])->all();
                 $uploads[] = [(int) $media->id, (int) $this->target->table('media')->insertGetId($row + ['uuid' => (string) Str::uuid(), 'model_id' => $targetTypeId, 'created_at' => now(), 'updated_at' => now()])];
+            }
+        }
+
+        return $uploads;
+    }
+
+    /**
+     * Website pages (matched by their fixed key) and their header and gallery photos.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    private function copyPages(bool $apply): array
+    {
+        $uploads = [];
+
+        foreach ($this->source->table('pages')->whereNotNull('key')->orderBy('id')->get() as $page) {
+            $values = collect((array) $page)->only(self::PAGE_COLUMNS)->all();
+            $targetId = $this->upsert('pages', 'key', $page->key, $values, "page {$page->title}", 'pages', $apply);
+            $uploads = [...$uploads, ...$this->mirrorPhotos(self::PAGE_MODEL, (int) $page->id, $targetId, ['hero', 'gallery'], "page {$page->title}", $apply)];
+        }
+
+        return $uploads;
+    }
+
+    /**
+     * Bookable services (spa treatments, day visits, VIP areas), matched by slug, with their photos.
+     * Demo services are only updated (e.g. switched off), never added.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    private function copyServices(bool $apply): array
+    {
+        $uploads = [];
+
+        foreach ($this->source->table('services')->orderBy('sort_order')->orderBy('id')->get() as $service) {
+            if ($service->is_demo && ! $this->target->table('services')->where('slug', $service->slug)->exists()) {
+                continue;
+            }
+
+            $values = collect((array) $service)->only(self::SERVICE_COLUMNS)->all();
+            $targetId = $this->upsert('services', 'slug', $service->slug, $values, "service {$service->name}", 'services', $apply);
+            $uploads = [...$uploads, ...$this->mirrorPhotos(self::SERVICE_MODEL, (int) $service->id, $targetId, ['photo', 'gallery'], "service {$service->name}", $apply)];
+        }
+
+        return $uploads;
+    }
+
+    private function copyRedirects(bool $apply): void
+    {
+        foreach ($this->source->table('redirects')->orderBy('id')->get() as $redirect) {
+            $values = ['to_path' => $redirect->to_path, 'status_code' => $redirect->status_code, 'is_active' => $redirect->is_active];
+            $this->upsert('redirects', 'from_path', $redirect->from_path, $values, "redirect {$redirect->from_path} → {$redirect->to_path}", 'redirects', $apply);
+        }
+    }
+
+    private function copySettings(bool $apply): void
+    {
+        $changed = false;
+
+        foreach ($this->source->table('settings')->where('group', self::SETTING_GROUP)->orderBy('id')->get() as $setting) {
+            $existing = $this->target->table('settings')->where('key', $setting->key)->first();
+            $values = ['value' => $setting->value, 'is_pending_client_decision' => $setting->is_pending_client_decision];
+
+            // Only settings the Cloud site already has: their labels and help text come from its own seeder.
+            if ($existing === null || $this->changed($existing, $values) === []) {
+                continue;
+            }
+
+            $this->note("~ setting {$setting->key}");
+            $this->counts['settings']++;
+            $changed = true;
+            if ($apply) {
+                $this->target->table('settings')->where('id', $existing->id)->update($values + ['updated_at' => now()]);
+            }
+        }
+
+        // Settings are cached on the site: drop the cached copy so the new values show at once.
+        if ($apply && $changed && $this->target->getSchemaBuilder()->hasTable('cache')) {
+            $this->target->table('cache')->where('key', 'like', '%settings.all')->delete();
+        }
+    }
+
+    /**
+     * Inserts or updates one row matched on a unique column, and reports it.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  'pages'|'services'|'redirects'  $count
+     * @return int the target id, or 0 for a row that a dry run would add
+     */
+    private function upsert(string $table, string $matchColumn, string $matchValue, array $values, string $label, string $count, bool $apply): int
+    {
+        $existing = $this->target->table($table)->where($matchColumn, $matchValue)->first();
+
+        if ($existing === null) {
+            $this->note("+ {$label}");
+            $this->counts[$count]++;
+
+            return $apply ? (int) $this->target->table($table)->insertGetId($values + [$matchColumn => $matchValue, 'created_at' => now(), 'updated_at' => now()]) : 0;
+        }
+
+        $changed = $this->changed($existing, $values);
+        if ($changed !== []) {
+            $this->note("~ {$label}: ".implode(', ', $changed));
+            $this->counts[$count]++;
+            if ($apply) {
+                $this->target->table($table)->where('id', $existing->id)->update($values + ['updated_at' => now()]);
+            }
+        }
+
+        return (int) $existing->id;
+    }
+
+    /**
+     * Makes each photo collection on the target match the laptop exactly (same files, same order):
+     * when anything differs, the target's photos in that collection are replaced.
+     *
+     * @param  list<string>  $collections
+     * @return list<array{0: int, 1: int}>
+     */
+    private function mirrorPhotos(string $modelType, int $sourceId, int $targetId, array $collections, string $label, bool $apply): array
+    {
+        $uploads = [];
+
+        foreach ($collections as $collection) {
+            $sourceRows = $this->source->table('media')->where('model_type', $modelType)->where('model_id', $sourceId)
+                ->where('collection_name', $collection)->orderBy('order_column')->orderBy('id')->get();
+            $targetRows = $targetId === 0 ? collect() : $this->target->table('media')->where('model_type', $modelType)->where('model_id', $targetId)
+                ->where('collection_name', $collection)->orderBy('order_column')->orderBy('id')->get();
+
+            if ($sourceRows->pluck('file_name')->all() === $targetRows->pluck('file_name')->all()) {
+                continue;
+            }
+
+            $this->note("    ~ {$label}: {$collection} photos ({$sourceRows->count()})");
+            $this->counts['photos'] += $sourceRows->count();
+
+            if (! $apply) {
+                continue;
+            }
+
+            $this->target->table('media')->whereIn('id', $targetRows->pluck('id'))->delete();
+            $this->removedMedia = [...$this->removedMedia, ...$targetRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()];
+
+            foreach ($sourceRows as $media) {
+                $row = collect((array) $media)->except(['id', 'uuid', 'model_id', 'created_at', 'updated_at'])->all();
+                $uploads[] = [(int) $media->id, (int) $this->target->table('media')->insertGetId($row + ['uuid' => (string) Str::uuid(), 'model_id' => $targetId, 'created_at' => now(), 'updated_at' => now()])];
             }
         }
 

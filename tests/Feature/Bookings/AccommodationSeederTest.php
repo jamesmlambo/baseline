@@ -22,12 +22,12 @@ it('INV-01 seeds the client\'s nine room types and 25 rooms, hidden from guests 
         'Family Luxury Room' => 1,
         'Vista Room' => 1,
         'Studio Apartment Room' => 2,
+        'Standard Room' => 7,
+        'Twin Double Bed Room' => 2,
         'Premium Room - Honeymoon Suite' => 1,
         'Premium Room - Villa Suite' => 1,
         'Budget Room' => 2,
-        'Twin Double Bed Room' => 2,
         'Luxury Room' => 8,
-        'Standard Room' => 7,
     ])
         ->and(AccommodationType::query()->where('is_active', true)->exists())->toBeFalse()
         ->and(AccommodationType::query()->where('base_nightly_rate_cents', '>', 0)->exists())->toBeFalse()

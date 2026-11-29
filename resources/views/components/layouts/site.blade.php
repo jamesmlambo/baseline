@@ -16,7 +16,7 @@
 
     $mainNav = [
         ['label' => 'Rooms', 'url' => route('rooms.index'), 'active' => request()->routeIs('rooms.*')],
-        ['label' => $site->pageLabel('services') ?? 'Services', 'url' => $site->pageUrl('services'), 'active' => false],
+        ['label' => $site->pageLabel('services') ?? 'Leisure', 'url' => $site->pageUrl('services'), 'active' => false],
         ['label' => $site->pageLabel('spa') ?? 'Spa', 'url' => $site->pageUrl('spa'), 'active' => false],
         ['label' => 'News & events', 'url' => route('news.index'), 'active' => request()->routeIs('news.*')],
         ['label' => $site->pageLabel('about') ?? 'About', 'url' => $site->pageUrl('about'), 'active' => false],

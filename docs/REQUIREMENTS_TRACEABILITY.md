@@ -34,7 +34,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | §5.1 | All 20 public pages | Tested | `routes/web.php`, `resources/views/site` | `PublicSiteTest` |
 | WEB-01 | Mobile-first, configurable branding | Implemented (brand tokens in `app.css`; admin-editable branding pending client assets) | Layout | Manual 375 px check |
 | WEB-02 | WCAG 2.1 AA, Lighthouse ≥ 90 | Partly: automated heading/label/alt/contrast checks pass (M13); Lighthouse not run, no screen-reader test | Layout, forms | — |
-| WEB-03 | Responsive images | Implemented | `HasWebImages` conversions + srcset | — |
+| WEB-03 | Responsive images; page and service photo galleries | Tested | `HasWebImages` conversions + srcset | `SpaPageTest`, `RoomHeaderPhotoTest` |
 | WEB-04 | SEO, OG, sitemap, structured data | Tested | Layout, `SitemapController` | `PublicSiteTest` |
 | WEB-05 | Old-URL redirects | Tested | `RedirectController`, Redirects screen | `RedirectAndMediaTest` |
 | WEB-07 | Grading only with evidence | Tested | `SiteContent::gradingStars` | `PublicSiteTest` |
@@ -108,7 +108,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | ATT-04 | Corrections with permission, reason, audit | Tested | `AttendanceCorrections` | `AttendanceTest`, `PeopleScreensTest` |
 | ATT-05 | Monthly payroll-ready CSV | Tested | `AttendanceExport` | `AttendanceTest` |
 | ATT-06 | Hikvision POC document | Written (device test not done) | `docs/HIKVISION_POC.md` | — |
-| LSR-01 | Bookable services catalogue | Tested | `Service`, Services screen | `LeisureTest`, `LeisureScreensTest` |
+| LSR-01 | Bookable services catalogue; spa price list and Leisure Facilities page (day visit, VIP areas) with photos | Tested | `Service`, Services screen, `PageController`, `site/page.blade.php` | `LeisureTest`, `LeisureScreensTest`, `SpaPageTest`, `LeisureFacilitiesPageTest` |
 | LSR-02 | Slots, capacity, hours, notice, cancellation, payment | Tested (online public payment later) | `ServiceAvailability`, `ServiceBookings` | `LeisureTest`, `LeisureScreensTest` |
 | LSR-03 | Spa needs therapist + room | Tested | `ServiceBookings::hold`, exclusion constraint | `LeisureTest` |
 | LSR-04 | Menus, allergens, order cut-offs, kitchen tickets | Tested | `MenuCategoryRule`, `KitchenTickets`, Kitchen screen | `LeisureTest`, `LeisureScreensTest` |

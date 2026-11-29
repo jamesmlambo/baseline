@@ -14,6 +14,7 @@ use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -56,6 +57,27 @@ class ServiceResource extends Resource
                 MoneyInput::make('price_cents')->label('Price')->required(),
                 Select::make('pricing')->options([Service::PER_PERSON => 'Per person', Service::PER_BOOKING => 'Per booking'])->default(Service::PER_PERSON)->required(),
                 Textarea::make('description')->rows(2)->columnSpanFull(),
+                SpatieMediaLibraryFileUpload::make('photo')
+                    ->label('Photo (shown next to the price on the website)')
+                    ->collection('photo')
+                    ->disk(config('media-library.disk_name'))
+                    ->image()
+                    ->imageEditor()
+                    ->maxSize(8192)
+                    ->helperText('A landscape photo, about 1200 × 900 px (4:3). JPEG, PNG or WebP up to 8 MB. Location data is removed automatically.')
+                    ->columnSpanFull(),
+                SpatieMediaLibraryFileUpload::make('gallery')
+                    ->label('Gallery photos (shown on the Leisure Facilities page for day visits and VIP areas)')
+                    ->collection('gallery')
+                    ->disk(config('media-library.disk_name'))
+                    ->multiple()
+                    ->reorderable()
+                    ->image()
+                    ->imageEditor()
+                    ->maxSize(8192)
+                    ->maxFiles(20)
+                    ->helperText('Landscape photos, about 2400 × 1800 px (4:3). The first one is the large photo. Drag to reorder. JPEG, PNG or WebP up to 8 MB each.')
+                    ->columnSpanFull(),
                 Textarea::make('restrictions')->label('Restrictions shown to guests')->rows(2)->placeholder('e.g. Children must be supervised')->columnSpanFull(),
             ]),
             Section::make('Slots and capacity')->columns(3)->schema([

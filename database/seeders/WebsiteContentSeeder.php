@@ -37,7 +37,7 @@ class WebsiteContentSeeder extends Seeder
         return [
             $this->page('about', 'about-us', 'About Us', 'About', 'Get to know Baseline Lodge.', $demo.'<p>Tell the story of the lodge, the hosts and the area here.</p>'),
             $this->page('features', 'features-and-amenities', 'Features & Amenities', 'Features', 'What you will find in the rooms and around the lodge.', $demo),
-            $this->page('services', 'services', 'Services', 'Services', 'Day passes, pool, braai, VIP areas and spa.', $demo.'<p>Services can be booked from Milestone 10. Contact us in the meantime.</p>'),
+            $this->page('services', 'leisure-facilities', 'Leisure Facilities', 'Leisure', 'Day visits to the pool and braai area, and private VIP areas.', $demo.'<p>Contact us to book.</p>'),
             $this->page('pool', 'swimming-pool-and-day-passes', 'Swimming Pool & Day Passes', 'Pool & day passes', 'Spend the day by the pool.', $demo.'<p>Opening hours, prices and capacity still to be confirmed.</p>'),
             $this->page('braai', 'braai-facilities', 'Braai Facilities', 'Braai', 'Braai areas for guests and day visitors.', $demo),
             $this->page('vip', 'vip-areas', 'VIP Areas', 'VIP areas', 'VIP 1 and VIP 2 for private gatherings.', $demo),

@@ -45,6 +45,17 @@ class PageForm
                             ->imageEditor()
                             ->maxSize(8192)
                             ->helperText('JPEG, PNG or WebP, up to 8 MB. Location data is removed automatically.'),
+                        SpatieMediaLibraryFileUpload::make('gallery')
+                            ->label('Gallery photos (shown as cards on the page)')
+                            ->collection('gallery')
+                            ->disk(config('media-library.disk_name'))
+                            ->multiple()
+                            ->reorderable()
+                            ->image()
+                            ->imageEditor()
+                            ->maxSize(8192)
+                            ->maxFiles(20)
+                            ->helperText('Landscape photos, about 2400 × 1800 px (4:3). Drag to reorder. JPEG, PNG or WebP up to 8 MB each. Location data is removed automatically.'),
                     ]),
                 Section::make('Settings')
                     ->columnSpan(1)
