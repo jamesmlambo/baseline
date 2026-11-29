@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Website;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Collection;
@@ -40,11 +41,16 @@ final class CloudContentCopy
     /** Only the public contact details: other settings may rightly differ between the laptop and Cloud. */
     private const SETTING_GROUP = 'contact';
 
+    private const POST_MODEL = 'App\\Models\\Post';
+
+    /** Who wrote or published a post is not copied: staff accounts differ between the laptop and Cloud. */
+    private const POST_COLUMNS = ['type', 'status', 'title', 'excerpt', 'body', 'event_starts_at', 'event_ends_at', 'event_location', 'meta_title', 'meta_description', 'published_at', 'is_demo'];
+
     /** @var list<string> */
     private array $report = [];
 
-    /** @var array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, redirects: int, settings: int} */
-    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0, 'pages' => 0, 'services' => 0, 'redirects' => 0, 'settings' => 0];
+    /** @var array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, redirects: int, settings: int} */
+    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0, 'pages' => 0, 'services' => 0, 'posts' => 0, 'redirects' => 0, 'settings' => 0];
 
     /** @var list<int> target media ids whose files must be removed once the rows are saved */
     private array $removedMedia = [];
@@ -58,7 +64,7 @@ final class CloudContentCopy
 
     /**
      * @param  bool  $apply  false = dry run: report what would change, change nothing
-     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, redirects: int, settings: int}}
+     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, redirects: int, settings: int}}
      */
     public function run(bool $apply): array
     {
@@ -75,6 +81,7 @@ final class CloudContentCopy
             }
 
             $uploads = [...$uploads, ...$this->copyPages($apply), ...$this->copyServices($apply)];
+            $uploads = [...$uploads, ...$this->copyPosts($apply)];
             $this->copyRedirects($apply);
             $this->copySettings($apply);
         };
@@ -229,6 +236,24 @@ final class CloudContentCopy
         return $uploads;
     }
 
+    /**
+     * News, events and promotions (matched by slug) with their cover and gallery photos. Demo posts are never copied.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    private function copyPosts(bool $apply): array
+    {
+        $uploads = [];
+
+        foreach ($this->source->table('posts')->where('is_demo', false)->orderBy('id')->get() as $post) {
+            $values = collect((array) $post)->only(self::POST_COLUMNS)->all();
+            $targetId = $this->upsert('posts', 'slug', $post->slug, $values, "post {$post->title}", 'posts', $apply);
+            $uploads = [...$uploads, ...$this->mirrorPhotos(self::POST_MODEL, (int) $post->id, $targetId, ['cover', 'gallery'], "post {$post->title}", $apply)];
+        }
+
+        return $uploads;
+    }
+
     private function copyRedirects(bool $apply): void
     {
         foreach ($this->source->table('redirects')->orderBy('id')->get() as $redirect) {
@@ -268,7 +293,7 @@ final class CloudContentCopy
      * Inserts or updates one row matched on a unique column, and reports it.
      *
      * @param  array<string, mixed>  $values
-     * @param  'pages'|'services'|'redirects'  $count
+     * @param  'pages'|'services'|'posts'|'redirects'  $count
      * @return int the target id, or 0 for a row that a dry run would add
      */
     private function upsert(string $table, string $matchColumn, string $matchValue, array $values, string $label, string $count, bool $apply): int
@@ -352,6 +377,8 @@ final class CloudContentCopy
         return match (true) {
             is_bool($value) => $value ? '1' : '0',
             $value === null => '',
+            // Timestamps can come back in different time zones from the two databases.
+            is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/', $value) === 1 => CarbonImmutable::parse($value)->utc()->format('Y-m-d H:i:s'),
             default => (string) $value,
         };
     }

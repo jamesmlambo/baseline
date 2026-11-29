@@ -65,6 +65,17 @@ class PostForm
                             ->image()
                             ->imageEditor()
                             ->maxSize(8192),
+                        SpatieMediaLibraryFileUpload::make('gallery')
+                            ->label('More photos (shown as cards below the post)')
+                            ->collection('gallery')
+                            ->disk(config('media-library.disk_name'))
+                            ->multiple()
+                            ->reorderable()
+                            ->image()
+                            ->imageEditor()
+                            ->maxSize(8192)
+                            ->maxFiles(20)
+                            ->helperText('Landscape photos, about 2400 × 1800 px (4:3). Drag to reorder. JPEG, PNG or WebP up to 8 MB each.'),
                     ]),
                 Section::make('Status')
                     ->columnSpan(1)

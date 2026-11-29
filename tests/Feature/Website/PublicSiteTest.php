@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use Database\Seeders\SettingSeeder;
 use Database\Seeders\WebsiteContentSeeder;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->seed([SettingSeeder::class, WebsiteContentSeeder::class]);
@@ -95,6 +96,24 @@ it('hides unpublished pages', function (): void {
 
     $this->get('/about-us')->assertNotFound();
 });
+
+it('CMS-02 shows a promotion\'s extra photos and booking links, but no booking links on plain news', function (): void {
+    Storage::fake('public');
+    Storage::fake('local');
+    Setting::query()->where('key', 'contact.whatsapp')->sole()->update(['value' => '+27 65 590 0760']);
+    $promotion = publishedPost(['type' => PostType::Promotion, 'title' => 'Massage Package', 'slug' => 'massage-package']);
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'jacuzzi.jpg';
+    imagejpeg(imagecreatetruecolor(60, 40), $path);
+    $promotion->addMedia($path)->withCustomProperties(['alt' => 'The indoor jacuzzi'])->toMediaCollection('gallery');
+    publishedPost();
+
+    expect($this->get('/news/massage-package')->assertOk()->getContent())
+        ->toContain('Book the Massage Package')
+        ->toContain('wa.me/27655900760?text=Hi.%20I%20would%20like%20to%20book%20the%20Massage%20Package.')
+        ->toMatch('/aria-label="Photos".*jacuzzi.*alt="The indoor jacuzzi"/s');
+
+    $this->get('/news/pool-reopens')->assertOk()->assertDontSee('Book the');
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
 
 it('CMS-02 only shows published posts whose publish date has passed', function (PostStatus $status, string $publishedAt, bool $visible): void {
     publishedPost(['status' => $status, 'published_at' => $status === PostStatus::Draft ? null : $publishedAt]);

@@ -633,3 +633,12 @@ Each room page has a **Book this Room** button (and its date form) that opens Ch
 ## "Book <service>" with WhatsApp, phone and email (29 Nov 2026)
 
 "Contact reception to book" is replaced by **Book <service>** (e.g. "Book VIP 1 Area", "Book a Spa Treatment") with round icon links: WhatsApp (message prefilled "Hi. I would like to book <service>."), phone (tap to call, +27 form) and email (subject "Booking: <service>", same message). Each icon appears only once its contact setting is filled in (`x-site.book-service`, `SiteContent::phoneUrl`, `SiteContent::emailUrl`). WhatsApp number +27 65 590 0760 set in Settings › contact.whatsapp (client, 29 Nov 2026). 2 new tests in `LeisureFacilitiesPageTest`.
+
+## News post: End Year Massage Package (CMS-02, 29 Nov 2026)
+
+- Posts get a **More photos** gallery (shown as cards below the post). Promotion and event posts end with **Book the <title>** and the WhatsApp, phone and email links.
+- Promotion "End Year Massage Package" from the client's flyer: what's included, R550 per person, every Friday and Saturday; cover and gallery photos. The flyer's street address is left out (it contains another business name).
+- `app:copy-content-to-cloud` now also copies non-demo posts (by slug, without author or publisher) with their cover and gallery photos.
+
+### Tests
+1 new in `PublicSiteTest`, 1 new in `CloudContentCopyTest`.

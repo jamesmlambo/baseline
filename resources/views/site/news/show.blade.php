@@ -31,6 +31,24 @@
             </dl>
         @endif
         <div class="cms-content mt-8">{!! \App\Support\SafeHtml::clean($post->body) !!}</div>
+
+        @if (in_array($post->type, [\App\Enums\PostType::Promotion, \App\Enums\PostType::Event], true))
+            <x-site.book-service :name="'the '.$post->title" class="mt-8" />
+        @endif
+
+        @php($gallery = $post->getMedia('gallery'))
+        @if ($gallery->isNotEmpty())
+            <ul class="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
+                @foreach ($gallery as $media)
+                    <li>
+                        <img src="{{ $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl() }}"
+                             alt="{{ $media->getCustomProperty('alt', $post->title) }}" loading="lazy" decoding="async"
+                             class="aspect-[4/3] w-full rounded-xl object-cover">
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
         <p class="mt-12"><a href="{{ route('news.index') }}" class="font-semibold text-lodge-700 hover:text-lodge-900">← All news &amp; events</a></p>
     </article>
 </x-layouts.site>

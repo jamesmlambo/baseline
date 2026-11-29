@@ -3,13 +3,17 @@
 declare(strict_types=1);
 
 use App\Enums\AmenityCategory;
+use App\Enums\PostStatus;
+use App\Enums\PostType;
 use App\Enums\ServiceCategory;
 use App\Models\AccommodationType;
 use App\Models\Amenity;
 use App\Models\Page;
+use App\Models\Post;
 use App\Models\Redirect;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\Website\CloudContentCopy;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +85,7 @@ it('WEB-08 copies room types, rooms, amenities and photos, and copies nothing tw
     $cloudType = $target->table('accommodation_types')->where('slug', 'garden-room')->first();
     $cloudPhoto = $target->table('media')->where('model_id', $cloudType->id)->first();
 
-    expect($first['counts'])->toBe(['types' => 1, 'rooms' => 1, 'amenities' => 1, 'photos' => 1, 'pages' => 0, 'services' => 0, 'redirects' => 0, 'settings' => 0])
+    expect($first['counts'])->toBe(['types' => 1, 'rooms' => 1, 'amenities' => 1, 'photos' => 1, 'pages' => 0, 'services' => 0, 'posts' => 0, 'redirects' => 0, 'settings' => 0])
         ->and((int) $cloudType->base_nightly_rate_cents)->toBe(95_000)
         ->and($cloudType->description)->toBe('Quiet, with a garden view.')
         ->and($target->table('rooms')->where('code', 'G1')->value('accommodation_type_id'))->toBe($cloudType->id)
@@ -155,6 +159,27 @@ it('WEB-08 copies pages, services, redirects and contact details, and keeps thei
     expect($second['report'])->toBe(['    ~ service Foot massage: gallery photos (1)'])
         ->and($target->table('media')->where('model_type', Service::class)->pluck('file_name')->all())->toBe(['second.jpg'])
         ->and(Storage::disk('cloud_public')->exists("{$cloudGallery[0]->id}/first.jpg"))->toBeFalse()
+        ->and(contentCopy()->run(apply: false)['report'])->toBe([]);
+});
+
+it('WEB-08 copies news posts with their photos, without staff names, and never demo posts', function (): void {
+    $target = DB::connection('copy_target');
+    $author = User::factory()->create();
+    $post = Post::query()->create([
+        'type' => PostType::Promotion, 'status' => PostStatus::Published, 'title' => 'Massage Package', 'slug' => 'massage-package',
+        'body' => '<p>R550 per person.</p>', 'published_at' => '2026-11-29 10:00:00', 'author_id' => $author->id, 'published_by' => $author->id,
+    ]);
+    laptopMedia(Post::class, $post->id, 'cover', 'massage.jpg');
+    laptopMedia(Post::class, $post->id, 'gallery', 'jacuzzi.jpg');
+    Post::query()->create(['type' => PostType::News, 'status' => PostStatus::Published, 'title' => 'DEMO news', 'slug' => 'demo-news', 'published_at' => '2026-11-29 10:00:00', 'is_demo' => true]);
+
+    contentCopy()->run(apply: true);
+
+    $cloudPost = $target->table('posts')->where('slug', 'massage-package')->first();
+
+    expect($cloudPost)->body->toBe('<p>R550 per person.</p>')->status->toBe('published')->author_id->toBeNull()->published_by->toBeNull()
+        ->and($target->table('media')->where('model_type', Post::class)->orderBy('collection_name')->pluck('file_name')->all())->toBe(['massage.jpg', 'jacuzzi.jpg'])
+        ->and($target->table('posts')->where('slug', 'demo-news')->exists())->toBeFalse()
         ->and(contentCopy()->run(apply: false)['report'])->toBe([]);
 });
 
