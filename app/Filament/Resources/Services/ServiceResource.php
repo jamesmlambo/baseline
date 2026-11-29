@@ -10,9 +10,11 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Services\Pages\ManageServices;
 use App\Models\RosterPattern;
 use App\Models\Service;
+use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
@@ -57,6 +59,19 @@ class ServiceResource extends Resource
                 MoneyInput::make('price_cents')->label('Price')->required(),
                 Select::make('pricing')->options([Service::PER_PERSON => 'Per person', Service::PER_BOOKING => 'Per booking'])->default(Service::PER_PERSON)->required(),
                 Textarea::make('description')->rows(2)->columnSpanFull(),
+                Repeater::make('price_tiers')
+                    ->label('Prices by group size (optional)')
+                    ->helperText('For services priced by the size of the group, such as decorations. The website shows these instead of the single price. Leave empty for one price.')
+                    ->schema([
+                        TextInput::make('people')->label('People')->numeric()->integer()->minValue(1)->maxValue(1000)->required(),
+                        MoneyInput::make('price_cents')->label('Price')->required()
+                            ->dehydrateStateUsing(fn (?string $state): ?int => filled($state) ? Money::fromRands(str_replace(',', '', (string) $state))->cents : null),
+                    ])
+                    ->columns(2)
+                    ->defaultItems(0)
+                    ->addActionLabel('Add a group size')
+                    ->reorderable(false)
+                    ->columnSpanFull(),
                 SpatieMediaLibraryFileUpload::make('photo')
                     ->label('Photo (shown next to the price on the website)')
                     ->collection('photo')
@@ -67,7 +82,7 @@ class ServiceResource extends Resource
                     ->helperText('A landscape photo, about 1200 × 900 px (4:3). JPEG, PNG or WebP up to 8 MB. Location data is removed automatically.')
                     ->columnSpanFull(),
                 SpatieMediaLibraryFileUpload::make('gallery')
-                    ->label('Gallery photos (shown on the Leisure Facilities page for day visits and VIP areas)')
+                    ->label('Gallery photos (shown on the Leisure Facilities page for day visits, VIP areas and decorations)')
                     ->collection('gallery')
                     ->disk(config('media-library.disk_name'))
                     ->multiple()

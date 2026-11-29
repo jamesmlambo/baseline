@@ -27,7 +27,7 @@ use Spatie\MediaLibrary\HasMedia;
  * - resource_types: one free resource of each listed type is needed per booking (spa: therapist + room).
  */
 #[Fillable([
-    'name', 'slug', 'category', 'description', 'duration_minutes', 'slot_interval_minutes', 'price_cents', 'pricing',
+    'name', 'slug', 'category', 'description', 'duration_minutes', 'slot_interval_minutes', 'price_cents', 'pricing', 'price_tiers',
     'capacity_unit', 'capacity', 'max_party_size', 'min_notice_minutes', 'cancellation_cutoff_hours', 'opening_hours',
     'resource_types', 'restrictions', 'charge_to_room_allowed', 'bookable_by_guests', 'requires_indemnity', 'is_active', 'is_demo', 'sort_order',
 ])]
@@ -73,6 +73,7 @@ class Service extends Model implements HasMedia
             'min_notice_minutes' => 'integer',
             'cancellation_cutoff_hours' => 'integer',
             'opening_hours' => 'array',
+            'price_tiers' => 'array',
             'resource_types' => 'array',
             'charge_to_room_allowed' => 'boolean',
             'bookable_by_guests' => 'boolean',
@@ -124,6 +125,21 @@ class Service extends Model implements HasMedia
     public function priceFor(int $partySize): Money
     {
         return $this->pricing === self::PER_BOOKING ? $this->price_cents : $this->price_cents->multiply($partySize);
+    }
+
+    /**
+     * Prices by group size, smallest group first (empty when the service has one price).
+     *
+     * @return list<array{people: int, price: Money}>
+     */
+    public function priceTiers(): array
+    {
+        return collect($this->price_tiers ?? [])
+            ->filter(fn (mixed $tier): bool => is_array($tier) && isset($tier['people'], $tier['price_cents']))
+            ->map(fn (array $tier): array => ['people' => (int) $tier['people'], 'price' => new Money((int) $tier['price_cents'])])
+            ->sortBy('people')
+            ->values()
+            ->all();
     }
 
     public function priceLabel(): string

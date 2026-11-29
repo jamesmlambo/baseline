@@ -620,3 +620,12 @@ Each room page has a **Book this Room** button (and its date form) that opens Ch
 - nothing is free: **"Sorry, we don't have any rooms available on those dates."**
 
 4 new tests in `tests/Feature/Website/EnquiryTest.php`.
+
+## Decorations on Leisure Facilities (LSR-01, 29 Nov 2026)
+
+- New service category **Decorations** and optional **Prices by group size** on services (`price_tiers` jsonb, migration `2026_12_06_100000`; Services form repeater). The website shows "from" the lowest price and a Group size / Price table instead of the single price.
+- **Decorations** (after VIP 2): the client's price list (10 people R2 500, 15 R3 000, 20 R3 500, 30 R4 500, 40 R5 500; per booking), what every package includes, "Entrance fees are paid separately. Own decor is not allowed.", and 5 photos. Booked through reception.
+- `app:copy-content-to-cloud` copies `price_tiers`.
+
+### Tests
+1 new in `LeisureFacilitiesPageTest`, 1 new in `LeisureScreensTest`.

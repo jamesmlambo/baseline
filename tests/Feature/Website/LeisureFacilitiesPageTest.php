@@ -44,6 +44,19 @@ it('LSR-01 lists day visits and VIP areas with price, group rule and description
         ->toContain('Also at the lodge');
 });
 
+it('LSR-01 lists decorations after the VIP areas with a price table by group size', function (): void {
+    leisureFacility('VIP 2 Area', ServiceCategory::Vip, 15_000, ['sort_order' => 3]);
+    leisureFacility('Decorations', ServiceCategory::Decor, 250_000, [
+        'sort_order' => 4,
+        'pricing' => Service::PER_BOOKING,
+        'restrictions' => 'Own decor is not allowed.',
+        'price_tiers' => [['people' => 15, 'price_cents' => 300_000], ['people' => 10, 'price_cents' => 250_000]],
+    ]);
+
+    expect($this->get('/leisure-facilities')->assertOk()->getContent())
+        ->toMatch('/id="vip-2-area".*id="decorations".*from.*R 2 500\.00.*Own decor is not allowed\..*10 people.*R 2 500\.00.*15 people.*R 3 000\.00/s');
+});
+
 it('LSR-01 shows a facility\'s first photo large and the rest as thumbnails', function (): void {
     $facility = leisureFacility('VIP 1 Area', ServiceCategory::Vip, 10_000);
     foreach (['lounge', 'bathroom'] as $name) {

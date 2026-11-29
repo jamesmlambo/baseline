@@ -32,7 +32,7 @@ final class CloudContentCopy
     private const PAGE_COLUMNS = ['slug', 'title', 'nav_label', 'summary', 'body', 'meta_title', 'meta_description', 'is_published', 'is_demo'];
 
     private const SERVICE_COLUMNS = [
-        'name', 'category', 'description', 'duration_minutes', 'slot_interval_minutes', 'price_cents', 'pricing', 'capacity_unit', 'capacity',
+        'name', 'category', 'description', 'duration_minutes', 'slot_interval_minutes', 'price_cents', 'pricing', 'price_tiers', 'capacity_unit', 'capacity',
         'max_party_size', 'min_notice_minutes', 'cancellation_cutoff_hours', 'opening_hours', 'resource_types', 'restrictions',
         'charge_to_room_allowed', 'bookable_by_guests', 'requires_indemnity', 'is_active', 'is_demo', 'sort_order',
     ];

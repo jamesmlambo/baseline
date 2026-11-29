@@ -109,13 +109,35 @@
                     <div class="p-6 sm:p-8">
                         <div class="flex flex-wrap items-start justify-between gap-4">
                             <h2 id="{{ $facility->slug }}-heading" class="font-display text-2xl font-semibold text-lodge-900">{{ $facility->name }}</h2>
+                            @php($tiers = $facility->priceTiers())
                             <p class="text-right">
-                                <span class="block font-display text-2xl font-semibold text-lodge-900">{{ $facility->price_cents->format() }}</span>
-                                <span class="block text-xs text-ink-900/60">{{ $facility->pricing === \App\Models\Service::PER_BOOKING ? 'per booking' : 'per person' }}</span>
+                                @if ($tiers !== [])
+                                    <span class="block text-xs text-ink-900/60">from</span>
+                                    <span class="block font-display text-2xl font-semibold text-lodge-900">{{ $tiers[0]['price']->format() }}</span>
+                                @else
+                                    <span class="block font-display text-2xl font-semibold text-lodge-900">{{ $facility->price_cents->format() }}</span>
+                                    <span class="block text-xs text-ink-900/60">{{ $facility->pricing === \App\Models\Service::PER_BOOKING ? 'per booking' : 'per person' }}</span>
+                                @endif
                             </p>
                         </div>
                         @if ($facility->restrictions)
                             <p class="mt-2"><span class="inline-block rounded-full bg-sand-100 px-3 py-1 text-xs font-medium text-lodge-800">{{ $facility->restrictions }}</span></p>
+                        @endif
+                        @if ($tiers !== [])
+                            <table class="mt-4 w-full max-w-sm overflow-hidden rounded-xl text-sm ring-1 ring-sand-200">
+                                <caption class="sr-only">{{ $facility->name }} prices by group size</caption>
+                                <thead class="bg-sand-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-900/70">
+                                    <tr><th scope="col" class="px-4 py-2">Group size</th><th scope="col" class="px-4 py-2 text-right">Price</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-sand-200">
+                                    @foreach ($tiers as $tier)
+                                        <tr>
+                                            <td class="px-4 py-2 text-ink-900">{{ $tier['people'] }} people</td>
+                                            <td class="px-4 py-2 text-right font-semibold text-lodge-900">{{ $tier['price']->format() }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         @endif
                         @if ($facility->description)
                             <div class="cms-content mt-4">

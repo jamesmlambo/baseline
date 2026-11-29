@@ -34,7 +34,7 @@ class PageController extends Controller
                 : collect(),
             'serviceKeys' => $page->key === 'services' ? ['spa'] : [],
             'facilities' => $page->key === 'services'
-                ? Service::query()->active()->whereIn('category', [ServiceCategory::DayPass, ServiceCategory::Vip])->where('is_demo', false)->with('media')->get()
+                ? Service::query()->active()->whereIn('category', [ServiceCategory::DayPass, ServiceCategory::Vip, ServiceCategory::Decor])->where('is_demo', false)->with('media')->get()
                 : collect(),
             'treatments' => $page->key === 'spa'
                 ? Service::query()->active()->where('category', ServiceCategory::Spa)->where('is_demo', false)->with('media')->get()

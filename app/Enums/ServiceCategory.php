@@ -14,6 +14,7 @@ enum ServiceCategory: string
     case Vip = 'vip';
     case Spa = 'spa';
     case Meal = 'meal';
+    case Decor = 'decor';
     case Other = 'other';
 
     public function label(): string
@@ -24,6 +25,7 @@ enum ServiceCategory: string
             self::Vip => 'VIP area',
             self::Spa => 'Spa & massage',
             self::Meal => 'Meal',
+            self::Decor => 'Decorations',
             self::Other => 'Other',
         };
     }

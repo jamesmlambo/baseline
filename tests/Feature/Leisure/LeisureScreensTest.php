@@ -122,6 +122,32 @@ it('LSR-02 lets a manager set up a service with opening hours', function (): voi
         ->and($service->price_cents->cents)->toBe(20_000);
 });
 
+it('LSR-01 saves prices by group size for a service such as decorations', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(staffUser(StaffRole::Manager));
+
+    Livewire::test(ManageServices::class)
+        ->callAction('create', [
+            'name' => 'Decorations',
+            'slug' => 'decorations',
+            'category' => 'decor',
+            'price_cents' => '2500.00',
+            'pricing' => Service::PER_BOOKING,
+            'price_tiers' => [['people' => 15, 'price_cents' => '3 000'], ['people' => 10, 'price_cents' => '2500']],
+            'duration_minutes' => 480,
+            'slot_interval_minutes' => 60,
+            'min_notice_minutes' => 0,
+            'capacity_unit' => Service::CAPACITY_BOOKINGS,
+            'max_party_size' => 40,
+            'cancellation_cutoff_hours' => 24,
+        ])
+        ->assertHasNoActionErrors();
+
+    $tiers = Service::query()->where('slug', 'decorations')->sole()->priceTiers();
+
+    expect(array_map(fn (array $tier): array => [$tier['people'], $tier['price']->cents], $tiers))->toBe([[10, 250_000], [15, 300_000]]);
+});
+
 it('LSR-04 shows the kitchen its tickets and lets it mark them ready', function (): void {
     Filament::setCurrentPanel(Filament::getPanel('staff'));
     $item = MenuItem::query()->create(['category' => 'Light meals', 'name' => 'Toastie', 'allergens' => 'Gluten', 'price_cents' => 7_000, 'is_available' => true, 'is_demo' => true]);
