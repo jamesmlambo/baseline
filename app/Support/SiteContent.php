@@ -45,6 +45,36 @@ class SiteContent
         return 'https://wa.me/'.$number.($message !== null ? '?text='.rawurlencode($message) : '');
     }
 
+    /**
+     * A tap-to-call link for the public phone number, in international form (0… becomes +27…).
+     */
+    public function phoneUrl(): ?string
+    {
+        $number = preg_replace('/[^\d+]+/', '', (string) Setting::get('contact.phone'));
+
+        if ($number === '' || $number === null) {
+            return null;
+        }
+
+        return 'tel:'.(str_starts_with($number, '0') ? '+27'.substr($number, 1) : $number);
+    }
+
+    /**
+     * An email link to the public address, with the subject and message filled in.
+     */
+    public function emailUrl(?string $subject = null, ?string $body = null): ?string
+    {
+        $email = trim((string) Setting::get('contact.email'));
+
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+
+        $query = http_build_query(array_filter(['subject' => $subject, 'body' => $body]), '', '&', PHP_QUERY_RFC3986);
+
+        return 'mailto:'.$email.($query !== '' ? '?'.$query : '');
+    }
+
     public function page(string $key): ?Page
     {
         return $this->pages()->get($key);

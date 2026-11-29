@@ -42,7 +42,8 @@ it('LSR-01 lists the active spa treatments with duration and price per person on
     expect($html)->toMatch('/Full body massage.*60 min.*R 450\.00.*per person.*Foot massage.*30 min.*R 180\.00/s')
         ->not->toContain('Old facial')
         ->not->toContain('DEMO Spa massage')
-        ->not->toContain('Braai area');
+        ->not->toContain('Braai area')
+        ->toContain('Book a Spa Treatment');
 });
 
 it('LSR-01 shows no price list on other pages', function (): void {

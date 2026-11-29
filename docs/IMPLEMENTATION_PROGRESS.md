@@ -629,3 +629,7 @@ Each room page has a **Book this Room** button (and its date form) that opens Ch
 
 ### Tests
 1 new in `LeisureFacilitiesPageTest`, 1 new in `LeisureScreensTest`.
+
+## "Book <service>" with WhatsApp, phone and email (29 Nov 2026)
+
+"Contact reception to book" is replaced by **Book <service>** (e.g. "Book VIP 1 Area", "Book a Spa Treatment") with round icon links: WhatsApp (message prefilled "Hi. I would like to book <service>."), phone (tap to call, +27 form) and email (subject "Booking: <service>", same message). Each icon appears only once its contact setting is filled in (`x-site.book-service`, `SiteContent::phoneUrl`, `SiteContent::emailUrl`). WhatsApp number +27 65 590 0760 set in Settings › contact.whatsapp (client, 29 Nov 2026). 2 new tests in `LeisureFacilitiesPageTest`.

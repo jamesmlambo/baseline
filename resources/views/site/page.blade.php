@@ -38,11 +38,7 @@
                         </li>
                     @endforeach
                 </ul>
-                @if ($contactUrl = $site->pageUrl('contact'))
-                    <p class="mt-6">
-                        <a href="{{ $contactUrl }}" class="inline-flex items-center rounded-full bg-lodge-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-lodge-800">Contact reception to book</a>
-                    </p>
-                @endif
+                <x-site.book-service name="a Spa Treatment" class="mt-6" />
             </section>
         @endif
 
@@ -146,11 +142,7 @@
                                 @endforeach
                             </div>
                         @endif
-                        @if ($contactUrl = $site->pageUrl('contact'))
-                            <p class="mt-6">
-                                <a href="{{ $contactUrl }}" class="inline-flex items-center rounded-full bg-lodge-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-lodge-800">Contact reception to book</a>
-                            </p>
-                        @endif
+                        <x-site.book-service :name="$facility->name" class="mt-6" />
                     </div>
                 </section>
             @endforeach

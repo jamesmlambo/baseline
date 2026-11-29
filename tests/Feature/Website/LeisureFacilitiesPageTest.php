@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ServiceCategory;
 use App\Models\Service;
+use App\Models\Setting;
 use Database\Seeders\SettingSeeder;
 use Database\Seeders\WebsiteContentSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -55,6 +56,33 @@ it('LSR-01 lists decorations after the VIP areas with a price table by group siz
 
     expect($this->get('/leisure-facilities')->assertOk()->getContent())
         ->toMatch('/id="vip-2-area".*id="decorations".*from.*R 2 500\.00.*Own decor is not allowed\..*10 people.*R 2 500\.00.*15 people.*R 3 000\.00/s');
+});
+
+it('LSR-01 offers "Book <service>" with WhatsApp, phone and email links that name the service', function (): void {
+    leisureFacility('VIP 1 Area', ServiceCategory::Vip, 10_000);
+    Setting::query()->where('key', 'contact.whatsapp')->sole()->update(['value' => '+27 65 590 0760']);
+    Setting::query()->where('key', 'contact.phone')->sole()->update(['value' => '057 353 1660']);
+    Setting::query()->where('key', 'contact.email')->sole()->update(['value' => 'bookings@baseline-lodge.test']);
+
+    $this->get('/leisure-facilities')
+        ->assertOk()
+        ->assertSee('Book VIP 1 Area')
+        ->assertSee('https://wa.me/27655900760?text=Hi.%20I%20would%20like%20to%20book%20VIP%201%20Area.', false)
+        ->assertSee('href="tel:+27573531660"', false)
+        ->assertSee('mailto:bookings@baseline-lodge.test?subject=Booking%3A%20VIP%201%20Area&amp;body=Hi.%20I%20would%20like%20to%20book%20VIP%201%20Area.', false)
+        ->assertDontSee('Contact reception to book');
+});
+
+it('LSR-01 leaves out booking links for contact details that are not set', function (): void {
+    leisureFacility('VIP 1 Area', ServiceCategory::Vip, 10_000);
+    Setting::query()->where('key', 'contact.phone')->sole()->update(['value' => '057 353 1660']);
+
+    $this->get('/leisure-facilities')
+        ->assertOk()
+        ->assertSee('Book VIP 1 Area')
+        ->assertSee('href="tel:+27573531660"', false)
+        ->assertDontSee('wa.me', false)
+        ->assertDontSee('mailto:', false);
 });
 
 it('LSR-01 shows a facility\'s first photo large and the rest as thumbnails', function (): void {
