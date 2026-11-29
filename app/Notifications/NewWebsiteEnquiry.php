@@ -30,7 +30,7 @@ class NewWebsiteEnquiry extends Notification
         $kind = $this->enquiry->type === EnquiryType::BookingRequest ? 'booking request' : 'message';
 
         return (new MailMessage)
-            ->subject("New website {$kind} — Baseline Lodge")
+            ->subject("New website {$kind} — Lodge@Nyala")
             ->line("A new website {$kind} has arrived.")
             ->action('Open in admin', url('/admin/enquiries/'.$this->enquiry->id))
             ->line('Please reply within the same working day.');

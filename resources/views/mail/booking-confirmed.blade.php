@@ -13,5 +13,5 @@ View your booking
 
 We look forward to welcoming you.
 
-Baseline Lodge
+Lodge@Nyala
 </x-mail::message>

@@ -34,7 +34,7 @@ function setBankDetails(): void
 {
     seedFinanceSettings([
         'payments.bank_name' => 'Demo Bank',
-        'payments.bank_account_name' => 'Baseline Lodge (DEMO)',
+        'payments.bank_account_name' => 'Lodge@Nyala (DEMO)',
         'payments.bank_account_number' => '0000000000',
         'payments.bank_branch_code' => '000000',
     ]);

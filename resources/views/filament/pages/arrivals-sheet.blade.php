@@ -22,7 +22,7 @@
 
     <div style="background:#fff;color:#1c1917;border-radius:.75rem;padding:1.25rem;font-size:.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #0f514b;padding-bottom:.5rem;margin-bottom:1rem;">
-            <strong style="font-size:1.1rem;color:#0f514b;">Baseline Lodge — reception sheet</strong>
+            <strong style="font-size:1.1rem;color:#0f514b;">Lodge@Nyala — reception sheet</strong>
             <span>Printed {{ $generatedAt->format('j M Y H:i') }} · valid for today only · CONFIDENTIAL</span>
         </div>
 

@@ -27,7 +27,7 @@ class QuotationMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "Quotation {$this->quotation->number}, Baseline Lodge");
+        return new Envelope(subject: "Quotation {$this->quotation->number}, Lodge@Nyala");
     }
 
     public function content(): Content

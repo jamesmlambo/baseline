@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Models\Page;
 use App\Models\Setting;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,7 +19,7 @@ class SiteContent
     private ?Collection $pages = null;
 
     /**
-     * @return array{phone: ?string, email: ?string, whatsapp: ?string, address: ?string}
+     * @return array{phone: ?string, email: ?string, whatsapp: ?string, address: ?string, website: ?string}
      */
     public function contact(): array
     {
@@ -27,7 +28,24 @@ class SiteContent
             'email' => Setting::get('contact.email'),
             'whatsapp' => Setting::get('contact.whatsapp'),
             'address' => Setting::get('contact.address'),
+            'website' => Setting::get('contact.website'),
         ];
+    }
+
+    /**
+     * The website address as a link, e.g. "www.example.co.za" → "https://www.example.co.za".
+     */
+    public function websiteUrl(): ?string
+    {
+        $website = trim((string) Setting::get('contact.website'));
+
+        if ($website === '') {
+            return null;
+        }
+
+        $url = preg_match('#^https?://#i', $website) === 1 ? $website : 'https://'.$website;
+
+        return filter_var($url, FILTER_VALIDATE_URL) !== false ? $url : null;
     }
 
     public function whatsAppUrl(?string $message = null): ?string
@@ -73,6 +91,27 @@ class SiteContent
         $query = http_build_query(array_filter(['subject' => $subject, 'body' => $body]), '', '&', PHP_QUERY_RFC3986);
 
         return 'mailto:'.$email.($query !== '' ? '?'.$query : '');
+    }
+
+    /**
+     * Check-in and check-out times for guests, e.g. "2:00 PM", or null when not set.
+     *
+     * @return array{check_in: ?string, check_out: ?string}
+     */
+    public function stayTimes(): array
+    {
+        $format = function (mixed $time): ?string {
+            if (! is_string($time) || preg_match('/^\d{1,2}:\d{2}/', $time) !== 1) {
+                return null;
+            }
+
+            return CarbonImmutable::createFromFormat('H:i', substr($time, 0, 5))->format('g:i A');
+        };
+
+        return [
+            'check_in' => $format(Setting::get('booking.check_in_time')),
+            'check_out' => $format(Setting::get('booking.check_out_time')),
+        ];
     }
 
     public function page(string $key): ?Page

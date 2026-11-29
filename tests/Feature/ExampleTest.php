@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-it('shows the public homepage with the Baseline Lodge name', function (): void {
+it('shows the public homepage with the Lodge@Nyala name', function (): void {
     $this->get('/')
         ->assertOk()
-        ->assertSee('Baseline Lodge')
-        ->assertDontSee('Nyala')
+        ->assertSee('Lodge@Nyala')
         ->assertSee('We will never ask for your card details by WhatsApp, SMS or chat.');
 });
 

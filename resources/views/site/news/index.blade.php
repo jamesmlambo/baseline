@@ -1,4 +1,4 @@
-<x-layouts.site title="News & Events" description="News, events and specials from Baseline Lodge.">
+<x-layouts.site title="News & Events" description="News, events and specials from Lodge@Nyala.">
     <x-site.page-header title="News & Events" summary="What's happening at the lodge." />
 
     <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">

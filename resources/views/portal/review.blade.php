@@ -32,7 +32,7 @@
             </div>
             <label class="flex items-start gap-3 text-sm">
                 <input type="checkbox" name="consent_to_publish" value="1" @checked(old('consent_to_publish')) class="mt-1 size-4 rounded border-sand-300 text-lodge-800">
-                <span>You may publish my review (and photos) on the Baseline Lodge website after checking it.</span>
+                <span>You may publish my review (and photos) on the Lodge@Nyala website after checking it.</span>
             </label>
             <button class="w-full rounded-full bg-lodge-800 px-6 py-3 font-semibold text-white hover:bg-lodge-700">Send review</button>
         </form>

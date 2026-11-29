@@ -65,7 +65,7 @@ class InvoiceDelivery
             : sprintf('Amount to pay: %s.', Money::cents(max(0, $invoice->balanceDue()->cents))->format());
 
         return sprintf(
-            'Hi %s, here is your Baseline Lodge invoice %s%s: %s %s We will never ask for card details by WhatsApp.',
+            'Hi %s, here is your Lodge@Nyala invoice %s%s: %s %s We will never ask for card details by WhatsApp.',
             $name,
             $invoice->number,
             $invoice->booking ? ' for booking '.$invoice->booking->reference : '',

@@ -35,7 +35,7 @@ class WebsiteContentSeeder extends Seeder
         $demo = '<p><strong>DEMO — replace before launch.</strong> The guesthouse has not yet supplied this content.</p>';
 
         return [
-            $this->page('about', 'about-us', 'About Us', 'About', 'Get to know Baseline Lodge.', $demo.'<p>Tell the story of the lodge, the hosts and the area here.</p>'),
+            $this->page('about', 'about-us', 'About Us', 'About', 'Get to know Lodge@Nyala.', $demo.'<p>Tell the story of the lodge, the hosts and the area here.</p>'),
             $this->page('features', 'features-and-amenities', 'Features & Amenities', 'Features', 'What you will find in the rooms and around the lodge.', $demo),
             $this->page('services', 'leisure-facilities', 'Leisure Facilities', 'Leisure', 'Day visits to the pool and braai area, and private VIP areas.', $demo.'<p>Contact us to book.</p>'),
             $this->page('pool', 'swimming-pool-and-day-passes', 'Swimming Pool & Day Passes', 'Pool & day passes', 'Spend the day by the pool.', $demo.'<p>Opening hours, prices and capacity still to be confirmed.</p>'),
@@ -47,7 +47,7 @@ class WebsiteContentSeeder extends Seeder
             $this->page('house-rules', 'house-rules', 'House Rules', 'House rules', 'Please read before you arrive.', $demo.'<p>House rules are pending a client decision (PEND-05).</p>'),
             $this->page('policies', 'booking-and-cancellation-policies', 'Booking & Cancellation Policies', 'Booking policies', 'Deposits, cancellations and no-shows.', $demo.'<p>Deposit, cancellation and no-show policies are pending a client decision (PEND-05).</p>'),
             $this->page('privacy', 'privacy-policy', 'Privacy Policy', 'Privacy', 'How we handle your personal information.', $demo.'<p>Privacy notice wording must be checked by a qualified South African adviser for POPIA compliance before launch.</p>'),
-            $this->page('communication-policy', 'official-communication-policy', 'Official Communication Policy', 'Communication policy', 'How to recognise genuine messages from Baseline Lodge.', $this->communicationPolicy(), isDemo: false),
+            $this->page('communication-policy', 'official-communication-policy', 'Official Communication Policy', 'Communication policy', 'How to recognise genuine messages from Lodge@Nyala.', $this->communicationPolicy(), isDemo: false),
         ];
     }
 
@@ -79,7 +79,7 @@ class WebsiteContentSeeder extends Seeder
                 <li>We will never ask you to pay into a different bank account by message. If our banking details ever seem to have changed, call us on our published number before you pay.</li>
                 <li>Room access codes for our guest portal are only sent to the phone number on your booking. Never share them.</li>
             </ul>
-            <p>If you receive a suspicious message claiming to be from Baseline Lodge, do not reply or pay. Contact us using the details on this website.</p>
+            <p>If you receive a suspicious message claiming to be from Lodge@Nyala, do not reply or pay. Contact us using the details on this website.</p>
             HTML;
     }
 

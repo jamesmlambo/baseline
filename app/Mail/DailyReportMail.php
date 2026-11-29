@@ -19,7 +19,7 @@ class DailyReportMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Baseline Lodge — daily report '.$this->report->report_date->format('j M Y'));
+        return new Envelope(subject: 'Lodge@Nyala — daily report '.$this->report->report_date->format('j M Y'));
     }
 
     public function content(): Content

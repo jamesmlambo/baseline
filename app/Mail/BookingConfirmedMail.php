@@ -27,7 +27,7 @@ class BookingConfirmedMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "Booking confirmed — {$this->booking->reference}, Baseline Lodge");
+        return new Envelope(subject: "Booking confirmed — {$this->booking->reference}, Lodge@Nyala");
     }
 
     public function content(): Content

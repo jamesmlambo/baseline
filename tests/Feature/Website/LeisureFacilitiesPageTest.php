@@ -85,6 +85,23 @@ it('LSR-01 leaves out booking links for contact details that are not set', funct
         ->assertDontSee('mailto:', false);
 });
 
+it('LSR-01 shows the first three leisure facilities and spa treatments on the home page', function (): void {
+    foreach (['Day Visit', 'VIP 1 Area', 'VIP 2 Area', 'Decorations'] as $order => $name) {
+        leisureFacility($name, $order === 3 ? ServiceCategory::Decor : ($order === 0 ? ServiceCategory::DayPass : ServiceCategory::Vip), 10_000, ['sort_order' => $order + 1]);
+    }
+    foreach (['Full body massage', 'Hot stones', 'Back and neck', 'Foot massage'] as $order => $name) {
+        leisureFacility($name, ServiceCategory::Spa, 45_000, ['sort_order' => $order + 1, 'duration_minutes' => 60]);
+    }
+    leisureFacility('DEMO VIP', ServiceCategory::Vip, 30_000, ['is_demo' => true]);
+
+    $html = $this->get('/')->assertOk()->getContent();
+
+    expect($html)->toMatch('/id="leisure-heading".*Day Visit.*leisure-facilities#vip-1-area.*VIP 2 Area.*id="spa-heading".*Full body massage.*60 min.*Back and neck/s')
+        ->not->toContain('Decorations')
+        ->not->toContain('Foot massage')
+        ->not->toContain('DEMO VIP');
+});
+
 it('LSR-01 shows a facility\'s first photo large and the rest as thumbnails', function (): void {
     $facility = leisureFacility('VIP 1 Area', ServiceCategory::Vip, 10_000);
     foreach (['lounge', 'bathroom'] as $name) {

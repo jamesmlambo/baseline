@@ -656,3 +656,20 @@ Each room page has a **Book this Room** button (and its date form) that opens Ch
 ## Photo viewer (WEB-03, 29 Nov 2026)
 
 Clicking or tapping a photo on room pages, the Spa page (treatments and gallery), Leisure Facilities (each facility its own set) and news posts (featured photo and gallery) opens it large in a viewer with its caption. Close with the X, Esc or a click outside; previous/next arrows, arrow keys and swipe step through the photos of the same set ("2 / 7"). Uses the browser's `<dialog>` (focus returns to the photo; page scroll locked while open), `App\Support\Lightbox::attributes()` on each photo, `x-site.lightbox` in the site layout and `resources/js/lightbox.js`. No new packages. `RoomHeaderPhotoTest` checks the markers.
+
+## Policies, house rules and About page (PEND-05, 29 Nov 2026)
+
+- Client supplied the cancellation policy, house rules, liability, safety and acceptance terms. **Booking & Cancellation Policies**: payment (full payment 7 days before arrival, rates at time of booking), cancellation charges (7–14 days 25%, 1–7 days 50%, day of arrival or no-show 100%), R250 refund admin fee, early departure, acceptance of terms. **House Rules**: check-in 2:00 PM / check-out 10:00 AM, visitors, room rules, premises, safety and security, liability. Both no longer DEMO.
+- Settings `booking.check_in_time` 14:00 and `booking.check_out_time` 10:00 (no longer pending): shown on room pages ("Check-in from 2:00 PM · Check-out by 10:00 AM", `SiteContent::stayTimes`) and in the guest portal.
+- FAQs: check-in/out and day visits answered; new questions on payment, cancellations, visitors, smoking, children in occupancy, own speakers and decorations.
+- **About** page unpublished (gone from the menu and footer); `/about-us` redirects to the homepage.
+- `app:copy-content-to-cloud` also copies FAQs (by question; demo ones never added) and the check-in/out settings.
+- The cancellation charges are shown on the website only; refunds are still worked out by staff (no automatic cancellation fees).
+
+## Rebrand to Lodge@Nyala (29 Nov 2026)
+
+- Client decision: the guesthouse is **Lodge@Nyala** (supersedes the "Baseline Lodge, never Nyala" project rule). Replaced in APP_NAME, website, guest portal, emails, PDFs, dashboards, iCal, WhatsApp/SMS text, seeders, tests and the database content (pages, posts, services, message templates, photo descriptions). Internal names (repo, `baselineCL` database, Cloud app) unchanged.
+- Logo: `public/images/logo.webp` (full, footer), `logo-emblem.webp` (header), `favicon-32.png` and `icon-192.png` (browser tab, phones, dashboards).
+- Contact: 11 Nyala Street, Doorn, Welkom, South Africa · booking@nyalalodge.co.za · new setting `contact.website` www.nyalalodge.co.za (footer, Contact page) · WhatsApp +27 65 590 0760.
+- Homepage: the green section before the footer now carries the About Lodge@Nyala write-up (`website.intro`) with the Check availability button.
+- `app:copy-content-to-cloud` also copies the site name, homepage tagline and intro, and message template wording. Cloud also needs `APP_NAME=Lodge@Nyala`.

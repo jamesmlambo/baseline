@@ -27,13 +27,14 @@ class SettingSeeder extends Seeder
     private function definitions(): array
     {
         return [
-            $this->setting('general', 'general.site_name', 'Site name', 'Baseline Lodge', 'string'),
+            $this->setting('general', 'general.site_name', 'Site name', 'Lodge@Nyala', 'string'),
             $this->setting('general', 'general.timezone', 'Business timezone', 'Africa/Johannesburg', 'string'),
             $this->setting('general', 'general.currency', 'Currency', 'ZAR', 'string'),
             $this->setting('contact', 'contact.phone', 'Public phone number', null, 'string', 'PEND-04', 'Real contact details not yet supplied. Do not invent them.'),
             $this->setting('contact', 'contact.email', 'Public email address', null, 'string', 'PEND-04', 'Real contact details not yet supplied.'),
             $this->setting('contact', 'contact.whatsapp', 'WhatsApp number', null, 'string', 'PEND-04', 'Used for the click-to-chat button.'),
             $this->setting('contact', 'contact.address', 'Physical address', null, 'text', 'PEND-04', 'Real address not yet supplied.'),
+            $this->setting('contact', 'contact.website', 'Website address', null, 'string', 'PEND-04', 'Shown in the footer and on the Contact page, e.g. www.example.co.za.'),
             $this->setting('booking', 'booking.hold_minutes_online', 'Online / WhatsApp hold duration (minutes)', 30, 'integer', 'PEND-01', 'Development default only. Reviewers proposed 2 hours; the client has not decided.'),
             $this->setting('booking', 'booking.hold_hours_manual_eft', 'Manual EFT hold duration (hours)', null, 'integer', 'PEND-01', 'Staff choose an expiry for each manual hold until this is decided. Reviewers proposed 12–24 hours.'),
             $this->setting('booking', 'booking.check_in_time', 'Check-in time', null, 'time', 'PEND-05'),

@@ -35,7 +35,7 @@
         <table class="head">
             <tr>
                 <td>
-                    <div class="brand">Baseline Lodge</div>
+                    <div class="brand">Lodge@Nyala</div>
                     <div class="muted">
                         @if ($contact['address']){{ $contact['address'] }}<br>@endif
                         @if ($contact['phone']){{ $contact['phone'] }}@endif
@@ -66,7 +66,7 @@
         @endif
 
         <p class="foot">
-            Baseline Lodge will never ask for your card details by WhatsApp, SMS or chat, and will never change its banking details by message.
+            Lodge@Nyala will never ask for your card details by WhatsApp, SMS or chat, and will never change its banking details by message.
             If in doubt, phone us on our published number before paying.
         </p>
     </div>

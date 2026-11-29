@@ -23,5 +23,5 @@
         <tr class="grand"><td>Amount received</td><td class="num">{{ $document->amount_cents->format() }}</td></tr>
     </table>
 
-    <div class="box">Thank you. This receipt confirms money received by Baseline Lodge.</div>
+    <div class="box">Thank you. This receipt confirms money received by Lodge@Nyala.</div>
 </x-pdf-layout>

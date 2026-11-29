@@ -41,6 +41,11 @@ final class CloudContentCopy
     /** Only the public contact details: other settings may rightly differ between the laptop and Cloud. */
     private const SETTING_GROUP = 'contact';
 
+    /** Other settings shown to guests on the website. */
+    private const SETTING_KEYS = ['booking.check_in_time', 'booking.check_out_time', 'general.site_name', 'website.intro', 'website.tagline'];
+
+    private const FAQ_COLUMNS = ['category', 'answer', 'sort_order', 'is_published', 'is_demo'];
+
     private const POST_MODEL = 'App\\Models\\Post';
 
     /** Who wrote or published a post is not copied: staff accounts differ between the laptop and Cloud. */
@@ -49,8 +54,8 @@ final class CloudContentCopy
     /** @var list<string> */
     private array $report = [];
 
-    /** @var array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, redirects: int, settings: int} */
-    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0, 'pages' => 0, 'services' => 0, 'posts' => 0, 'redirects' => 0, 'settings' => 0];
+    /** @var array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, faqs: int, redirects: int, settings: int} */
+    private array $counts = ['types' => 0, 'rooms' => 0, 'amenities' => 0, 'photos' => 0, 'pages' => 0, 'services' => 0, 'posts' => 0, 'faqs' => 0, 'redirects' => 0, 'settings' => 0];
 
     /** @var list<int> target media ids whose files must be removed once the rows are saved */
     private array $removedMedia = [];
@@ -64,7 +69,7 @@ final class CloudContentCopy
 
     /**
      * @param  bool  $apply  false = dry run: report what would change, change nothing
-     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, redirects: int, settings: int}}
+     * @return array{report: list<string>, counts: array{types: int, rooms: int, amenities: int, photos: int, pages: int, services: int, posts: int, faqs: int, redirects: int, settings: int}}
      */
     public function run(bool $apply): array
     {
@@ -82,8 +87,10 @@ final class CloudContentCopy
 
             $uploads = [...$uploads, ...$this->copyPages($apply), ...$this->copyServices($apply)];
             $uploads = [...$uploads, ...$this->copyPosts($apply)];
+            $this->copyFaqs($apply);
             $this->copyRedirects($apply);
             $this->copySettings($apply);
+            $this->copyMessageTemplateWording($apply);
         };
 
         $apply ? $this->target->transaction($work) : $work();
@@ -254,6 +261,43 @@ final class CloudContentCopy
         return $uploads;
     }
 
+    /**
+     * Frequently asked questions, matched by question. Demo questions are only updated, never added.
+     */
+    private function copyFaqs(bool $apply): void
+    {
+        foreach ($this->source->table('faqs')->orderBy('sort_order')->orderBy('id')->get() as $faq) {
+            if ($faq->is_demo && ! $this->target->table('faqs')->where('question', $faq->question)->exists()) {
+                continue;
+            }
+
+            $values = collect((array) $faq)->only(self::FAQ_COLUMNS)->all();
+            $this->upsert('faqs', 'question', $faq->question, $values, "FAQ {$faq->question}", 'faqs', $apply);
+        }
+    }
+
+    /**
+     * The wording of guest message templates (e.g. after the guesthouse name changed). Only templates
+     * the Cloud site already has are updated, matched by key, channel and language.
+     */
+    private function copyMessageTemplateWording(bool $apply): void
+    {
+        foreach ($this->source->table('message_templates')->orderBy('id')->get() as $template) {
+            $existing = $this->target->table('message_templates')
+                ->where('key', $template->key)->where('channel', $template->channel)->where('language', $template->language)->first();
+
+            if ($existing === null || $existing->body === $template->body) {
+                continue;
+            }
+
+            $this->note("~ message template {$template->name} ({$template->channel})");
+            $this->counts['settings']++;
+            if ($apply) {
+                $this->target->table('message_templates')->where('id', $existing->id)->update(['body' => $template->body, 'updated_at' => now()]);
+            }
+        }
+    }
+
     private function copyRedirects(bool $apply): void
     {
         foreach ($this->source->table('redirects')->orderBy('id')->get() as $redirect) {
@@ -266,12 +310,23 @@ final class CloudContentCopy
     {
         $changed = false;
 
-        foreach ($this->source->table('settings')->where('group', self::SETTING_GROUP)->orderBy('id')->get() as $setting) {
+        foreach ($this->source->table('settings')->where(fn ($query) => $query->where('group', self::SETTING_GROUP)->orWhereIn('key', self::SETTING_KEYS))->orderBy('id')->get() as $setting) {
             $existing = $this->target->table('settings')->where('key', $setting->key)->first();
             $values = ['value' => $setting->value, 'is_pending_client_decision' => $setting->is_pending_client_decision];
 
-            // Only settings the Cloud site already has: their labels and help text come from its own seeder.
-            if ($existing === null || $this->changed($existing, $values) === []) {
+            // A setting added since Cloud was set up (e.g. the website address) is added with its label and help text.
+            if ($existing === null) {
+                $this->note("+ setting {$setting->key}");
+                $this->counts['settings']++;
+                $changed = true;
+                if ($apply) {
+                    $this->target->table('settings')->insert(collect((array) $setting)->except(['id', 'created_at', 'updated_at'])->all() + ['created_at' => now(), 'updated_at' => now()]);
+                }
+
+                continue;
+            }
+
+            if ($this->changed($existing, $values) === []) {
                 continue;
             }
 
@@ -293,7 +348,7 @@ final class CloudContentCopy
      * Inserts or updates one row matched on a unique column, and reports it.
      *
      * @param  array<string, mixed>  $values
-     * @param  'pages'|'services'|'posts'|'redirects'  $count
+     * @param  'pages'|'services'|'posts'|'faqs'|'redirects'  $count
      * @return int the target id, or 0 for a row that a dry run would add
      */
     private function upsert(string $table, string $matchColumn, string $matchValue, array $values, string $label, string $count, bool $apply): int

@@ -23,7 +23,7 @@ Booking reference: **{{ $invoice->booking->reference }}**
 View invoice
 </x-mail::button>
 
-Baseline Lodge will never ask for your card details by email, WhatsApp or SMS, and will never change its banking details by message.
+Lodge@Nyala will never ask for your card details by email, WhatsApp or SMS, and will never change its banking details by message.
 
-Baseline Lodge
+Lodge@Nyala
 </x-mail::message>

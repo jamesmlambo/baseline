@@ -25,7 +25,7 @@ class BookingReceived extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "Your Baseline Lodge booking {$this->booking->reference} — payment needed");
+        return new Envelope(subject: "Your Lodge@Nyala booking {$this->booking->reference} — payment needed");
     }
 
     public function content(): Content

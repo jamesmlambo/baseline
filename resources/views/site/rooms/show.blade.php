@@ -70,6 +70,14 @@
                     · rate includes {{ $type->base_occupancy }} guests, extra guests {{ $type->extra_guest_nightly_cents->format() }} per night
                 @endif
             </p>
+            @php($times = app(\App\Support\SiteContent::class)->stayTimes())
+            @if ($times['check_in'] || $times['check_out'])
+                <p class="mt-2 text-sm text-ink-900/70">
+                    @if ($times['check_in'])Check-in from {{ $times['check_in'] }}@endif
+                    @if ($times['check_in'] && $times['check_out']) · @endif
+                    @if ($times['check_out'])Check-out by {{ $times['check_out'] }}@endif
+                </p>
+            @endif
             <x-site.search-form class="mt-4 !grid-cols-1 !shadow-none !ring-0 !p-0" :room="$type->slug" />
         </aside>
     </div>

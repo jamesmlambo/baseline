@@ -34,7 +34,7 @@ class IcalCalendar
         $lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//Baseline Lodge//Availability//EN',
+            'PRODID:-//Lodge@Nyala//Availability//EN',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
         ];

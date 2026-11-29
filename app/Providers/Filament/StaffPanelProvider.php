@@ -28,7 +28,8 @@ class StaffPanelProvider extends PanelProvider
         return $panel
             ->id('staff')
             ->path('staff')
-            ->brandName('Baseline Lodge · Staff')
+            ->brandName('Lodge@Nyala · Staff')
+            ->favicon(asset('images/favicon-32.png'))
             ->login()
             ->passwordReset()
             ->profile(isSimple: false)

@@ -9,7 +9,7 @@ Hello {{ $quotation->recipient_name }},
 </x-mail::panel>
 @endif
 
-Thank you for your interest in Baseline Lodge. Your quotation for **{{ $quotation->total_cents->format() }}** is attached{{ $quotation->valid_until ? ', valid until '.$quotation->valid_until->format('j F Y') : '' }}.
+Thank you for your interest in Lodge@Nyala. Your quotation for **{{ $quotation->total_cents->format() }}** is attached{{ $quotation->valid_until ? ', valid until '.$quotation->valid_until->format('j F Y') : '' }}.
 
 This is a quotation, not a booking: rooms and services are only reserved once you book and pay.
 
@@ -19,7 +19,7 @@ View quotation
 </x-mail::button>
 @endif
 
-Baseline Lodge will never ask for your card details by email, WhatsApp or SMS, and will never change its banking details by message.
+Lodge@Nyala will never ask for your card details by email, WhatsApp or SMS, and will never change its banking details by message.
 
-Baseline Lodge
+Lodge@Nyala
 </x-mail::message>

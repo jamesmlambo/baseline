@@ -16,7 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>{{ $title }} · Baseline Lodge</title>
+    <title>{{ $title }} · Lodge@Nyala</title>
     <meta name="theme-color" content="#0f514b">
     @fonts
     @vite(['resources/css/app.css'])
@@ -25,7 +25,7 @@
     <header class="bg-lodge-800 text-white">
         <div class="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-4">
             <div>
-                <p class="font-display text-lg font-semibold leading-tight">Baseline Lodge</p>
+                <p class="font-display text-lg font-semibold leading-tight">Lodge@Nyala</p>
                 @if ($booking)
                     <p class="text-xs text-sand-200">{{ $booking->activeBookingRooms->first()?->room?->name }} · until {{ $booking->departure_date->format('D j M') }}</p>
                 @else

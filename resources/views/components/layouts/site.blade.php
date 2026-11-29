@@ -12,7 +12,7 @@
     $metaDescription = \Illuminate\Support\Str::limit(strip_tags((string) ($description ?? \App\Models\Setting::get('website.tagline') ?? $siteName.' guesthouse')), 160);
     $canonicalUrl = $canonical ?? url()->current();
     $contact = $site->contact();
-    $whatsApp = $site->whatsAppUrl('Hello Baseline Lodge, I would like to ask about a booking.');
+    $whatsApp = $site->whatsAppUrl('Hello Lodge@Nyala, I would like to ask about a booking.');
 
     $mainNav = [
         ['label' => 'Rooms', 'url' => route('rooms.index'), 'active' => request()->routeIs('rooms.*')],
@@ -55,6 +55,8 @@
 
     <meta name="theme-color" content="#0f514b">
     @fonts
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
@@ -71,8 +73,9 @@
 
     <header class="sticky top-0 z-40 border-b border-sand-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-            <a href="{{ route('home') }}" class="font-display text-xl font-semibold tracking-tight text-lodge-800 sm:text-2xl">
-                {{ $siteName }}
+            <a href="{{ route('home') }}" class="flex items-center gap-3 font-display text-xl font-semibold tracking-tight text-lodge-800 sm:text-2xl">
+                <img src="{{ asset('images/logo-emblem.webp') }}" alt="" width="250" height="200" class="h-11 w-auto sm:h-12">
+                <span>{{ $siteName }}</span>
             </a>
 
             <nav aria-label="Main" class="hidden items-center gap-1 text-sm font-medium lg:flex">
@@ -83,7 +86,7 @@
                     ]) @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                 @endforeach
                 <a href="{{ route('availability') }}" class="ml-2 rounded-full bg-lodge-800 px-4 py-2 font-semibold text-white transition hover:bg-lodge-700">
-                    Check availability
+                    Book Room
                 </a>
             </nav>
 
@@ -96,7 +99,7 @@
                     @foreach ($mainNav as $item)
                         <a href="{{ $item['url'] }}" class="block rounded-xl px-4 py-3 text-sm font-medium hover:bg-sand-100" @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                     @endforeach
-                    <a href="{{ route('availability') }}" class="mt-1 block rounded-xl bg-lodge-800 px-4 py-3 text-center text-sm font-semibold text-white">Check availability</a>
+                    <a href="{{ route('availability') }}" class="mt-1 block rounded-xl bg-lodge-800 px-4 py-3 text-center text-sm font-semibold text-white">Book Room</a>
                 </nav>
             </details>
         </div>
@@ -112,17 +115,12 @@
         {{ $slot }}
     </main>
 
-    @if ($whatsApp)
-        <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#1f8f4e] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#187a41]">
-            <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20Zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.9 2c0 1.2.9 2.4 1 2.5.1.2 1.7 2.7 4.2 3.8 1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1 .1-1.2l-.5-.2Z"/></svg>
-            <span>WhatsApp us</span>
-        </a>
-    @endif
-
     <footer class="mt-16 bg-lodge-900 text-sand-100">
         <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
             <div>
-                <p class="font-display text-lg font-semibold">{{ $siteName }}</p>
+                <p class="inline-block rounded-2xl bg-sand-50 p-3">
+                    <img src="{{ asset('images/logo.webp') }}" alt="{{ $siteName }} — accommodation, spa and venue" width="457" height="400" loading="lazy" class="h-28 w-auto">
+                </p>
                 @if ($stars = $site->gradingStars())
                     <p class="mt-2 text-sm text-amber-300" aria-label="{{ $stars }}-star graded">{{ str_repeat('★', $stars) }} graded</p>
                 @endif
@@ -130,10 +128,17 @@
                     @if ($contact['address'])<p>{{ $contact['address'] }}</p>@endif
                     @if ($contact['phone'])<p><a class="hover:text-white" href="tel:{{ preg_replace('/\s+/', '', $contact['phone']) }}">{{ $contact['phone'] }}</a></p>@endif
                     @if ($contact['email'])<p><a class="hover:text-white" href="mailto:{{ $contact['email'] }}">{{ $contact['email'] }}</a></p>@endif
+                    @if ($websiteUrl = $site->websiteUrl())<p><a class="hover:text-white" href="{{ $websiteUrl }}">{{ $contact['website'] }}</a></p>@endif
                     @unless ($contact['address'] || $contact['phone'] || $contact['email'])
                         <p>Contact details coming soon.</p>
                     @endunless
                 </address>
+                @if ($whatsApp)
+                    <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="mt-5 inline-flex items-center gap-2 rounded-full bg-[#1f8f4e] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#187a41]">
+                        @svg('phosphor-whatsapp-logo-duotone', 'size-5')
+                        Chat on WhatsApp
+                    </a>
+                @endif
             </div>
             <nav aria-label="Explore" class="text-sm">
                 <p class="font-semibold text-white">Explore</p>

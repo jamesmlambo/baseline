@@ -8,7 +8,7 @@ use App\Models\AccommodationType;
 use Illuminate\Database\Seeder;
 
 /**
- * Baseline Lodge's real room types and rooms, as supplied by the client on 2026-11-22 (PEND-04).
+ * Lodge@Nyala's real room types and rooms, as supplied by the client on 2026-11-22 (PEND-04).
  *
  * Prices and guest capacity were not supplied: the owner sets them under Bookings › Rooms & rates.
  * Every type therefore starts hidden from guests ("Bookable" off) at R0.00 until it has been priced.

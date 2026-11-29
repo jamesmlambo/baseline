@@ -9,7 +9,7 @@
         ])->values()->all(),
     ];
 @endphp
-<x-layouts.site title="Frequently Asked Questions" description="Answers to common questions about staying at Baseline Lodge.">
+<x-layouts.site title="Frequently Asked Questions" description="Answers to common questions about staying at Lodge@Nyala.">
     @if ($groups->isNotEmpty())
         @push('head')
             <script type="application/ld+json">{!! json_encode($faqSchema, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>

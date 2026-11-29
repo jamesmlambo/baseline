@@ -64,7 +64,7 @@ class CopyContentToCloud extends Command
 
         $counts = $result['counts'];
         $summary = "{$counts['types']} room type(s), {$counts['rooms']} room(s), {$counts['amenities']} amenity(ies), {$counts['pages']} page(s), "
-            ."{$counts['services']} service(s), {$counts['posts']} post(s), {$counts['redirects']} redirect(s), {$counts['settings']} contact setting(s), {$counts['photos']} photo(s)";
+            ."{$counts['services']} service(s), {$counts['posts']} post(s), {$counts['faqs']} FAQ(s), {$counts['redirects']} redirect(s), {$counts['settings']} setting(s), {$counts['photos']} photo(s)";
         $result['report'] === []
             ? $this->info('Laravel Cloud already matches this laptop.')
             : $this->info(($apply ? 'Copied: ' : 'Would copy: ').$summary.'.');

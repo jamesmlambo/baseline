@@ -25,7 +25,7 @@ class DevelopmentUserSeeder extends Seeder
         }
 
         $lines = [
-            'Baseline Lodge — LOCAL DEVELOPMENT ACCOUNTS ONLY. Never use in production.',
+            'Lodge@Nyala — LOCAL DEVELOPMENT ACCOUNTS ONLY. Never use in production.',
             'Generated: '.now()->toDateTimeString(),
             '',
         ];

@@ -1,9 +1,9 @@
 @php
     $site = app(\App\Support\SiteContent::class);
     $contact = $site->contact();
-    $whatsApp = $site->whatsAppUrl('Hello Baseline Lodge');
+    $whatsApp = $site->whatsAppUrl('Hello Lodge@Nyala');
 @endphp
-<x-layouts.site :title="$page?->title ?? 'Contact Us'" :description="$page?->meta_description ?? 'Get in touch with Baseline Lodge.'">
+<x-layouts.site :title="$page?->title ?? 'Contact Us'" :description="$page?->meta_description ?? 'Get in touch with Lodge@Nyala.'">
     <x-site.page-header :title="$page?->title ?? 'Contact Us'" :summary="$page?->summary" />
 
     <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[3fr_2fr]">
@@ -37,7 +37,9 @@
                 <dl class="mt-4 space-y-3 text-sm">
                     @if ($contact['phone'])<div><dt class="font-semibold">Phone</dt><dd><a class="text-lodge-700 underline" href="tel:{{ preg_replace('/\s+/', '', $contact['phone']) }}">{{ $contact['phone'] }}</a></dd></div>@endif
                     @if ($contact['email'])<div><dt class="font-semibold">Email</dt><dd><a class="text-lodge-700 underline" href="mailto:{{ $contact['email'] }}">{{ $contact['email'] }}</a></dd></div>@endif
+                    @if ($contact['whatsapp'])<div><dt class="font-semibold">WhatsApp</dt><dd><a class="text-lodge-700 underline" href="{{ $site->whatsAppUrl() }}" target="_blank" rel="noopener">{{ $contact['whatsapp'] }}</a></dd></div>@endif
                     @if ($contact['address'])<div><dt class="font-semibold">Address</dt><dd>{{ $contact['address'] }}</dd></div>@endif
+                    @if ($websiteUrl = $site->websiteUrl())<div><dt class="font-semibold">Website</dt><dd><a class="text-lodge-700 underline" href="{{ $websiteUrl }}">{{ $contact['website'] }}</a></dd></div>@endif
                     @unless ($contact['phone'] || $contact['email'] || $contact['address'])
                         <div><dd class="text-ink-900/70">Phone, email and address will appear here once supplied.</dd></div>
                     @endunless

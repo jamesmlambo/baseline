@@ -1,4 +1,4 @@
-<x-layouts.site title="Our Rooms" description="Rooms at Baseline Lodge, with live prices.">
+<x-layouts.site title="Our Rooms" description="Rooms at Lodge@Nyala, with live prices.">
     <x-site.page-header title="Our Rooms" summary="Every room type, with today's price for one night." />
 
     <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">

@@ -17,5 +17,5 @@ View or pay for your booking
 
 We will never ask for your card details by WhatsApp, SMS or email, and we will never change our banking details by message.
 
-Baseline Lodge
+Lodge@Nyala
 </x-mail::message>

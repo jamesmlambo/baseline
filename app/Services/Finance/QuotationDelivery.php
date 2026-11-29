@@ -53,7 +53,7 @@ class QuotationDelivery
     public function whatsAppText(Quotation $quotation): string
     {
         return sprintf(
-            'Hi %s, here is your Baseline Lodge quotation %s for %s%s: %s Rooms and services are only reserved once you book. We will never ask for card details by WhatsApp.',
+            'Hi %s, here is your Lodge@Nyala quotation %s for %s%s: %s Rooms and services are only reserved once you book. We will never ask for card details by WhatsApp.',
             strtok($quotation->recipient_name, ' ') ?: 'there',
             $quotation->number,
             $quotation->total_cents->format(),

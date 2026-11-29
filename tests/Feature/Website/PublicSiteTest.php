@@ -34,7 +34,7 @@ it('serves every public page from the spec', function (string $path): void {
     AccommodationType::factory()->withRooms(1)->create(['slug' => 'garden-room', 'name' => 'Garden Room']);
     publishedPost();
 
-    $this->get($path)->assertOk()->assertSee('Baseline Lodge')->assertDontSee('Nyala');
+    $this->get($path)->assertOk()->assertSee('Lodge@Nyala');
 })->with([
     'home' => '/',
     'about' => '/about-us',
@@ -83,6 +83,17 @@ it('WEB-06 shows room prices from the rate engine', function (): void {
 
     $this->get('/rooms')->assertSee('R 1 234.50');
     $this->get('/rooms/garden-room')->assertSee('R 1 234.50');
+});
+
+it('WEB-06 shows the check-in and check-out times on room pages once they are set', function (): void {
+    AccommodationType::factory()->withRooms(1)->create(['slug' => 'garden-room', 'name' => 'Garden Room']);
+
+    $this->get('/rooms/garden-room')->assertOk()->assertDontSee('Check-in from');
+
+    Setting::query()->where('key', 'booking.check_in_time')->sole()->update(['value' => '14:00']);
+    Setting::query()->where('key', 'booking.check_out_time')->sole()->update(['value' => '10:00']);
+
+    $this->get('/rooms/garden-room')->assertOk()->assertSeeInOrder(['Check-in from 2:00 PM', 'Check-out by 10:00 AM']);
 });
 
 it('hides inactive room types', function (): void {

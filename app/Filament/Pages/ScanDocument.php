@@ -61,7 +61,7 @@ class ScanDocument extends Page
             $this->scanned = '';
             Notification::make()
                 ->title('No booking found')
-                ->body('That code is not recognised. It may be old (revoked) or not from Baseline Lodge.')
+                ->body('That code is not recognised. It may be old (revoked) or not from Lodge@Nyala.')
                 ->danger()
                 ->send();
 

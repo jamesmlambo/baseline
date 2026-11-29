@@ -11,7 +11,7 @@ it('redirects guests to the admin login', function (): void {
 });
 
 it('renders the admin and staff login pages', function (string $path): void {
-    $this->get($path)->assertOk()->assertSee('Baseline Lodge');
+    $this->get($path)->assertOk()->assertSee('Lodge@Nyala');
 })->with(['/admin/login', '/staff/login']);
 
 it('lets admin-panel roles into /admin', function (StaffRole $role): void {

@@ -27,7 +27,7 @@ class InvoiceMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "Invoice {$this->invoice->number} ({$this->invoice->statusLabel()}), Baseline Lodge");
+        return new Envelope(subject: "Invoice {$this->invoice->number} ({$this->invoice->statusLabel()}), Lodge@Nyala");
     }
 
     public function content(): Content

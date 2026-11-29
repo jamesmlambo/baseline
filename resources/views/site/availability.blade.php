@@ -1,4 +1,4 @@
-<x-layouts.site title="Check Availability" description="Live room availability and prices at Baseline Lodge." :noindex="request()->hasAny(['arrival', 'departure'])">
+<x-layouts.site title="Check Availability" description="Live room availability and prices at Lodge@Nyala." :noindex="request()->hasAny(['arrival', 'departure'])">
     <x-site.page-header title="Check Availability"
         :summary="$wanted ? 'Choose your dates to see if the '.$wanted->name.' is free and what your stay will cost.' : 'Choose your dates to see which rooms are free and what your stay will cost.'" />
 

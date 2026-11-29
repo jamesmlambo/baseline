@@ -8,6 +8,7 @@ use App\Enums\PostType;
 use App\Enums\ServiceCategory;
 use App\Models\AccommodationType;
 use App\Models\Amenity;
+use App\Models\Faq;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Redirect;
@@ -85,7 +86,7 @@ it('WEB-08 copies room types, rooms, amenities and photos, and copies nothing tw
     $cloudType = $target->table('accommodation_types')->where('slug', 'garden-room')->first();
     $cloudPhoto = $target->table('media')->where('model_id', $cloudType->id)->first();
 
-    expect($first['counts'])->toBe(['types' => 1, 'rooms' => 1, 'amenities' => 1, 'photos' => 1, 'pages' => 0, 'services' => 0, 'posts' => 0, 'redirects' => 0, 'settings' => 0])
+    expect($first['counts'])->toBe(['types' => 1, 'rooms' => 1, 'amenities' => 1, 'photos' => 1, 'pages' => 0, 'services' => 0, 'posts' => 0, 'faqs' => 0, 'redirects' => 0, 'settings' => 0])
         ->and((int) $cloudType->base_nightly_rate_cents)->toBe(95_000)
         ->and($cloudType->description)->toBe('Quiet, with a garden view.')
         ->and($target->table('rooms')->where('code', 'G1')->value('accommodation_type_id'))->toBe($cloudType->id)
@@ -135,6 +136,7 @@ it('WEB-08 copies pages, services, redirects and contact details, and keeps thei
     Redirect::query()->create(['from_path' => '/services', 'to_path' => '/leisure-facilities']);
     Setting::query()->create(['group' => 'contact', 'key' => 'contact.phone', 'label' => 'Phone', 'value' => '057 353 1660']);
     Setting::query()->create(['group' => 'general', 'key' => 'general.local_only', 'label' => 'Local', 'value' => 'laptop']);
+    Setting::query()->create(['group' => 'contact', 'key' => 'contact.website', 'label' => 'Website address', 'value' => 'www.example.co.za']);
     $target->table('settings')->insert(['group' => 'contact', 'key' => 'contact.phone', 'label' => 'Phone', 'value' => null, 'created_at' => now(), 'updated_at' => now()]);
 
     contentCopy()->run(apply: true);
@@ -150,7 +152,8 @@ it('WEB-08 copies pages, services, redirects and contact details, and keeps thei
         ->and($target->table('services')->where('slug', 'demo-braai')->exists())->toBeFalse()
         ->and($target->table('redirects')->where('from_path', '/services')->value('to_path'))->toBe('/leisure-facilities')
         ->and(json_decode((string) $target->table('settings')->where('key', 'contact.phone')->value('value')))->toBe('057 353 1660')
-        ->and($target->table('settings')->where('key', 'general.local_only')->exists())->toBeFalse();
+        ->and($target->table('settings')->where('key', 'general.local_only')->exists())->toBeFalse()
+        ->and(json_decode((string) $target->table('settings')->where('key', 'contact.website')->value('value')))->toBe('www.example.co.za');
 
     // A photo removed on the laptop is removed on Cloud too, files included.
     DB::table('media')->where('id', $first)->delete();
@@ -180,6 +183,25 @@ it('WEB-08 copies news posts with their photos, without staff names, and never d
     expect($cloudPost)->body->toBe('<p>R550 per person.</p>')->status->toBe('published')->author_id->toBeNull()->published_by->toBeNull()
         ->and($target->table('media')->where('model_type', Post::class)->orderBy('collection_name')->pluck('file_name')->all())->toBe(['massage.jpg', 'jacuzzi.jpg'])
         ->and($target->table('posts')->where('slug', 'demo-news')->exists())->toBeFalse()
+        ->and(contentCopy()->run(apply: false)['report'])->toBe([]);
+});
+
+it('WEB-08 copies FAQs and check-in and check-out times, but never adds demo FAQs', function (): void {
+    $target = DB::connection('copy_target');
+    Faq::query()->create(['category' => 'Bookings', 'question' => 'What happens if I cancel?', 'answer' => '25% to 100% is charged.', 'sort_order' => 1, 'is_published' => true, 'is_demo' => false]);
+    Faq::query()->create(['category' => 'Bookings', 'question' => 'DEMO question', 'answer' => 'DEMO', 'sort_order' => 2, 'is_published' => true, 'is_demo' => true]);
+    Setting::query()->create(['group' => 'booking', 'key' => 'booking.check_in_time', 'label' => 'Check-in time', 'value' => '14:00']);
+    $target->table('settings')->insert(['group' => 'booking', 'key' => 'booking.check_in_time', 'label' => 'Check-in time', 'value' => null, 'created_at' => now(), 'updated_at' => now()]);
+
+    DB::table('message_templates')->insert(['key' => 'booking.welcome', 'channel' => 'sms', 'language' => 'en', 'name' => 'Welcome', 'body' => 'Welcome to Lodge@Nyala!', 'classification' => 'service', 'created_at' => now(), 'updated_at' => now()]);
+    $target->table('message_templates')->insert(['key' => 'booking.welcome', 'channel' => 'sms', 'language' => 'en', 'name' => 'Welcome', 'body' => 'Welcome to Baseline Lodge!', 'classification' => 'service', 'created_at' => now(), 'updated_at' => now()]);
+
+    contentCopy()->run(apply: true);
+
+    expect($target->table('message_templates')->where('key', 'booking.welcome')->value('body'))->toBe('Welcome to Lodge@Nyala!')
+        ->and($target->table('faqs')->where('question', 'What happens if I cancel?')->value('answer'))->toBe('25% to 100% is charged.')
+        ->and($target->table('faqs')->where('question', 'DEMO question')->exists())->toBeFalse()
+        ->and(json_decode((string) $target->table('settings')->where('key', 'booking.check_in_time')->value('value')))->toBe('14:00')
         ->and(contentCopy()->run(apply: false)['report'])->toBe([]);
 });
 

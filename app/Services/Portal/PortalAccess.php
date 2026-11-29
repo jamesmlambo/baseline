@@ -294,7 +294,7 @@ class PortalAccess
      */
     private function sendCode(Booking $booking, string $to, string $code, PortalCode $record): void
     {
-        $text = "Your Baseline Lodge guest portal code is {$code}. It expires in ".self::CODE_TTL_MINUTES.' minutes. Never share it.';
+        $text = "Your Lodge@Nyala guest portal code is {$code}. It expires in ".self::CODE_TTL_MINUTES.' minutes. Never share it.';
         $message = Message::query()->create([
             'channel' => MessageChannel::Sms,
             'classification' => MessageClassification::Operational,

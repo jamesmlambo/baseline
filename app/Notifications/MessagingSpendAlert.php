@@ -31,7 +31,7 @@ class MessagingSpendAlert extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("{$this->channel->label()} spend is nearing this month's limit — Baseline Lodge")
+            ->subject("{$this->channel->label()} spend is nearing this month's limit — Lodge@Nyala")
             ->line("{$this->channel->label()} messages this month: {$this->spent->format()} of the {$this->cap->format()} limit.")
             ->line('When the limit is reached, only critical messages (such as payment confirmations) are sent.')
             ->action('Review messages', url('/admin/messages'));
