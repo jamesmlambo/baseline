@@ -71,7 +71,7 @@ final class CloudContentCopy
                 $targetTypeId = $this->copyType($type, $apply);
                 $this->copyRooms($type, $targetTypeId, $apply);
                 $this->copyTickedAmenities($type, $targetTypeId, $targetAmenities, $apply);
-                $uploads = [...$uploads, ...$this->copyPhotoRows($type, $targetTypeId, $apply)];
+                $uploads = [...$uploads, ...$this->mirrorPhotos(self::TYPE_MODEL, (int) $type->id, $targetTypeId, ['header', 'gallery'], "room type {$type->name}", $apply)];
             }
 
             $uploads = [...$uploads, ...$this->copyPages($apply), ...$this->copyServices($apply)];
@@ -186,45 +186,6 @@ final class CloudContentCopy
         foreach ($names->map(fn (string $name): ?int => $targetAmenities->get($name))->filter() as $amenityId) {
             $this->target->table('accommodation_type_amenity')->insert(['accommodation_type_id' => $targetTypeId, 'amenity_id' => $amenityId]);
         }
-    }
-
-    /**
-     * @return list<array{0: int, 1: int}> source media id => new target media id, for uploading
-     */
-    private function copyPhotoRows(object $type, int $targetTypeId, bool $apply): array
-    {
-        $uploads = [];
-
-        foreach ($this->source->table('media')->where('model_type', self::TYPE_MODEL)->where('model_id', $type->id)->whereIn('collection_name', ['header', 'gallery'])->orderBy('collection_name')->orderBy('order_column')->get() as $media) {
-            if ($media->disk !== 'public') {
-                $this->note("    ! photo {$media->file_name} is not on the public disk, skipped");
-
-                continue;
-            }
-
-            $exists = $targetTypeId !== 0 && $this->target->table('media')
-                ->where('model_type', self::TYPE_MODEL)->where('model_id', $targetTypeId)
-                ->where('collection_name', $media->collection_name)->where('file_name', $media->file_name)->exists();
-
-            if ($exists) {
-                continue;
-            }
-
-            $this->note('    + '.($media->collection_name === 'header' ? 'header photo' : 'photo')." {$media->file_name}");
-            $this->counts['photos']++;
-
-            if ($apply) {
-                // A room type has one header photo: a new one replaces the old.
-                if ($media->collection_name === 'header') {
-                    $this->target->table('media')->where('model_type', self::TYPE_MODEL)->where('model_id', $targetTypeId)->where('collection_name', 'header')->delete();
-                }
-
-                $row = collect((array) $media)->except(['id', 'uuid', 'model_id', 'created_at', 'updated_at'])->all();
-                $uploads[] = [(int) $media->id, (int) $this->target->table('media')->insertGetId($row + ['uuid' => (string) Str::uuid(), 'model_id' => $targetTypeId, 'created_at' => now(), 'updated_at' => now()])];
-            }
-        }
-
-        return $uploads;
     }
 
     /**

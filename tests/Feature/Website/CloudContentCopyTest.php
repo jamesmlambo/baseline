@@ -66,7 +66,7 @@ it('WEB-08 shows what would be copied in a dry run and changes nothing', functio
 
     $result = contentCopy()->run(apply: false);
 
-    expect($result['report'])->toContain('+ room type Garden Room (garden-room)', '    + room Room 1 (G1)', '+ amenity Bird feeder', '    + photo garden.jpg')
+    expect($result['report'])->toContain('+ room type Garden Room (garden-room)', '    + room Room 1 (G1)', '+ amenity Bird feeder', '    ~ room type Garden Room: gallery photos (1)')
         ->and(implode("\n", $result['report']))->not->toContain('demo-room')
         ->and(DB::connection('copy_target')->table('accommodation_types')->count())->toBe(0)
         ->and(Storage::disk('cloud_public')->allFiles())->toBe([]);
@@ -97,6 +97,13 @@ it('WEB-08 copies room types, rooms, amenities and photos, and copies nothing tw
     expect($second['report'])->toBe(['~ room type Garden Room (garden-room): base_nightly_rate_cents'])
         ->and((int) $target->table('accommodation_types')->where('slug', 'garden-room')->value('base_nightly_rate_cents'))->toBe(110_000)
         ->and($target->table('media')->count())->toBe(1);
+
+    // A room photo removed on the laptop is removed on Cloud too.
+    DB::table('media')->where('model_type', AccommodationType::class)->delete();
+    contentCopy()->run(apply: true);
+
+    expect($target->table('media')->count())->toBe(0)
+        ->and(Storage::disk('cloud_public')->exists("{$cloudPhoto->id}/garden.jpg"))->toBeFalse();
 });
 
 function laptopMedia(string $modelType, int $modelId, string $collection, string $fileName, int $order = 1): int
