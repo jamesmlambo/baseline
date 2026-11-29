@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Site;
 
+use App\Models\AccommodationType;
 use App\Support\StayDates;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -26,6 +27,7 @@ class AvailabilitySearchRequest extends FormRequest
             'departure' => ['nullable', 'date_format:Y-m-d', 'after:arrival', 'required_with:arrival'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:12'],
             'children' => ['nullable', 'integer', 'min:0', 'max:12'],
+            'room' => ['nullable', 'string', 'max:120'],
         ];
     }
 
@@ -66,6 +68,18 @@ class AvailabilitySearchRequest extends FormRequest
     public function children(): int
     {
         return (int) ($this->validated('children') ?? 0);
+    }
+
+    /**
+     * The room type the guest came from ("Book this Room"), if it is one guests can book.
+     */
+    public function wantedRoomType(): ?AccommodationType
+    {
+        $slug = $this->validated('room');
+
+        return is_string($slug) && $slug !== ''
+            ? AccommodationType::query()->active()->where('slug', $slug)->first()
+            : null;
     }
 
     private function stayOrNull(): ?StayDates

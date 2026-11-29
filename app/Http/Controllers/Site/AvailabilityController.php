@@ -23,6 +23,7 @@ class AvailabilityController extends Controller
             'stay' => $stay,
             'adults' => $request->adults(),
             'children' => $request->children(),
+            'wanted' => $request->wantedRoomType(),
             'results' => $stay !== null ? $availability->search($stay, $request->adults(), $request->children()) : null,
         ]);
     }

@@ -104,7 +104,50 @@ it('leaves fully booked room types out of the results', function (): void {
     bookType($type, stay('2027-05-01', '2027-05-03'));
 
     $this->get('/check-availability?arrival=2027-05-02&departure=2027-05-04&adults=2')
-        ->assertSee('nothing is free for those dates');
+        ->assertSee("Sorry, we don't have any rooms available on those dates.", false);
+});
+
+it('WEB-09 links "Book this Room" on a room page to the availability search for that room', function (): void {
+    AccommodationType::factory()->withRooms(1)->create(['name' => 'Garden Room', 'slug' => 'garden-room']);
+
+    $this->get('/rooms/garden-room')
+        ->assertOk()
+        ->assertSee('Book this Room')
+        ->assertSee(route('availability', ['room' => 'garden-room']), false)
+        ->assertSee('<input type="hidden" name="room" value="garden-room">', false);
+});
+
+it('WEB-09 shows the chosen room as available first, then the other available rooms', function (): void {
+    $garden = AccommodationType::factory()->withRooms(1)->create(['name' => 'Garden Room', 'slug' => 'garden-room']);
+    AccommodationType::factory()->withRooms(1)->create(['name' => 'Pool Room', 'slug' => 'pool-room']);
+
+    $this->get('/check-availability?room=garden-room&arrival=2027-05-01&departure=2027-05-03&adults=2')
+        ->assertOk()
+        ->assertSeeInOrder(['Your Room is Available', 'Garden Room', 'Other rooms available', 'Pool Room'])
+        ->assertSee(route('book', ['type' => $garden->id, 'arrival' => '2027-05-01', 'departure' => '2027-05-03', 'adults' => 2, 'children' => 0]))
+        ->assertDontSee('is unavailable');
+});
+
+it('WEB-09 says when the chosen room is taken and lists the other available rooms', function (): void {
+    $garden = AccommodationType::factory()->withRooms(1)->create(['name' => 'Garden Room', 'slug' => 'garden-room']);
+    AccommodationType::factory()->withRooms(1)->create(['name' => 'Pool Room', 'slug' => 'pool-room']);
+    bookType($garden, stay('2027-05-01', '2027-05-03'));
+
+    $this->get('/check-availability?room=garden-room&arrival=2027-05-01&departure=2027-05-03&adults=2')
+        ->assertOk()
+        ->assertSeeInOrder(['the specific room you want (Garden Room) is unavailable', 'Pool Room'])
+        ->assertDontSee('Your Room is Available')
+        ->assertDontSee('Other rooms available');
+});
+
+it('WEB-09 says no rooms are free when the chosen room and all others are taken', function (): void {
+    $garden = AccommodationType::factory()->withRooms(1)->create(['name' => 'Garden Room', 'slug' => 'garden-room']);
+    bookType($garden, stay('2027-05-01', '2027-05-03'));
+
+    $this->get('/check-availability?room=garden-room&arrival=2027-05-01&departure=2027-05-03&adults=2')
+        ->assertOk()
+        ->assertSee("Sorry, we don't have any rooms available on those dates.", false)
+        ->assertDontSee('is unavailable');
 });
 
 it('refuses searches in the past', function (): void {

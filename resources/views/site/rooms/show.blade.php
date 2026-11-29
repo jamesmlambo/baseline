@@ -39,6 +39,14 @@
                 <div class="cms-content mt-8">{!! nl2br(e($type->description)) !!}</div>
             @endif
 
+            <p class="mt-8">
+                <a href="{{ route('availability', ['room' => $type->slug]) }}"
+                   class="inline-flex items-center gap-2 rounded-full bg-lodge-800 px-6 py-3 font-semibold text-white shadow-sm transition hover:bg-lodge-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lodge-700">
+                    Book this Room
+                    <span aria-hidden="true">→</span>
+                </a>
+            </p>
+
             @if ($type->amenities->isNotEmpty())
                 <h2 class="mt-10 font-display text-2xl font-semibold text-lodge-900">In the room</h2>
                 <ul class="mt-4 grid gap-2 sm:grid-cols-2">
@@ -61,7 +69,7 @@
                     · rate includes {{ $type->base_occupancy }} guests, extra guests {{ $type->extra_guest_nightly_cents->format() }} per night
                 @endif
             </p>
-            <x-site.search-form class="mt-4 !grid-cols-1 !shadow-none !ring-0 !p-0" />
+            <x-site.search-form class="mt-4 !grid-cols-1 !shadow-none !ring-0 !p-0" :room="$type->slug" />
         </aside>
     </div>
 </x-layouts.site>

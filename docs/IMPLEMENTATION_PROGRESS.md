@@ -611,3 +611,12 @@ Client request: room types can be deleted from the list with tick boxes, and fro
 
 ### Tests
 `SpaPageTest` (4), `LeisureFacilitiesPageTest` (2), 1 new in `CloudContentCopyTest`; `AccommodationSeederTest` and `PublicSiteTest` updated.
+
+## "Book this Room" on room pages (WEB-09, 29 Nov 2026)
+
+Each room page has a **Book this Room** button (and its date form) that opens Check Availability for that room type (`?room=<slug>`). After a date search:
+- the room is free: **"Your Room is Available"** with its price and Book button, then **Other rooms available**;
+- the room is taken: **"Sorry, the specific room you want (…) is unavailable, but please see the other available room types for these dates."** and the other free rooms;
+- nothing is free: **"Sorry, we don't have any rooms available on those dates."**
+
+4 new tests in `tests/Feature/Website/EnquiryTest.php`.

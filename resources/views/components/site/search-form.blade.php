@@ -4,6 +4,7 @@
     'adults' => 2,
     'children' => 0,
     'compact' => false,
+    'room' => null,
 ])
 @php
     $today = today()->toDateString();
@@ -13,6 +14,9 @@
 <form method="GET" action="{{ route('availability') }}" {{ $attributes->class([
     'grid gap-3 rounded-2xl bg-white p-4 shadow-lg ring-1 ring-sand-200 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end',
 ]) }} role="search" aria-label="Check availability">
+    @if ($room)
+        <input type="hidden" name="room" value="{{ $room }}">
+    @endif
     <div>
         <label for="arrival" class="block text-xs font-semibold uppercase tracking-wide text-ink-900/70">Arrival</label>
         <input id="arrival" name="arrival" type="date" min="{{ $today }}" value="{{ $arrivalValue }}" required

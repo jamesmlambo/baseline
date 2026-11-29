@@ -39,7 +39,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | WEB-05 | Old-URL redirects | Tested | `RedirectController`, Redirects screen | `RedirectAndMediaTest` |
 | WEB-07 | Grading only with evidence | Tested | `SiteContent::gradingStars` | `PublicSiteTest` |
 | WEB-08 | No invented facts, DEMO badges | Tested | Seeders, badges | `PublicSiteTest` |
-| WEB-09 | Clear result screens | Partly (request sent / validation / nothing free). Payment results in M4. | Views | `EnquiryTest` |
+| WEB-09 | Clear result screens; "Book this Room" on room pages searches that room first ("Your Room is Available" + other rooms, or "unavailable" + other rooms, or no rooms) — client request 29 Nov 2026 | Partly (payment results in M4) | Views, `AvailabilitySearchRequest::wantedRoomType` | `EnquiryTest` |
 | WEB-10 | Enquiry fallback form + WhatsApp | Tested | `ContactController`, `BookingEnquiryController` | `EnquiryTest` |
 | CMS-01–05 | Pages, news workflow, preview, homepage posts | Tested (preview = "View" link on published pages; draft preview in M13) | Website screens, `PostWorkflow` | `WebsiteAdminTest`, `PublicSiteTest` |
 | OBK-03 | Terms required, marketing consent separate | Tested | `/book`, contact form | `EnquiryTest` |
