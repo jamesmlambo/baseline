@@ -10,7 +10,7 @@
         <div class="cms-content">{!! \App\Support\SafeHtml::clean($page->body) !!}</div>
 
         @if ($treatments->isNotEmpty())
-            <section class="mt-12" aria-labelledby="prices-heading">
+            <section class="mt-2" aria-labelledby="prices-heading">
                 <h2 id="prices-heading" class="font-display text-2xl font-semibold text-lodge-900">Treatments &amp; prices</h2>
                 <ul class="mt-4 divide-y divide-sand-200 rounded-2xl border border-sand-200 bg-white shadow-sm">
                     @foreach ($treatments as $treatment)
@@ -18,6 +18,7 @@
                             @if ($photo = $treatment->getFirstMedia('photo'))
                                 <img src="{{ $photo->hasGeneratedConversion('card') ? $photo->getUrl('card') : $photo->getUrl() }}"
                                      alt="{{ $photo->getCustomProperty('alt', $treatment->name) }}" loading="lazy" decoding="async"
+                                     {{ \App\Support\Lightbox::attributes($photo, 'treatments', $treatment->name) }}
                                      class="aspect-[4/3] w-20 shrink-0 rounded-xl object-cover sm:w-32">
                             @endif
                             <div class="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
@@ -48,6 +49,7 @@
                     <li>
                         <img src="{{ $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl() }}"
                              alt="{{ $media->getCustomProperty('alt', $page->title) }}" loading="lazy" decoding="async"
+                             {{ \App\Support\Lightbox::attributes($media, 'page') }}
                              class="aspect-[4/3] w-full rounded-xl object-cover">
                     </li>
                 @endforeach
@@ -88,6 +90,7 @@
                         @php($main = $photos->first())
                         <img src="{{ $main->hasGeneratedConversion('hero') ? $main->getUrl('hero') : $main->getUrl() }}"
                              alt="{{ $main->getCustomProperty('alt', $facility->name) }}" loading="lazy" decoding="async"
+                             {{ \App\Support\Lightbox::attributes($main, $facility->slug) }}
                              class="aspect-[16/9] w-full object-cover">
                         @if ($photos->count() > 1)
                             <ul class="grid grid-cols-3 gap-2 p-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none" aria-label="More photos of {{ $facility->name }}">
@@ -95,6 +98,7 @@
                                     <li>
                                         <img src="{{ $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl() }}"
                                              alt="{{ $media->getCustomProperty('alt', $facility->name) }}" loading="lazy" decoding="async"
+                                             {{ \App\Support\Lightbox::attributes($media, $facility->slug) }}
                                              class="aspect-[4/3] w-full rounded-lg object-cover">
                                     </li>
                                 @endforeach

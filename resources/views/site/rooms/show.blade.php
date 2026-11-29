@@ -29,6 +29,7 @@
                         <li>
                             <img src="{{ $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl() }}"
                                  alt="{{ $media->getCustomProperty('alt', $type->name) }}" loading="lazy" decoding="async"
+                                 {{ \App\Support\Lightbox::attributes($media, 'room') }}
                                  class="aspect-[4/3] w-full rounded-xl object-cover">
                         </li>
                     @endforeach

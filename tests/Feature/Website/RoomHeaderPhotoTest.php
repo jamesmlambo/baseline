@@ -32,7 +32,9 @@ it('WEB-07 uses the separate header photo as the room banner, and shows every ga
 
     expect($type->fresh()->headerImageUrl())->toContain('banner')
         ->and($html)->toContain('banner')
-        ->and($html)->toMatch('/aria-label="Photos".*bed-card\.webp/s');
+        ->and($html)->toMatch('/aria-label="Photos".*bed-card\.webp/s')
+        ->and($html)->toMatch('/bed-card\.webp".*data-lightbox="room" data-full="[^"]*bed[^"]*"/s')
+        ->and($html)->toContain('id="lightbox"');
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
 
 it('WEB-07 falls back to the first gallery photo when there is no header photo', function (): void {

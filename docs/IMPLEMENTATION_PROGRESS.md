@@ -642,3 +642,17 @@ Each room page has a **Book this Room** button (and its date form) that opens Ch
 
 ### Tests
 1 new in `PublicSiteTest`, 1 new in `CloudContentCopyTest`.
+
+## Room feature: Room 20 (CMS-02, 29 Nov 2026)
+
+- Post photos can carry a caption (media custom property `caption`), shown under the photo; captioned galleries use two larger columns.
+- News post "Room Feature: Room 20" with four captioned photos. The client lifted the "never use Nyala" rule on 29 Nov 2026; the post names "Nyala Lodge" as asked.
+
+## Featured photo on posts; Foot Spa post (CMS-02, 29 Nov 2026)
+
+- Every news and events post now shows its cover as a **featured photo on top of the article**, before the text (with its caption, if any); the page header is plain. Featured photos no longer repeat in the post galleries.
+- Promotion "Treat Your Feet at Our Foot Spa": R280 per person, Monday to Saturday, featured photo plus two captioned photos and the Book links. 1 new test in `PublicSiteTest`.
+
+## Photo viewer (WEB-03, 29 Nov 2026)
+
+Clicking or tapping a photo on room pages, the Spa page (treatments and gallery), Leisure Facilities (each facility its own set) and news posts (featured photo and gallery) opens it large in a viewer with its caption. Close with the X, Esc or a click outside; previous/next arrows, arrow keys and swipe step through the photos of the same set ("2 / 7"). Uses the browser's `<dialog>` (focus returns to the photo; page scroll locked while open), `App\Support\Lightbox::attributes()` on each photo, `x-site.lightbox` in the site layout and `resources/js/lightbox.js`. No new packages. `RoomHeaderPhotoTest` checks the markers.

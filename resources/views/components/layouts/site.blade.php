@@ -172,6 +172,7 @@
         <p class="border-t border-lodge-800 py-4 text-center text-xs text-sand-400">&copy; {{ now()->year }} {{ $siteName }}</p>
     </footer>
 
+    <x-site.lightbox />
     @stack('scripts')
 </body>
 </html>

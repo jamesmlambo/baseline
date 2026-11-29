@@ -104,15 +104,27 @@ it('CMS-02 shows a promotion\'s extra photos and booking links, but no booking l
     $promotion = publishedPost(['type' => PostType::Promotion, 'title' => 'Massage Package', 'slug' => 'massage-package']);
     $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'jacuzzi.jpg';
     imagejpeg(imagecreatetruecolor(60, 40), $path);
-    $promotion->addMedia($path)->withCustomProperties(['alt' => 'The indoor jacuzzi'])->toMediaCollection('gallery');
+    $promotion->addMedia($path)->withCustomProperties(['alt' => 'The indoor jacuzzi', 'caption' => 'Unwind in the indoor jacuzzi.'])->toMediaCollection('gallery');
     publishedPost();
 
     expect($this->get('/news/massage-package')->assertOk()->getContent())
         ->toContain('Book the Massage Package')
         ->toContain('wa.me/27655900760?text=Hi.%20I%20would%20like%20to%20book%20the%20Massage%20Package.')
-        ->toMatch('/aria-label="Photos".*jacuzzi.*alt="The indoor jacuzzi"/s');
+        ->toMatch('/aria-label="Photos".*jacuzzi.*alt="The indoor jacuzzi".*<figcaption[^>]*>Unwind in the indoor jacuzzi\.<\/figcaption>/s');
 
     $this->get('/news/pool-reopens')->assertOk()->assertDontSee('Book the');
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('CMS-02 shows a post\'s featured photo on top, before the article text', function (): void {
+    Storage::fake('public');
+    Storage::fake('local');
+    $post = publishedPost(['body' => '<p>Come for a swim.</p>']);
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pool.jpg';
+    imagejpeg(imagecreatetruecolor(60, 40), $path);
+    $post->addMedia($path)->withCustomProperties(['alt' => 'The pool', 'caption' => 'The pool on a sunny day.'])->toMediaCollection('cover');
+
+    expect($this->get('/news/pool-reopens')->assertOk()->getContent())
+        ->toMatch('/<article.*<figure.*pool[^"]*"\s+alt="The pool".*The pool on a sunny day\..*<\/figure>.*Published.*Come for a swim\./s');
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
 
 it('CMS-02 only shows published posts whose publish date has passed', function (PostStatus $status, string $publishedAt, bool $visible): void {
