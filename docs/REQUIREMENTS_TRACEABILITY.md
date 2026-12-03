@@ -98,7 +98,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | GST-05 | Signed portal link in welcome message | Tested | `PortalAccess::linkFor`, `portal_welcome` template | `PortalAccessTest` |
 | GST-06 | Session scoped to stay; ends on checkout, move, QR change, revoke | Tested | `PortalAccess::currentStay`, `EnsurePortalStay` | `PortalAccessTest` |
 | GST-07 | Requests, room service, messages, bill, reviews | Tested | `GuestRequests`, `ModerateReview`, portal pages | `PortalStayTest`, `PortalStaffScreensTest` |
-| GST-08 | Reception inbox, alert, escalation | Tested | Guest requests/messages resources, `GuestPortalAlert`, `EscalateGuestRequests` | `PortalStayTest`, `PortalStaffScreensTest` |
+| GST-08 | Reception inbox, alert, escalation | Tested | Guest requests/messages resources, `StaffAlertCentre` (was `GuestPortalAlert`), `EscalateGuestRequests` | `PortalStayTest`, `PortalStaffScreensTest` |
 | CHK-04 | Turnover idempotent on retry | Tested | `CreateTurnoverTasks`, `TaskManager::createOnce` | `HousekeepingTest` |
 | HK-01 | Task types | Implemented | `TaskType` | `HousekeepingTest` |
 | HK-02 | Assignee, checklist, evidence, photos | Tested | `TaskManager::complete`, My tasks | `HousekeepingTest`, `HousekeepingScreensTest` |
@@ -172,3 +172,4 @@ Only requirements that have been worked on are listed. Everything else is still 
 | LIST-01 | Every list sortable and searchable by real, unencrypted fields | Tested | `TableColumnDefaults` | `ListScreensTest` |
 | LIST-02 | Tick-box delete where safe; financial, legal and history records never deleted | Tested | `BulkDelete`, policies | `ListScreensTest` |
 | LIST-03 | Attendance register by day, week and month | Tested | `AttendanceRegister`, `AttendanceSummary::forPeriod` | `AttendanceSummaryTest`, `ListScreensTest` |
+| NOTIF-01 | Sound alerts for staff (guest, urgent, booking, email, payment, kitchen, task, message, schedule) | Tested | `StaffAlerts`, `StaffAlertCentre`, `filament/partials/alert-sounds`, `sound-switch` | `tests/Feature/Notifications/StaffAlertsTest.php`, `PortalStaffScreensTest` |

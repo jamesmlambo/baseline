@@ -919,3 +919,10 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Heartbeat (TV-06):** the TV reports versions and capability flags (home app, device owner, lock task, overlay, Play services, installed video apps); only known technical values are kept.
 - **Tests:** `tests/Feature/SmartTv/TvDevicesTest.php`, 13 tests; full suite 780 passed. Devices and TV settings pages checked in the browser.
 - **Not done / limits:** the Android app is not started (no Java, Android SDK or Android Studio on this laptop yet), so nothing has run on a real TV. Background photos go to the local public disk, which Laravel Cloud does not keep between deploys: they need object storage before use on Cloud. Wi-Fi details, reception number and maintenance PIN are still PENDING (PEND-18).
+
+## Staff sound alerts (NOTIF-01, owner request 3 Dec 2026)
+
+- **Done:** `StaffAlertCentre` (on every admin and staff page, checks every 15 s, also in a background tab) replaces the old guest-portal chime. `StaffAlerts` decides who hears what: reception roles get guest requests, messages and checkout requests (repeating every minute until opened), escalations and channel problems (urgent), bookings confirmed by someone else, new inbox email and payments to verify; kitchen staff get new kitchen orders; everyone gets tasks given to them (urgent sound for high or urgent priority), tasks moved off their list, colleagues' messages and changes to their duties, shifts or leave. Own actions never alert.
+- **Sounds:** nine different sounds made in the browser with Web Audio (no sound files, no new dependency). Speaker button in the top bar: on/off, volume, repeat, and a list to hear each sound; settings per device. With several tabs open a sound plays once.
+- **Limits:** the browser needs one click on the page before it plays sounds (the speaker shows an amber dot until then). Sounds only play while the app is open; a phone with the screen off needs web push (REP-03), which is waiting for approval.
+- **Tests:** `tests/Feature/Notifications/StaffAlertsTest.php` (8 tests) and the updated GST-08 chime test; full suite 788 passed.

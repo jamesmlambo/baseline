@@ -1,0 +1,102 @@
+{{-- NOTIF-01: the speaker button in the top bar. Settings are for this device only. --}}
+@php
+    $soundTests = [
+        'guest' => 'Guest request or message',
+        'urgent' => 'Urgent (late request, channel problem, urgent task)',
+        'task' => 'New task for me',
+        'booking' => 'New confirmed booking',
+        'payment' => 'Payment to check',
+        'email' => 'New email',
+        'message' => 'Message from a colleague',
+        'kitchen' => 'Kitchen order',
+        'soft' => 'Duties, shifts or leave changed',
+    ];
+@endphp
+<div
+    x-data="{
+        open: false,
+        on: true,
+        volume: 70,
+        repeat: true,
+        ready: false,
+        load() {
+            if (! window.LodgeSounds) {
+                return;
+            }
+
+            const settings = window.LodgeSounds.prefs();
+            this.on = settings.on;
+            this.volume = Math.round(settings.volume * 100);
+            this.repeat = settings.repeat;
+            this.ready = window.LodgeSounds.ready();
+        },
+        save() {
+            window.LodgeSounds?.save({ on: this.on, volume: this.volume / 100, repeat: this.repeat });
+        },
+        test(name) {
+            window.LodgeSounds?.play(name, true);
+        },
+    }"
+    x-init="load()"
+    x-on:lodge-sounds-changed.window="load()"
+    x-on:click.outside="open = false"
+    x-on:keydown.escape.window="open = false"
+    class="relative"
+>
+    <button
+        type="button"
+        x-on:click="open = ! open"
+        x-bind:title="! on ? 'Sounds are off' : (ready ? 'Sounds are on' : 'Click anywhere once to let sounds play')"
+        x-bind:aria-label="! on ? 'Sounds are off' : 'Sounds are on'"
+        class="relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 outline-none transition hover:bg-gray-50 hover:text-gray-600 focus-visible:bg-gray-50 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+    >
+        <span x-show="on" class="flex"><x-filament::icon icon="heroicon-o-speaker-wave" class="h-5 w-5" /></span>
+        <span x-show="! on" x-cloak class="flex"><x-filament::icon icon="heroicon-o-speaker-x-mark" class="h-5 w-5" /></span>
+        <span x-show="on && ! ready" x-cloak class="absolute end-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full bg-amber-500"></span>
+    </button>
+
+    <div
+        x-show="open"
+        x-cloak
+        x-transition.opacity
+        class="absolute end-0 z-50 mt-2 w-80 space-y-4 rounded-xl bg-white p-4 text-sm shadow-lg ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"
+    >
+        <div class="flex items-center justify-between gap-3">
+            <span class="font-medium text-gray-950 dark:text-white">Alert sounds</span>
+            <label class="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-200">
+                <input type="checkbox" x-model="on" x-on:change="save()" class="rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-white/20 dark:bg-white/5" />
+                <span x-text="on ? 'On' : 'Off'"></span>
+            </label>
+        </div>
+
+        <p x-show="on && ! ready" x-cloak class="rounded-lg bg-amber-50 p-2 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            The browser lets sounds play once you have clicked on the page. Click anywhere, or a sound below.
+        </p>
+
+        <label class="block space-y-1">
+            <span class="text-gray-700 dark:text-gray-200">Volume</span>
+            <input type="range" min="10" max="100" step="5" x-model.number="volume" x-on:change="save(); test('guest')" class="w-full accent-primary-600" />
+        </label>
+
+        <label class="flex cursor-pointer items-start gap-2 text-gray-700 dark:text-gray-200">
+            <input type="checkbox" x-model="repeat" x-on:change="save()" class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-white/20 dark:bg-white/5" />
+            <span>Repeat guest requests and messages every minute until someone opens them</span>
+        </label>
+
+        <div class="space-y-1">
+            <span class="text-gray-500 dark:text-gray-400">Hear each sound</span>
+            <ul class="space-y-0.5">
+                @foreach ($soundTests as $sound => $label)
+                    <li>
+                        <button type="button" x-on:click="test(@js($sound))" class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-start text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-white/5">
+                            <x-filament::icon icon="heroicon-m-play" class="h-4 w-4 shrink-0 text-gray-400" />
+                            <span>{{ $label }}</span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+
+        <p class="text-xs text-gray-500 dark:text-gray-400">These settings are for this device only. Sounds play while this app is open, also in a background tab.</p>
+    </div>
+</div>

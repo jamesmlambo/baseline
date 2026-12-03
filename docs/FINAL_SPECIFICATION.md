@@ -429,6 +429,12 @@ A shared inbox inside the admin panel for the lodge's booking mailbox. Testing m
 | MAIL-05 | **Instant delivery.** IMAP IDLE listener (`mail:listen`) triggers a sync on new mail, and Reverb pushes it to open Email Centre pages; the 2-minute schedule stays as the fallback. Cloud processes only after the client approves their monthly cost. |
 | MAIL-06 | **AI assistant (off by default).** Summarise a conversation and draft a reply for staff to edit; never sends by itself; costs counted by SpendGuard with a monthly cap; no paid calls without the client's approval. |
 
+## 19A-2. Staff sound alerts (NOTIF, owner request 3 Dec 2026)
+
+| ID | Requirement |
+|---|---|
+| NOTIF-01 | **Sound alerts on staff pages.** While the admin or staff app is open (also in a background tab), new items pop up with a sound: guest request, guest message, guest checkout request (reception; repeat every minute until opened), escalated request and channel-booking problem (urgent), booking confirmed by someone else, new inbox email, payment to verify (reception), new kitchen order (kitchen staff), a task given to me (urgent sound for high or urgent priority) or moved off my list, a colleague's message, and changes to my duties, shifts or leave. Nothing alerts for one's own actions. A different sound per kind, made in the browser (no sound files). A speaker button sets on/off, volume and the repeat per device. Phones with the screen off need web push (REP-03, waiting for approval). |
+
 ## 19B. Smart TV (TV, owner brief 3 Dec 2026)
 
 Each room TV shows a Lodge@Nyala guest screen. One Android app (one universal APK, arm64-v8a + armeabi-v7a) for Google TV / Android TV sets and HDMI boxes; first test device MECOOL KM7 Plus, then Xiaomi TV Box S (3rd gen); built-in TVs "untested" until tried. The app lives in its own repo (`C:\Projects\lodge-nyala-tv`) and is a remote control for this Laravel app, which stays the only source of truth (TV integration map in `ARCHITECTURE.md`). Entertainment is YouTube only; Netflix and DStv are not offered (no commercial licence). Works fully by polling; Reverb, Firebase and silent updates come later (PEND-17).

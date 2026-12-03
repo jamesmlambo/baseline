@@ -15,7 +15,7 @@ use App\Filament\Resources\GuestMessages\Pages\ListGuestMessages;
 use App\Filament\Resources\GuestRequests\Pages\ListGuestRequests;
 use App\Filament\Resources\MenuItems\Pages\ListMenuItems;
 use App\Filament\Resources\Reviews\Pages\ListReviews;
-use App\Livewire\GuestPortalAlert;
+use App\Livewire\StaffAlertCentre;
 use App\Models\GuestMessage;
 use App\Models\Review;
 use App\Services\Portal\GuestRequests;
@@ -59,12 +59,12 @@ it('GST-08 lets reception reply to a guest message', function (): void {
 it('GST-08 chimes when a new guest request arrives', function (): void {
     $this->actingAs(staffUser(StaffRole::Receptionist));
     $booking = portalStay();
-    $alert = Livewire::test(GuestPortalAlert::class);
+    $alert = Livewire::test(StaffAlertCentre::class);
 
     app(GuestRequests::class)->submit($booking, GuestRequestType::Towels, null);
 
-    $alert->call('check')->assertDispatched('guest-portal-chime');
-    $alert->call('check')->assertNotDispatched('guest-portal-chime');
+    $alert->call('check')->assertDispatched('lodge-alert')->assertNotified('New guest request');
+    $alert->call('check')->assertNotDispatched('lodge-alert');
 });
 
 it('GST-07 lets a manager add a menu item', function (): void {

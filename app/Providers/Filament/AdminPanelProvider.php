@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
-use App\Livewire\GuestPortalAlert;
+use App\Livewire\StaffAlertCentre;
 use App\Support\PanelTheme;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
@@ -69,7 +69,9 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Blade::render('@livewire($component)', ['component' => GuestPortalAlert::class]))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.partials.alert-sounds')->render())
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => view('filament.partials.sound-switch')->render())
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Blade::render('@livewire($component)', ['component' => StaffAlertCentre::class]))
             ->widgets([
                 AccountWidget::class,
             ])
