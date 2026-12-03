@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\StaffRole;
+use App\Models\CleaningEstimate;
+use App\Models\MaintenanceSchedule;
+use App\Models\TaskChecklistTemplate;
 use App\Models\User;
 use App\Policies\Concerns\ChecksStaffRoles;
 use Illuminate\Database\Eloquent\Model;
@@ -39,11 +42,12 @@ class OperationsRecordPolicy
 
     public function delete(User $user, Model $record): bool
     {
-        return false;
+        return $this->managesInventory($user)
+            && ($record instanceof MaintenanceSchedule || $record instanceof TaskChecklistTemplate || $record instanceof CleaningEstimate);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->managesInventory($user);
     }
 }

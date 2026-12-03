@@ -1,0 +1,17 @@
+Message-ID: <html-1@attacker.example.test>
+Date: Tue, 01 Dec 2026 08:00:00 +0200
+From: Someone <someone@attacker.example.test>
+To: lodge@mail.example.test
+Subject: Special offer
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=UTF-8
+
+Special offer text
+--b1
+Content-Type: text/html; charset=UTF-8
+
+<html><head><style>body{background:url(https://tracker.example.test/bg.png)}</style><script>alert('x')</script></head><body onload="steal()"><p>Hello <b>friend</b></p><img src="https://tracker.example.test/pixel.gif" alt="pixel" onerror="steal()"><a href="javascript:steal()">click</a><a href="https://example.test/offer">offer</a><iframe src="https://evil.example.test"></iframe><form action="https://evil.example.test"><input name="pw"></form></body></html>
+--b1--

@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Quotations;
 
 use App\Actions\Bookings\BookQuotation;
+use App\Actions\Bookings\Data\GuestDetails;
 use App\Enums\BookingSource;
 use App\Exceptions\RoomUnavailableException;
 use App\Filament\Actions\PaymentActions;
+use App\Filament\Forms\GuestDetailsFields;
+use App\Filament\Forms\PhoneInput;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\Invoices\InvoiceActions;
 use App\Models\Quotation;
 use App\Services\Finance\DocumentPdf;
 use App\Services\Finance\FinanceSettings;
 use App\Services\Finance\QuotationDelivery;
+use App\Support\Countries;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -104,12 +108,21 @@ final class QuotationActions
             ->modalSubmitActionLabel('Create booking')
             ->fillForm(function (Quotation $record): array {
                 [$first, $last] = array_pad(explode(' ', trim($record->recipient_name), 2), 2, '');
+                $billTo = $record->billTo();
 
                 return [
                     'first_name' => $first,
                     'last_name' => $last,
                     'email' => $record->contactEmail(),
                     'phone' => $record->contactPhone(),
+                    'country' => $billTo?->countryCode ?? Countries::DEFAULT,
+                    'vat_number' => $billTo?->vatNumber,
+                    'tax_number' => $billTo?->taxNumber,
+                    'is_company' => $billTo?->isCompany ?? false,
+                    'company_name' => $billTo?->companyName,
+                    'company_address' => $billTo?->address,
+                    'company_contact_person' => $billTo?->contactPerson,
+                    'company_phone' => $billTo?->phone,
                     'source' => BookingSource::Phone->value,
                     'hold_until' => now()->addHours(app(FinanceSettings::class)->eftHoldHours() ?? 48)->format('Y-m-d H:i'),
                 ];
@@ -118,8 +131,9 @@ final class QuotationActions
                 Grid::make(2)->schema([
                     TextInput::make('first_name')->required()->maxLength(100),
                     TextInput::make('last_name')->required()->maxLength(100),
-                    TextInput::make('email')->email()->maxLength(255),
-                    TextInput::make('phone')->tel()->maxLength(32),
+                    TextInput::make('email')->email()->maxLength(255)->required(),
+                    PhoneInput::make('phone', required: true)->columnSpanFull(),
+                    ...GuestDetailsFields::make(),
                     Select::make('source')
                         ->label('Booked by')
                         ->options(collect([BookingSource::Phone, BookingSource::WalkIn, BookingSource::Email, BookingSource::WhatsApp, BookingSource::Other])
@@ -143,6 +157,7 @@ final class QuotationActions
                         BookingSource::from($data['source']),
                         CarbonImmutable::parse($data['hold_until']),
                         auth()->user(),
+                        GuestDetails::fromArray($data),
                     );
                 } catch (InvalidArgumentException|RoomUnavailableException|AuthorizationException $exception) {
                     Notification::make()->title('Booking not created')->body($exception->getMessage())->danger()->send();
@@ -168,11 +183,12 @@ final class QuotationActions
             ->modalSubmitActionLabel('Open WhatsApp')
             ->fillForm(fn (Quotation $record): array => ['phone' => $record->contactPhone()])
             ->schema([
-                TextInput::make('phone')
-                    ->label('WhatsApp number')
-                    ->tel()
-                    ->maxLength(32)
-                    ->helperText('Leave empty to choose the chat in WhatsApp.'),
+                PhoneInput::make(
+                    'phone',
+                    'WhatsApp number',
+                    whatsAppMessage: fn (Quotation $record): string => app(QuotationDelivery::class)->whatsAppText($record),
+                    helperText: 'Leave empty to choose the chat in WhatsApp.',
+                ),
             ])
             ->action(function (Quotation $record, array $data, Action $action): void {
                 $url = app(QuotationDelivery::class)->whatsAppUrl($record, $data['phone'] ?? null);

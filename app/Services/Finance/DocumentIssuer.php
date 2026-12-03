@@ -8,12 +8,14 @@ use App\Models\Booking;
 use App\Models\BookingExtra;
 use App\Models\BookingRoom;
 use App\Models\CreditNote;
+use App\Models\Guest;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Quotation;
 use App\Models\Receipt;
 use App\Models\Refund;
 use App\Models\User;
+use App\Support\BillTo;
 use App\Support\Discount;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +43,7 @@ class DocumentIssuer
                 'booking_id' => $booking->id,
                 'guest_id' => $booking->guest_id,
                 'recipient_name' => $booking->lead_guest_name,
+                'bill_to' => $this->billTo($booking)?->toArray(),
                 ...$this->amounts($lines),
                 'valid_until' => today()->addDays($validDays)->toDateString(),
                 'public_token' => Str::random(48),
@@ -61,8 +64,9 @@ class DocumentIssuer
      * @param  list<array{description: string, quantity: float|int, unit: Money, total: Money}>  $lines
      * @param  array<string, mixed>|null  $items  what the quote was made of, so it can be booked later
      * @param  Discount|null  $discount  PAY-11: a percentage or amount off the subtotal
+     * @param  BillTo|null  $billTo  the company the quotation is for, or the person's country and VAT number
      */
-    public function quotationForCustomer(array $customer, array $lines, int $validDays, ?string $notes = null, ?User $by = null, ?array $items = null, ?Discount $discount = null): Quotation
+    public function quotationForCustomer(array $customer, array $lines, int $validDays, ?string $notes = null, ?User $by = null, ?array $items = null, ?Discount $discount = null, ?BillTo $billTo = null): Quotation
     {
         if ($lines === [] || trim($customer['name']) === '') {
             throw new InvalidArgumentException('A quotation needs a customer name and at least one item.');
@@ -72,10 +76,11 @@ class DocumentIssuer
             throw new InvalidArgumentException('A quotation must be valid for at least one day.');
         }
 
-        return DB::transaction(function () use ($customer, $lines, $validDays, $notes, $by, $items, $discount): Quotation {
+        return DB::transaction(function () use ($customer, $lines, $validDays, $notes, $by, $items, $discount, $billTo): Quotation {
             $quotation = Quotation::query()->create([
                 'number' => $this->numberer->next('quotation'),
                 'recipient_name' => trim($customer['name']),
+                'bill_to' => $billTo?->toArray(),
                 'recipient_email' => filled($customer['email'] ?? null) ? trim((string) $customer['email']) : null,
                 'recipient_phone' => filled($customer['phone'] ?? null) ? trim((string) $customer['phone']) : null,
                 ...$this->amounts($lines, $discount),
@@ -204,6 +209,7 @@ class DocumentIssuer
             'guest_id' => $booking?->guest_id ?? $quotation?->guest_id,
             'quotation_id' => $quotation?->id,
             'recipient_name' => $booking?->lead_guest_name ?? $quotation?->recipient_name ?? $recipientName ?? 'Guest',
+            'bill_to' => $this->billTo($booking, $quotation)?->toArray(),
             ...$this->amounts($lines, $discount),
             'due_on' => today()->addDays($this->settings->invoiceDueDays())->toDateString(),
             'public_token' => Str::random(48),
@@ -214,6 +220,17 @@ class DocumentIssuer
         $this->writeLines($invoice, $lines);
 
         return $invoice;
+    }
+
+    /**
+     * Who the document is billed to, copied from the guest profile (company or private person),
+     * or from the quotation it came from.
+     */
+    private function billTo(?Booking $booking, ?Quotation $quotation = null): ?BillTo
+    {
+        $guest = $booking?->guest_id !== null ? Guest::query()->find($booking->guest_id) : null;
+
+        return BillTo::fromGuest($guest) ?? $quotation?->billTo();
     }
 
     /**

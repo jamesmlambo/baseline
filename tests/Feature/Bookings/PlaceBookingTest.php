@@ -22,7 +22,7 @@ it('INV-02 assigns a specific physical room at booking time', function (): void 
 
     expect($booking->activeBookingRooms)->toHaveCount(1)
         ->and($booking->activeBookingRooms->first()->room->accommodation_type_id)->toBe($type->id)
-        ->and($booking->reference)->toMatch('/^BL-[A-HJ-NP-Z2-9]{6}$/');
+        ->and($booking->reference)->toMatch('/^LN-[A-HJ-NP-Z2-9]{6}$/');
 });
 
 it('INV-03 claims one room night per night of the stay', function (): void {

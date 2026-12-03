@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Shifts;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Shifts\Pages\ManageShifts;
 use App\Models\Department;
 use App\Models\Shift;
@@ -61,7 +62,8 @@ class ShiftResource extends Resource
                 IconColumn::make('is_active')->label('In use')->boolean(),
                 IconColumn::make('is_demo')->label('Demo')->boolean()->trueColor('warning')->falseColor('success'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

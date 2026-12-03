@@ -21,12 +21,12 @@ class ListMessages extends ListRecords
         $spend = app(SpendGuard::class);
         $parts = [];
 
-        foreach (MessageChannel::cases() as $channel) {
+        foreach (MessageChannel::paid() as $channel) {
             $cap = $spend->cap($channel);
             $parts[] = $channel->label().': '.$spend->spentThisMonth($channel)->format().($cap ? ' of '.$cap->format() : ' (no cap set)');
         }
 
-        $drivers = collect(MessageChannel::cases())
+        $drivers = collect(MessageChannel::paid())
             ->filter(fn (MessageChannel $channel): bool => config('messaging.'.$channel->value) === 'log')
             ->map(fn (MessageChannel $channel): string => $channel->label());
 

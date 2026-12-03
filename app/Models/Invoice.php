@@ -9,6 +9,7 @@ use App\Enums\PaymentRecordStatus;
 use App\Models\Concerns\HasDiscount;
 use App\Models\Concerns\HasEmailHistory;
 use App\Models\Concerns\IsIssuedDocument;
+use App\Support\BillTo;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * An issued invoice. Immutable once issued (PAY-03); balance comes from the payments ledger.
  */
 #[Fillable([
-    'number', 'booking_id', 'guest_id', 'quotation_id', 'recipient_name', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents',
+    'number', 'booking_id', 'guest_id', 'quotation_id', 'recipient_name', 'bill_to', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents',
     'total_cents', 'due_on', 'public_token', 'issued_by', 'issued_at', 'voided_at',
 ])]
 class Invoice extends Model
@@ -29,6 +30,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'bill_to' => 'encrypted:array',
             'subtotal_cents' => MoneyCast::class,
             'discount_cents' => MoneyCast::class,
             'discount_percent' => 'decimal:2',
@@ -137,5 +139,13 @@ class Invoice extends Model
     public function publicUrl(): string
     {
         return route('documents.show', ['invoice', $this->public_token]);
+    }
+
+    /**
+     * Who the invoice is billed to (company or person), as copied when it was issued.
+     */
+    public function billTo(): ?BillTo
+    {
+        return BillTo::fromArray($this->bill_to);
     }
 }

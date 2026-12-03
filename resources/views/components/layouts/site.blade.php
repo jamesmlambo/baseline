@@ -4,6 +4,7 @@
     'image' => null,
     'canonical' => null,
     'noindex' => false,
+    'flush' => false,
 ])
 @php
     $site = app(\App\Support\SiteContent::class);
@@ -53,25 +54,43 @@
         <meta name="twitter:card" content="summary_large_image">
     @endif
 
-    <meta name="theme-color" content="#0f514b">
+    <meta name="theme-color" content="#31473a">
     @fonts
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
+    <script>document.documentElement.classList.add('js');</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="flex min-h-screen flex-col bg-sand-50 font-sans text-ink-900 antialiased">
+<body class="flex min-h-screen flex-col bg-white font-sans text-ink-900 antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
         Skip to content
     </a>
 
-    @unless (app()->isProduction())
-        <div class="bg-amber-400 px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-ink-900" role="note">
-            DEMO — content, prices and photos are placeholders. Replace before launch.
-        </div>
-    @endunless
 
-    <header class="sticky top-0 z-40 border-b border-sand-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+    {{-- Contact strip above the menu, on wider screens. --}}
+    <div class="hidden bg-lodge-900 text-xs text-sand-200 lg:block">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-2.5">
+            <p class="flex items-center divide-x divide-white/15">
+                @if ($contact['email'])
+                    <a href="mailto:{{ $contact['email'] }}" class="flex items-center gap-1.5 pr-4 hover:text-white">@svg('phosphor-envelope', 'size-4 text-gold-400'){{ $contact['email'] }}</a>
+                @endif
+                @if ($contact['address'])
+                    <span class="flex items-center gap-1.5 pl-4">@svg('phosphor-map-pin', 'size-4 text-gold-400'){{ $contact['address'] }}</span>
+                @endif
+            </p>
+            <p class="flex items-center divide-x divide-white/15">
+                @if ($contact['phone'])
+                    <a href="tel:{{ preg_replace('/\s+/', '', $contact['phone']) }}" class="flex items-center gap-1.5 pr-4 hover:text-white">@svg('phosphor-phone', 'size-4 text-gold-400'){{ $contact['phone'] }}</a>
+                @endif
+                @if ($whatsApp)
+                    <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 pl-4 hover:text-white">@svg('phosphor-whatsapp-logo', 'size-4 text-gold-400')WhatsApp us</a>
+                @endif
+            </p>
+        </div>
+    </div>
+
+    <header class="sticky top-0 z-40 border-b border-sand-200 bg-white/95 shadow-[0_8px_30px_-20px_rgba(0,0,0,0.25)] backdrop-blur supports-[backdrop-filter]:bg-white/85">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <a href="{{ route('home') }}" class="flex items-center gap-3 font-display text-xl font-semibold tracking-tight text-lodge-800 sm:text-2xl">
                 <img src="{{ asset('images/logo-emblem.webp') }}" alt="" width="250" height="200" class="h-11 w-auto sm:h-12">
@@ -81,11 +100,11 @@
             <nav aria-label="Main" class="hidden items-center gap-1 text-sm font-medium lg:flex">
                 @foreach ($mainNav as $item)
                     <a href="{{ $item['url'] }}" @class([
-                        'rounded-full px-3 py-2 transition hover:bg-sand-100 focus-visible:outline-2 focus-visible:outline-lodge-700',
-                        'bg-sand-100 text-lodge-800' => $item['active'],
+                        'px-3 py-2 font-semibold text-ink-900/80 transition hover:text-gold-600 focus-visible:outline-2 focus-visible:outline-lodge-700',
+                        'text-gold-600' => $item['active'],
                     ]) @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                 @endforeach
-                <a href="{{ route('availability') }}" class="ml-2 rounded-full bg-lodge-800 px-4 py-2 font-semibold text-white transition hover:bg-lodge-700">
+                <a href="{{ route('availability') }}" class="btn-gold ml-3 px-5 py-2.5">
                     Book Room
                 </a>
             </nav>
@@ -99,7 +118,7 @@
                     @foreach ($mainNav as $item)
                         <a href="{{ $item['url'] }}" class="block rounded-xl px-4 py-3 text-sm font-medium hover:bg-sand-100" @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                     @endforeach
-                    <a href="{{ route('availability') }}" class="mt-1 block rounded-xl bg-lodge-800 px-4 py-3 text-center text-sm font-semibold text-white">Book Room</a>
+                    <a href="{{ route('availability') }}" class="btn-gold mt-1 flex w-full py-3 text-sm">Book Room</a>
                 </nav>
             </details>
         </div>
@@ -115,14 +134,14 @@
         {{ $slot }}
     </main>
 
-    <footer class="mt-16 bg-lodge-900 text-sand-100">
-        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+    <footer @class(['bg-lodge-900 text-sand-100', 'mt-16' => ! $flush])>
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
             <div>
                 <p class="inline-block rounded-2xl bg-sand-50 p-3">
                     <img src="{{ asset('images/logo.webp') }}" alt="{{ $siteName }} — accommodation, spa and venue" width="457" height="400" loading="lazy" class="h-28 w-auto">
                 </p>
                 @if ($stars = $site->gradingStars())
-                    <p class="mt-2 text-sm text-amber-300" aria-label="{{ $stars }}-star graded">{{ str_repeat('★', $stars) }} graded</p>
+                    <p class="mt-2 text-sm text-gold-300" aria-label="{{ $stars }}-star graded">{{ str_repeat('★', $stars) }} graded</p>
                 @endif
                 <address class="mt-3 space-y-1 text-sm not-italic text-sand-300">
                     @if ($contact['address'])<p>{{ $contact['address'] }}</p>@endif
@@ -141,7 +160,7 @@
                 @endif
             </div>
             <nav aria-label="Explore" class="text-sm">
-                <p class="font-semibold text-white">Explore</p>
+                <p class="font-display text-lg text-white">Explore</p>
                 <ul class="mt-3 space-y-2 text-sand-300">
                     <li><a class="hover:text-white" href="{{ route('rooms.index') }}">Rooms</a></li>
                     @foreach ($footerKeys as $key)
@@ -152,7 +171,7 @@
                 </ul>
             </nav>
             <nav aria-label="Guest information" class="text-sm">
-                <p class="font-semibold text-white">Guest information</p>
+                <p class="font-display text-lg text-white">Guest information</p>
                 <ul class="mt-3 space-y-2 text-sand-300">
                     <li><a class="hover:text-white" href="{{ route('faqs') }}">FAQs</a></li>
                     <li><a class="hover:text-white" href="{{ route('news.index') }}">News &amp; events</a></li>
@@ -164,7 +183,7 @@
                 </ul>
             </nav>
             <div class="text-sm">
-                <p class="font-semibold text-white">Stay safe</p>
+                <p class="font-display text-lg text-white">Stay safe</p>
                 <p class="mt-3 text-sand-300">
                     We will never ask for your card details by WhatsApp, SMS or chat.
                     @if ($url = $site->pageUrl('communication-policy'))

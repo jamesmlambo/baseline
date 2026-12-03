@@ -38,7 +38,7 @@ class RosterWeek extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value]) ?? false;
+        return auth()->user()?->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value, StaffRole::Administrator->value]) ?? false;
     }
 
     public function previousWeek(): void

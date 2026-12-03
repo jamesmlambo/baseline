@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Invoices;
 
 use App\Filament\Actions\PaymentActions;
+use App\Filament\Forms\PhoneInput;
 use App\Models\Invoice;
 use App\Services\Finance\DocumentPdf;
 use App\Services\Finance\InvoiceDelivery;
@@ -97,11 +98,12 @@ final class InvoiceActions
             ->modalSubmitActionLabel('Open WhatsApp')
             ->fillForm(fn (Invoice $record): array => ['phone' => $record->booking?->lead_guest_phone])
             ->schema([
-                TextInput::make('phone')
-                    ->label('WhatsApp number')
-                    ->tel()
-                    ->maxLength(32)
-                    ->helperText('Leave empty to choose the chat in WhatsApp.'),
+                PhoneInput::make(
+                    'phone',
+                    'WhatsApp number',
+                    whatsAppMessage: fn (Invoice $record): string => app(InvoiceDelivery::class)->whatsAppText($record),
+                    helperText: 'Leave empty to choose the chat in WhatsApp.',
+                ),
             ])
             ->action(function (Invoice $record, array $data, Action $action): void {
                 $url = app(InvoiceDelivery::class)->whatsAppUrl($record, $data['phone'] ?? null);

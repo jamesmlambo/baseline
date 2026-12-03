@@ -416,6 +416,21 @@ Search (dates, guests) → available types → choose type → extras (breakfast
 
 ---
 
+## 19A. Email Centre (MAIL, client specification 3 Dec 2026)
+
+A shared inbox inside the admin panel for the lodge's booking mailbox. Testing mailbox: emaildethings@gmail.com only. Live mailbox at go-live, on the client's word: booking@nyalalodge.co.za (Afrihost). Automated tests never connect to a real mailbox.
+
+| ID | Requirement |
+|---|---|
+| MAIL-01 | **Receive and read.** IMAP sync every 2 minutes plus "Check now": Inbox, Sent, Drafts, Spam, Trash and Archive found by special-use flags, then usual names (INBOX.Sent …), or chosen by hand. First check imports the last N days (default 30); later checks read only new UIDs; UIDVALIDITY changes, duplicate Message-IDs and missing Message-IDs are handled; failures back off (max 60 min) and every run is logged. Conversations threaded by Message-ID / In-Reply-To / References; linked to a guest only when exactly one guest has the sender's address. Addresses, bodies and the original .eml stored encrypted. HTML cleaned, shown in a sandbox with no scripts, internet pictures blocked until "Show images"; attachments extracted and scanned on first open, only PDFs and pictures open in the browser. Email Centre page: folders, conversation list (unread bold, 25 a page), open conversation; one panel at a time on a phone; search by sender address, subject, dates, unread, guest name, booking reference. Mailbox settings (Administrator only) with encrypted password that is never shown or logged, Test connection (nothing sent), users who may open it, folders chosen by hand, recent checks. Access: Owner and Manager all mailboxes; Receptionist (or Administrator) only mailboxes they are given; housekeeping, maintenance, inspector, kitchen and content editor never. Checked on the server. A channel column lets WhatsApp join later. |
+| MAIL-02 | **Write and reply.** New email, reply, reply all, forward, drafts, signatures and email templates (MessageTemplate, channel email), attachments, sent through the mailbox's SMTP, logged in SentEmail; Gmail keeps its own sent copy, other servers get an IMAP APPEND copy. Delete moves to Trash, Archive removes from the Inbox; star, read/unread. Manual tests send only to the test address. |
+| MAIL-03 | **Guest panel and actions.** Beside a conversation: the matched guest, their bookings, quotations and invoices; link to a guest or booking; create a guest, booking, quotation or invoice from the email using the existing actions; send their documents. |
+| MAIL-04 | **Teamwork.** Assign a conversation, status (open, waiting, done), internal notes, "someone else is replying" warning, a task from an email (Task source email), activity log. |
+| MAIL-05 | **Instant delivery.** IMAP IDLE listener (`mail:listen`) triggers a sync on new mail, and Reverb pushes it to open Email Centre pages; the 2-minute schedule stays as the fallback. Cloud processes only after the client approves their monthly cost. |
+| MAIL-06 | **AI assistant (off by default).** Summarise a conversation and draft a reply for staff to edit; never sends by itself; costs counted by SpendGuard with a monthly cap; no paid calls without the client's approval. |
+
+---
+
 ## 20. Security, privacy, and non-functional targets
 
 | ID | Requirement |

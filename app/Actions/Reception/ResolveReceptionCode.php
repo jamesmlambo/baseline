@@ -5,25 +5,45 @@ declare(strict_types=1);
 namespace App\Actions\Reception;
 
 use App\Models\Booking;
+use App\Models\CreditNote;
+use App\Models\Invoice;
+use App\Models\Quotation;
+use App\Models\Receipt;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
- * Looks up a booking from the QR printed on its documents (REC-06/07). The QR holds only an
- * opaque, revocable code — never personal data — and every lookup is written to the audit log.
+ * Finds what an office QR code points to (REC-06/07). Each invoice, quotation, receipt and credit note
+ * carries its own QR that opens that exact document; older printouts carry the booking's code and open
+ * the booking. The QR holds only an opaque, revocable code — never personal data — it only works for
+ * signed-in staff, and every lookup is written to the audit log.
  */
 class ResolveReceptionCode
 {
+    /** @var list<class-string<Invoice|Quotation|Receipt|CreditNote>> */
+    private const DOCUMENT_MODELS = [Invoice::class, Quotation::class, Receipt::class, CreditNote::class];
+
     /**
-     * What the QR on a document contains: the admin scan page with the opaque code.
-     * Opening it requires a signed-in staff session (and 2FA) like any admin page.
+     * The booking's QR: the admin scan page with the booking's opaque code.
      */
     public static function urlFor(Booking $booking): string
     {
         return url('/admin/scan?code='.self::ensureCode($booking));
     }
 
-    public function handle(string $scanned, User $by): ?Booking
+    /**
+     * The QR printed on a document: opens this exact document in the staff system.
+     */
+    public static function urlForDocument(Invoice|Quotation|Receipt|CreditNote $document): string
+    {
+        if ($document->office_code === null) {
+            $document->forceFill(['office_code' => Str::random(32)])->saveQuietly();
+        }
+
+        return url('/admin/scan?code='.$document->office_code);
+    }
+
+    public function handle(string $scanned, User $by): Booking|Invoice|Quotation|Receipt|CreditNote|null
     {
         $code = self::extractCode($scanned);
 
@@ -31,15 +51,19 @@ class ResolveReceptionCode
             return null;
         }
 
-        $booking = Booking::query()->where('reception_code', $code)->first();
+        $found = Booking::query()->where('reception_code', $code)->first();
+
+        foreach (self::DOCUMENT_MODELS as $model) {
+            $found ??= $model::query()->where('office_code', $code)->first();
+        }
 
         activity('reception')
             ->causedBy($by)
-            ->performedOn($booking ?? new Booking)
-            ->event($booking ? 'document_scanned' : 'document_scan_unknown')
-            ->log($booking ? 'Booking document scanned at reception' : 'Unknown document code scanned');
+            ->performedOn($found ?? new Booking)
+            ->event($found ? 'document_scanned' : 'document_scan_unknown')
+            ->log($found ? class_basename($found).' document scanned at reception' : 'Unknown document code scanned');
 
-        return $booking;
+        return $found;
     }
 
     /**
@@ -66,11 +90,16 @@ class ResolveReceptionCode
     }
 
     /**
-     * Revoke a leaked code: old printed QRs stop working immediately.
+     * Revoke a leaked code: old printed QRs for the booking and its documents stop working immediately
+     * (each document gets a new code the next time it is printed).
      */
     public static function regenerate(Booking $booking, User $by): string
     {
         $booking->forceFill(['reception_code' => Str::random(32)])->save();
+
+        foreach (self::DOCUMENT_MODELS as $model) {
+            $model::query()->where('booking_id', $booking->id)->update(['office_code' => null]);
+        }
 
         activity('reception')->causedBy($by)->performedOn($booking)->event('document_code_revoked')->log('Document QR code revoked and replaced');
 

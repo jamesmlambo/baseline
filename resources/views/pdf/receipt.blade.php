@@ -1,26 +1,40 @@
-<x-pdf-layout :title="$title" :document="$document" :contact="$contact" :vat-number="$vatNumber" :is-demo="$isDemo" :reception-qr="$receptionQr">
-    <table class="meta">
+<x-pdf-layout :title="$title" :document="$document" :contact="$contact" :vat-number="$vatNumber" :reception-qr="$receptionQr" :logo="$logo" :terms="$terms" :fit="$fit">
+    <table class="cards">
         <tr>
-            <td>
-                <div class="muted">Received from</div>
-                <strong>{{ $document->recipient_name }}</strong>
+            <td class="card">
+                <div class="label">Received from</div>
+                @include('pdf.partials.bill-to', ['billTo' => $document->invoice?->billTo(), 'name' => $document->recipient_name])
             </td>
-            <td style="text-align:right;">
+            <td class="gap"></td>
+            <td class="card">
+                <div class="label">Booking reference</div>
+                <div class="card-value">{{ $document->booking?->reference ?? '—' }}</div>
                 @if ($document->booking)
-                    <div class="muted">Booking reference</div>
-                    <strong>{{ $document->booking->reference }}</strong>
+                    <div class="card-sub">{{ $document->booking->arrival_date->format('j M') }} – {{ $document->booking->departure_date->format('j M Y') }}</div>
                 @endif
-                @if ($document->invoice)
-                    <div class="muted" style="margin-top:6px;">For invoice {{ $document->invoice->number }}</div>
-                @endif
+            </td>
+            <td class="gap"></td>
+            <td class="card">
+                <div class="label">For invoice</div>
+                <div class="card-value">{{ $document->invoice?->number ?? '—' }}</div>
             </td>
         </tr>
     </table>
 
-    <table class="totals" style="margin-top:28px;">
-        <tr><td>Payment method</td><td class="num">{{ $document->payment->method->label() }}</td></tr>
-        <tr><td>Date received</td><td class="num">{{ ($document->payment->received_at ?? $document->issued_at)->setTimezone('Africa/Johannesburg')->format('j M Y H:i') }}</td></tr>
-        <tr class="grand"><td>Amount received</td><td class="num">{{ $document->amount_cents->format() }}</td></tr>
+    <table class="amount-panel" style="width:100%;border-collapse:collapse;">
+        <tr>
+            <td>
+                <div class="label">Payment method</div>
+                <div class="card-value">{{ $document->payment->method->label() }}</div>
+                <div class="label" style="margin-top:6pt;">Date received</div>
+                <div class="card-value">{{ ($document->payment->received_at ?? $document->issued_at)->setTimezone('Africa/Johannesburg')->format('j F Y, H:i') }}</div>
+            </td>
+            <td style="text-align:right;">
+                <div class="label">Amount received</div>
+                <div class="amount-figure serif">{{ $document->amount_cents->format() }}</div>
+                <div class="stamp stamp-paid" style="margin-top:4pt;font-size:13pt;padding:3pt 12pt;">RECEIVED</div>
+            </td>
+        </tr>
     </table>
 
     <div class="box">Thank you. This receipt confirms money received by Lodge@Nyala.</div>

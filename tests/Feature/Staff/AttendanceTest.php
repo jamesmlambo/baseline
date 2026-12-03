@@ -80,6 +80,23 @@ it('ATT-03 does not decide a rostered day before its clock-out window closes', f
     expect(derived($employee))->toBeNull();
 });
 
+it('ATT-03 drops a morning "off duty" once a timetable makes the day a working day, and decides it after the shift', function (): void {
+    $this->travelTo(sast('2027-06-14 06:00'));
+    $employee = activeEmployee();
+
+    expect(derived($employee)->status)->toBe(AttendanceStatus::OffDuty);
+
+    rosterOn($employee, dayShift());
+    $this->travelTo(sast('2027-06-14 09:00'));
+
+    expect(derived($employee))->toBeNull()
+        ->and(AttendanceDay::query()->where('employee_id', $employee->id)->exists())->toBeFalse();
+
+    $this->travelTo(sast('2027-06-14 23:30'));
+
+    expect(derived($employee)->status)->toBe(AttendanceStatus::Absent);
+});
+
 it('ATT-03 marks a day with only a clock-in incomplete', function (): void {
     $employee = activeEmployee();
     rosterOn($employee, dayShift());

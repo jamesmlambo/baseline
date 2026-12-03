@@ -24,7 +24,7 @@ class BookingFactory extends Factory
         $arrival = now()->addDays(10)->startOfDay();
 
         return [
-            'reference' => 'BL-'.Str::upper(Str::random(6)),
+            'reference' => 'LN-'.Str::upper(Str::random(6)),
             'status' => BookingStatus::Confirmed,
             'payment_status' => PaymentStatus::Unpaid,
             'source' => BookingSource::Phone,

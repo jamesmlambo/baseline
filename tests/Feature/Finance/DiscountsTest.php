@@ -116,7 +116,7 @@ it('PAY-11 carries a quotation\'s discount into the booking and invoice made fro
         ->and($quotation->total_cents->cents)->toBe(170_000);
 
     Livewire::test(ViewQuotation::class, ['record' => $quotation->getRouteKey()])
-        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
+        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'email' => 'thandi@example.test', 'phone' => '082 555 0199', 'id_number' => '8001015009087', 'country' => 'ZA', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
         ->assertHasNoActionErrors();
 
     $booking = Booking::query()->sole();

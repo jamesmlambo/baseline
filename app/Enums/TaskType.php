@@ -23,6 +23,10 @@ enum TaskType: string
     case FloorPolishing = 'floor_polishing';
     case Painting = 'painting';
     case Repairs = 'repairs';
+    case Laundry = 'laundry';
+    case MassageRoom = 'massage_room';
+    case MaintenanceInspection = 'maintenance_inspection';
+    case General = 'general';
 
     public function label(): string
     {
@@ -41,6 +45,10 @@ enum TaskType: string
             self::FloorPolishing => 'Floor polishing',
             self::Painting => 'Painting',
             self::Repairs => 'Repairs',
+            self::Laundry => 'Laundry',
+            self::MassageRoom => 'Massage room cleaning',
+            self::MaintenanceInspection => 'Maintenance inspection',
+            self::General => 'Other duties',
         };
     }
 

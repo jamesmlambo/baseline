@@ -37,6 +37,24 @@ npm run build
 | 2026-11-21 | M12 | 425 | All passed. Channel import, iCal and monitoring by feature tests with a fake connected driver; no real provider. |
 | 2026-11-21 | M13 | 433 | Privacy, security, readiness tests added; accessibility checked in the browser; backup restore test passed. |
 | 2026-11-21 | Final verification | 439 | All passed (parallel). Pint, build, composer audit, npm audit clean. Fixes: role escalation, contact encryption, walk-in double payment, log masking. |
+| 2026-12-02 | Workforce expansion (WFM-01..19) | 600 | All passed (parallel). Pint and build clean. New admin and staff screens by Livewire tests only (admin sign-in needs 2FA). |
+| 2026-12-02 | My details fields, employee Work page (WFM-01, WFM-20) | 606 | All passed (parallel). Pint and build clean. Work page by Livewire tests only. |
+| 2026-12-03 | List sorting/search/delete, attendance day/week (LIST-01..03) | 618 | All passed (parallel). Every admin list sorted by each column and searched in a test. |
+| 2026-12-03 | Worker's My tasks with recurring duties and status (WFM-21) | 622 | All passed (parallel). Pint and build clean. Staff screens by Livewire tests only. |
+| 2026-12-03 | Duty run with several rooms; stale off-duty after timetable change (WFM-11, ATT-03) | 624 | All passed (parallel). Pint and build clean. |
+| 2026-12-03 | Editing published timetables (WFM-22) | 629 | All passed (parallel). Pint and build clean. Edit screen by Livewire test only. |
+| 2026-12-03 | Prices & room closures page (INV-09) | 636 | All passed (parallel). Pint and build clean. Page by Livewire test only. |
+| 2026-12-03 | One-tap duty status, already done (WFM-23) | 639 | All passed (parallel). Pint and build clean. Panel and board by Livewire tests only. |
+| 2026-12-03 | Start cleaning / Room already clean for rooms without a task (WFM-23) | 641 | All passed (parallel). Pint and build clean. Laptop: Thato's page renders both buttons on her 6 rooms. |
+| 2026-12-03 | Staff messages and dashboard (MSG-07, DASH-01); admin address clash fixed; PDF and picture attachments | 651 | All passed (parallel). Pint and build clean. Laptop: Thato's dashboard and Messages render. Screens by Livewire tests only. |
+| 2026-12-03 | International phone input and WhatsApp links (PHONE-01), libphonenumber added | 671 | All passed (parallel). Pint and build clean. Forms by Livewire tests only (admin sign-in needed for a browser check). |
+| 2026-12-03 | Tappable guest links in WhatsApp messages (PHONE-02) | 679 | All passed (parallel). Pint clean. Not checked on a phone. |
+| 2026-12-03 | Email Centre step 1: receive and read (MAIL-01), imapengine added | 717 | All passed (parallel). Pint and build clean. Tests use a fake mail server; the laptop synced the Gmail test mailbox. Page not checked in a browser (admin sign-in needs the user). |
+| 2026-12-03 | Email Centre step 2: write and reply (MAIL-02) | 728 | All passed (parallel). Pint and build clean. One real send to the test mailbox only. |
+| 2026-12-03 | Email Centre steps 3 and 4: guest panel, teamwork (MAIL-03, MAIL-04) | 739 | All passed (parallel). Pint and build clean. |
+| 2026-12-03 | Email Centre step 5: instant delivery (MAIL-05), laravel/reverb added | 748 | All passed (parallel). Pint and build clean. Real IDLE run against the test mailbox. Reverb not run on the laptop yet. |
+| 2026-12-03 | Email Centre step 6: AI assistant (MAIL-06), off by default | 762 | All passed (parallel). Pint and build clean. Tests use the fake AI driver (`AI_DRIVER=fake` in phpunit.xml) and faked HTTP; no real AI calls made. |
+| 2026-12-03 | Price-list booking: no ticked greyed-out payment choice; notice when bank transfer is not set up (WA-02) | 681 | All passed (parallel). Pint and build clean. Laptop: price-list booking page shows the notice and a turned-off button. |
 
 ## Global acceptance criteria (FINAL_SPECIFICATION §23)
 

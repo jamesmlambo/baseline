@@ -7,6 +7,7 @@ namespace App\Filament\Resources\MaintenanceSchedules;
 use App\Enums\RepeatUnit;
 use App\Enums\TaskPriority;
 use App\Enums\TaskType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\HousekeepingActions;
 use App\Filament\Resources\MaintenanceSchedules\Pages\ManageMaintenanceSchedules;
 use App\Models\Asset;
@@ -99,7 +100,8 @@ class MaintenanceScheduleResource extends Resource
                 TextColumn::make('assignee.name')->label('Given to')->placeholder('Nobody yet'),
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

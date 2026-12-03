@@ -114,7 +114,7 @@ it('EMP-01 lets staff change only their own profile', function (): void {
 
 // --- Access (EMP-03) --------------------------------------------------------------------
 
-it('EMP-03 keeps HR screens to the owner and managers', function (StaffRole $role, bool $allowed): void {
+it('EMP-03 keeps HR screens to the owner, managers and (client decision WFM) administrators', function (StaffRole $role, bool $allowed): void {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(staffUser($role));
 
@@ -125,7 +125,7 @@ it('EMP-03 keeps HR screens to the owner and managers', function (StaffRole $rol
     'owner' => [StaffRole::Owner, true],
     'manager' => [StaffRole::Manager, true],
     'receptionist' => [StaffRole::Receptionist, false],
-    'administrator' => [StaffRole::Administrator, false],
+    'administrator' => [StaffRole::Administrator, true],
     'content editor' => [StaffRole::ContentEditor, false],
 ]);
 

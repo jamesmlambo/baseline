@@ -9,6 +9,8 @@ use App\Models\PriceList;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Messaging\BookingMessages;
+use App\Support\GuestLinks;
+use App\Support\PhoneNumbers;
 use App\Support\StayDates;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -61,17 +63,15 @@ class CreatePriceList
      */
     public static function clickToChatUrl(PriceList $priceList): ?string
     {
-        $phone = ltrim((string) $priceList->customer_phone, '+');
-
         $text = sprintf(
-            'Hi %s, here are our available rooms and prices for %s to %s: %s (link valid until %s). Rooms are only reserved once you book. We will never ask for card details by WhatsApp.',
+            'Hi %s, here are our available rooms and prices for %s to %s:%sThe link works until %s. Rooms are only reserved once you book. We will never ask for card details by WhatsApp.',
             $priceList->customer_name ?: 'there',
             $priceList->arrival_date->format('D j M'),
             $priceList->departure_date->format('D j M Y'),
-            $priceList->url(),
+            GuestLinks::onOwnLine($priceList->url()),
             $priceList->expires_at->setTimezone('Africa/Johannesburg')->format('D j M, H:i'),
         );
 
-        return 'https://wa.me/'.($phone !== '' ? $phone : '').'?text='.rawurlencode($text);
+        return PhoneNumbers::whatsAppUrl($priceList->customer_phone, $text);
     }
 }

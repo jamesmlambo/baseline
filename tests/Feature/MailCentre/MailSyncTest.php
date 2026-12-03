@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__.'/MailCentreTestHelpers.php';
+
+use App\Enums\MailFolderRole;
+use App\Models\Guest;
+use App\Models\MailConversation;
+use App\Models\MailMessage;
+use App\Services\MailCentre\MailboxSync;
+use App\Services\MailCentre\Server\FakeMailServer;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function (): void {
+    FakeMailServer::reset();
+    Storage::fake('local');
+    config(['mail_centre.disk' => 'local']);
+    $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00', 'Africa/Johannesburg'));
+});
+
+it('MAIL-01 imports the last 30 days on the first sync and finds the Gmail folders by their flags', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    FakeMailServer::deliver($mailbox->address, 'INBOX', str_replace('enquiry-1@', 'old-1@', eml('enquiry', CarbonImmutable::parse('2026-09-01'))));
+
+    $run = app(MailboxSync::class)->run($mailbox);
+
+    expect($run->status)->toBe('ok')
+        ->and($run->new_messages)->toBe(1)
+        ->and(MailMessage::query()->sole()->message_id)->toBe('<enquiry-1@guest.example.test>')
+        ->and($mailbox->folders()->pluck('path', 'role')->all())->toMatchArray([
+            'inbox' => 'INBOX', 'sent' => '[Gmail]/Sent Mail', 'drafts' => '[Gmail]/Drafts', 'spam' => '[Gmail]/Spam', 'trash' => '[Gmail]/Trash', 'archive' => '[Gmail]/All Mail',
+        ]);
+});
+
+it('MAIL-01 reads only new UIDs after the first sync', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $run = app(MailboxSync::class)->run($mailbox->fresh());
+
+    $fetches = collect(FakeMailServer::log($mailbox->address))->where('action', 'fetch')->where('path', 'INBOX')->pluck('uid')->all();
+
+    expect($run->new_messages)->toBe(1)
+        ->and($fetches)->toBe([1, 2])
+        ->and($mailbox->folders()->where('role', 'inbox')->value('last_uid'))->toBe(2);
+});
+
+it('MAIL-01 never saves the same Message-ID twice, also after the server renumbers a folder', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+
+    FakeMailServer::renumber($mailbox->address, 'INBOX', 99);
+    app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect(MailMessage::query()->count())->toBe(1)
+        ->and($mailbox->folders()->where('role', 'inbox')->value('uid_validity'))->toBe(99);
+});
+
+it('MAIL-01 keeps a message moved to Trash in another mail program in Trash', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+
+    FakeMailServer::deliver($mailbox->address, '[Gmail]/Trash', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect(MailMessage::query()->sole()->location)->toBe(MailFolderRole::Trash);
+});
+
+it('MAIL-01 groups an enquiry, our reply and the guest answer into one conversation, in any order', function (bool $replyFirst): void {
+    $mailbox = testMailbox();
+
+    if ($replyFirst) {
+        FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+        FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    } else {
+        FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+        FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    }
+    FakeMailServer::deliver($mailbox->address, '[Gmail]/Sent Mail', eml('our-reply'), ['\\Seen']);
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('malicious-html'));
+
+    app(MailboxSync::class)->run($mailbox);
+
+    $thread = MailMessage::query()->where('message_id', '<enquiry-1@guest.example.test>')->sole()->conversation;
+
+    expect(MailConversation::query()->count())->toBe(2)
+        ->and($thread->messages()->count())->toBe(3)
+        ->and($thread->subject)->toBe($replyFirst ? 'Re: Room for 12-14 December?' : 'Room for 12-14 December?')
+        ->and(MailMessage::query()->where('message_id', '<reply-1@mail.example.test>')->sole())
+        ->is_outgoing->toBeTrue()
+        ->location->toBe(MailFolderRole::Sent);
+})->with(['in order' => [false], 'reply first' => [true]]);
+
+it('MAIL-01 links a conversation to a guest only when exactly one guest has that address', function (int $guestsWithAddress): void {
+    Guest::factory()->count($guestsWithAddress)->create(['email' => 'thandi@guest.example.test']);
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+
+    app(MailboxSync::class)->run($mailbox);
+
+    $conversation = MailConversation::query()->sole();
+
+    expect($conversation->guest_id)->toBe($guestsWithAddress === 1 ? Guest::query()->sole()->id : null);
+})->with(['one guest' => [1], 'two guests' => [2], 'no guest' => [0]]);
+
+it('MAIL-01 stores addresses, bodies and the original encrypted', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+
+    $row = (array) DB::table('mail_messages')->first();
+    $message = MailMessage::query()->sole();
+
+    expect(json_encode($row))->not->toContain('thandi@guest.example.test')->not->toContain('Do you have a room')
+        ->and($message->from_address)->toBe('thandi@guest.example.test')
+        ->and($message->text_body)->toContain('Do you have a room')
+        ->and(Storage::disk('local')->get($message->eml_path))->not->toContain('Do you have a room')
+        ->and($message->is_read)->toBeFalse();
+});
+
+it('MAIL-01 lists attachments at sync without saving the files', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('attachment'));
+    app(MailboxSync::class)->run($mailbox);
+
+    $message = MailMessage::query()->sole();
+
+    expect($message->attachments->map->only(['filename', 'mime_type', 'is_inline'])->all())->toBe([
+        ['filename' => 'logo.png', 'mime_type' => 'image/png', 'is_inline' => true],
+        ['filename' => 'proof.pdf', 'mime_type' => 'application/pdf', 'is_inline' => false],
+    ])->and($message->attachments->first()->getMedia('file'))->toHaveCount(0);
+});
+
+it('MAIL-01 gives a message without a Message-ID a stable one so it is saved once', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('no-message-id'));
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('no-message-id'));
+
+    app(MailboxSync::class)->run($mailbox);
+
+    expect(MailMessage::query()->sole()->message_id)->toEndWith('@no-message-id.lodge>');
+});
+
+it('MAIL-01 backs off after failures, logs each run and recovers', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::failWith($mailbox->address, 'Connection refused');
+
+    $first = app(MailboxSync::class)->run($mailbox);
+    $second = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($first->status)->toBe('failed')
+        ->and($first->error)->toBe('Connection refused')
+        ->and($mailbox->fresh())->sync_failures->toBe(2)
+        ->and($mailbox->fresh()->next_sync_at->equalTo(now()->addMinutes(4)))->toBeTrue()
+        ->and(app(MailboxSync::class)->due())->toBe([]);
+
+    FakeMailServer::failWith($mailbox->address, null);
+    $this->travel(5)->minutes();
+
+    expect(collect(app(MailboxSync::class)->due())->pluck('id')->all())->toBe([$mailbox->id]);
+
+    $third = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($third->status)->toBe('ok')
+        ->and($mailbox->fresh())->sync_failures->toBe(0)->next_sync_at->toBeNull()->last_sync_error->toBeNull()
+        ->and($second->id)->not->toBe($third->id);
+});
+
+it('MAIL-01 skips a folder another run is reading, so nothing is saved twice', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $inbox = $mailbox->folders()->where('role', 'inbox')->sole();
+
+    $lock = Cache::lock('mail-centre:sync-folder:'.$inbox->id, 300);
+    $lock->get();
+    $whileLocked = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+    $lock->release();
+    $afterwards = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($whileLocked->new_messages)->toBe(0)
+        ->and($afterwards->new_messages)->toBe(1)
+        ->and(MailMessage::query()->count())->toBe(2);
+});
+
+it('MAIL-01 finds folders by their usual names on servers without special-use flags and keeps folders chosen by hand', function (): void {
+    $mailbox = testMailbox(['imap_host' => 'mail.example.test']);
+    FakeMailServer::plain($mailbox->address, ['INBOX', 'INBOX.Sent', 'INBOX.Drafts', 'INBOX.spam', 'INBOX.Trash', 'Old Mail']);
+    $mailbox->folders()->create(['role' => MailFolderRole::Archive, 'path' => 'Old Mail', 'chosen_by_hand' => true]);
+
+    app(MailboxSync::class)->run($mailbox);
+
+    expect($mailbox->folders()->pluck('path', 'role')->all())->toMatchArray([
+        'inbox' => 'INBOX', 'sent' => 'INBOX.Sent', 'drafts' => 'INBOX.Drafts', 'spam' => 'INBOX.spam', 'trash' => 'INBOX.Trash', 'archive' => 'Old Mail',
+    ]);
+});

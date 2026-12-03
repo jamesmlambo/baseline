@@ -37,11 +37,11 @@ class LostPropertyItemPolicy
 
     public function delete(User $user, LostPropertyItem $item): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 }

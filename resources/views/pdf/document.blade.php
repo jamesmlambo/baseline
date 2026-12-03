@@ -1,36 +1,61 @@
-<x-pdf-layout :title="$title" :document="$document" :contact="$contact" :vat-number="$vatNumber" :is-demo="$isDemo" :reception-qr="$receptionQr">
-    <table class="meta">
+<x-pdf-layout :title="$title" :document="$document" :contact="$contact" :vat-number="$vatNumber" :reception-qr="$receptionQr" :logo="$logo" :terms="$terms" :fit="$fit">
+    @php
+        $isInvoice = $document instanceof \App\Models\Invoice;
+        $isQuotation = $document instanceof \App\Models\Quotation;
+        $isCreditNote = $document instanceof \App\Models\CreditNote;
+        $stampClass = ['PAID' => 'stamp-paid', 'UNPAID' => 'stamp-unpaid', 'VOID' => 'stamp-void'][$stamp ?? ''] ?? null;
+    @endphp
+
+    <table class="cards">
         <tr>
-            <td>
-                <div class="muted">For</div>
-                <strong>{{ $document->recipient_name }}</strong>
+            @php($billTo = method_exists($document, 'billTo') ? $document->billTo() : null)
+            <td class="card">
+                <div class="label">{{ $isQuotation ? 'Prepared for' : 'Billed to' }}</div>
+                @include('pdf.partials.bill-to', [
+                    'billTo' => $billTo,
+                    'name' => $document->recipient_name,
+                    'email' => $isQuotation ? $document->recipient_email : null,
+                    'phone' => $isQuotation ? $document->recipient_phone : null,
+                ])
             </td>
-            <td style="text-align:right;">
-                @if ($stamp ?? null)
-                    @php($stampColour = ['PAID' => '#15803d', 'UNPAID' => '#b91c1c'][$stamp] ?? '#57534e')
-                    <div style="display:inline-block;margin-bottom:8px;padding:4px 14px;border:3px solid {{ $stampColour }};color:{{ $stampColour }};font-size:20px;font-weight:bold;letter-spacing:2px;">{{ $stamp }}</div>
-                @endif
+            <td class="gap"></td>
+            <td class="card">
+                <div class="label">Booking reference</div>
+                <div class="card-value">{{ $document->booking?->reference ?? '—' }}</div>
                 @if ($document->booking)
-                    <div class="muted">Booking reference</div>
-                    <strong>{{ $document->booking->reference }}</strong>
+                    <div class="card-sub">{{ $document->booking->arrival_date->format('j M') }} – {{ $document->booking->departure_date->format('j M Y') }}</div>
                 @endif
-                @if ($document instanceof \App\Models\Invoice && $document->due_on)
-                    <div class="muted" style="margin-top:6px;">Due {{ $document->due_on->format('j F Y') }}</div>
-                @endif
-                @if ($document instanceof \App\Models\Quotation && $document->valid_until)
-                    <div class="muted" style="margin-top:6px;">Valid until {{ $document->valid_until->format('j F Y') }}</div>
-                @endif
-                @if ($document instanceof \App\Models\CreditNote && $document->invoice)
-                    <div class="muted" style="margin-top:6px;">Against invoice {{ $document->invoice->number }}</div>
+            </td>
+            <td class="gap"></td>
+            <td class="card">
+                @if ($isInvoice && $document->due_on)
+                    <div class="label">Due date</div>
+                    <div class="card-value">{{ $document->due_on->format('j F Y') }}</div>
+                @elseif ($isQuotation && $document->valid_until)
+                    <div class="label">Valid until</div>
+                    <div class="card-value">{{ $document->valid_until->format('j F Y') }}</div>
+                @elseif ($isCreditNote && $document->invoice)
+                    <div class="label">Against invoice</div>
+                    <div class="card-value">{{ $document->invoice->number }}</div>
+                @else
+                    <div class="label">Date issued</div>
+                    <div class="card-value">{{ $document->issued_at->setTimezone('Africa/Johannesburg')->format('j F Y') }}</div>
                 @endif
             </td>
         </tr>
     </table>
 
-    @if ($document instanceof \App\Models\CreditNote)
-        <div class="box"><strong>Reason:</strong> {{ $document->reason }}</div>
-        <table class="totals">
-            <tr class="grand"><td>Credit</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
+    @if ($isCreditNote)
+        <div class="box"><span class="label">Reason</span><br>{{ $document->reason }}</div>
+        <table class="summary">
+            <tr>
+                <td class="summary-left"></td>
+                <td class="summary-right">
+                    <table class="totals">
+                        <tr class="grand"><td class="serif">Credit</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
+                    </table>
+                </td>
+            </tr>
         </table>
     @else
         <table class="lines">
@@ -39,7 +64,7 @@
             </thead>
             <tbody>
                 @foreach ($lines as $line)
-                    <tr>
+                    <tr @class(['alt' => $loop->even])>
                         <td>{{ $line->description }}</td>
                         <td class="num">{{ rtrim(rtrim((string) $line->quantity, '0'), '.') }}</td>
                         <td class="num">{{ $line->unit_price_cents->format() }}</td>
@@ -49,45 +74,48 @@
             </tbody>
         </table>
 
-        <table class="totals">
-            <tr><td>Subtotal</td><td class="num">{{ $document->subtotal_cents->format() }}</td></tr>
-            @if (method_exists($document, 'hasDiscount') && $document->hasDiscount())
-                <tr><td>{{ $document->discountLabel() }}</td><td class="num">&minus; {{ $document->discount_cents->format() }}</td></tr>
-            @endif
-            @if (! $document->tax_cents->isZero())
-                <tr><td>VAT</td><td class="num">{{ $document->tax_cents->format() }}</td></tr>
-            @endif
-            <tr class="grand"><td>Total</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
-            @if ($document instanceof \App\Models\Invoice)
-                <tr><td>Paid</td><td class="num">{{ $document->amountPaid()->format() }}</td></tr>
-                @if (! $document->creditedAmount()->isZero())
-                    <tr><td>Credited</td><td class="num">{{ $document->creditedAmount()->format() }}</td></tr>
-                @endif
-                <tr><td><strong>Balance due</strong></td><td class="num"><strong>{{ \App\Support\Money::cents(max(0, $document->balanceDue()->cents))->format() }}</strong></td></tr>
-            @endif
+        <table class="summary">
+            <tr>
+                <td class="summary-left">
+                    @if ($stampClass)
+                        <div class="stamp {{ $stampClass }}">{{ $stamp }}</div>
+                    @endif
+                    @if ($isQuotation)
+                        <div class="muted" style="font-size:7.4pt;line-height:1.4;">
+                            This is a quotation, not a booking: rooms and services are only reserved once you book and pay.
+                            Prices are valid until the date shown above, subject to availability.
+                        </div>
+                    @endif
+                </td>
+                <td class="summary-right">
+                    <table class="totals">
+                        <tr><td>Subtotal</td><td class="num">{{ $document->subtotal_cents->format() }}</td></tr>
+                        @if (method_exists($document, 'hasDiscount') && $document->hasDiscount())
+                            <tr><td>{{ $document->discountLabel() }}</td><td class="num">&minus; {{ $document->discount_cents->format() }}</td></tr>
+                        @endif
+                        @if (! $document->tax_cents->isZero())
+                            <tr><td>VAT</td><td class="num">{{ $document->tax_cents->format() }}</td></tr>
+                        @endif
+                        <tr class="grand"><td class="serif">Total</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
+                        @if ($isInvoice)
+                            <tr><td>Paid</td><td class="num">{{ $document->amountPaid()->format() }}</td></tr>
+                            @if (! $document->creditedAmount()->isZero())
+                                <tr><td>Credited</td><td class="num">{{ $document->creditedAmount()->format() }}</td></tr>
+                            @endif
+                            <tr class="due"><td>Balance due</td><td class="num">{{ \App\Support\Money::cents(max(0, $document->balanceDue()->cents))->format() }}</td></tr>
+                        @endif
+                    </table>
+                </td>
+            </tr>
         </table>
 
-        @if ($document instanceof \App\Models\Quotation)
-            @if ($document->notes)
-                <div class="box">{!! nl2br(e($document->notes)) !!}</div>
-            @endif
-            <p class="muted" style="margin-top:14px;">This is a quotation, not a booking: rooms and services are only reserved once you book and pay. Prices are valid until the date shown above, subject to availability.</p>
-        @endif
-
-        @if ($invoiceQr ?? null)
-            <table style="width:100%;margin-top:18px;">
-                <tr>
-                    <td style="width:90px;"><img src="{{ $invoiceQr }}" width="80" height="80" alt="QR code for {{ strtolower($title) }} {{ $document->number }}"></td>
-                    <td class="muted" style="vertical-align:middle;font-size:9px;">
-                        Scan to open this {{ strtolower($title) }} online and check that it is genuine and up to date.
-                    </td>
-                </tr>
-            </table>
+        @if ($isQuotation && $document->notes)
+            <div class="box">{!! nl2br(e($document->notes)) !!}</div>
         @endif
 
         @if ($bank && ($stamp ?? null) !== 'PAID')
             <div class="box">
-                <strong>Pay by EFT</strong><br>
+                <span class="label">Pay by EFT</span><br>
                 {{ $bank['bank'] }} · {{ $bank['account_name'] }}<br>
                 Account {{ $bank['account_number'] }} · Branch {{ $bank['branch_code'] }}<br>
                 Reference: <strong>{{ $document->booking?->reference ?? $document->number }}</strong><br>

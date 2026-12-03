@@ -10,6 +10,7 @@ use App\Enums\PunchDirection;
 use App\Models\AttendanceDay;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
+use App\Models\Setting;
 use App\Services\Staff\Roster;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -47,16 +48,43 @@ class AttendanceCalculator
             $window = $shift->windowOn($date);
 
             if ($now->lessThan($window['closes'])) {
+                // The day became a working day after it was worked out as off duty (a timetable or roster
+                // change). The worked-out "off duty" no longer holds; the day is decided once the shift ends.
+                if ($existing !== null && $existing->status === AttendanceStatus::OffDuty && $existing->shift_id === null) {
+                    $existing->delete();
+
+                    return null;
+                }
+
                 return $existing;
             }
 
             $punches = $this->punches($employee, $window['opens'], $window['closes']);
             [$firstIn, $lastOut] = $this->pair($punches);
+            $isLate = fn (?CarbonImmutable $arrival): bool => $arrival !== null && $arrival->greaterThan($period['start']->addMinutes($shift->late_after_minutes));
+
+            // WFM-06 presence-only policy: one clocking shows the person was there. Its time is kept as the
+            // arrival; no departure time or hours are invented.
+            if ($punches->isNotEmpty() && ($firstIn === null || $lastOut === null) && self::singlePunchCountsAsPresent()) {
+                $arrival = $firstIn ?? $punches->first()->punched_at;
+
+                return $this->save($employee, $date, [
+                    'shift_id' => $shift->id,
+                    'scheduled_start' => $period['start'],
+                    'scheduled_end' => $period['end'],
+                    'first_in' => $arrival,
+                    'last_out' => null,
+                    'status' => $isLate($arrival) ? AttendanceStatus::Late : AttendanceStatus::Present,
+                    'minutes_worked' => 0,
+                    'late_minutes' => $arrival->greaterThan($period['start']) ? (int) $period['start']->diffInMinutes($arrival) : 0,
+                    'early_leave_minutes' => 0,
+                ]);
+            }
 
             $status = match (true) {
                 $punches->isEmpty() => AttendanceStatus::Absent,
                 $firstIn === null || $lastOut === null => AttendanceStatus::Incomplete,
-                $firstIn->greaterThan($period['start']->addMinutes($shift->late_after_minutes)) => AttendanceStatus::Late,
+                $isLate($firstIn) => AttendanceStatus::Late,
                 default => AttendanceStatus::Worked,
             };
 
@@ -69,6 +97,7 @@ class AttendanceCalculator
                 'status' => $status,
                 'minutes_worked' => $firstIn !== null && $lastOut !== null ? (int) $firstIn->diffInMinutes($lastOut) : 0,
                 'late_minutes' => $firstIn !== null && $firstIn->greaterThan($period['start']) ? (int) $period['start']->diffInMinutes($firstIn) : 0,
+                'early_leave_minutes' => $firstIn !== null && $lastOut !== null && $lastOut->lessThan($period['end']) ? (int) $lastOut->diffInMinutes($period['end']) : 0,
             ]);
         }
 
@@ -98,6 +127,14 @@ class AttendanceCalculator
             'minutes_worked' => $firstIn !== null && $lastOut !== null ? (int) $firstIn->diffInMinutes($lastOut) : 0,
             'late_minutes' => 0,
         ]);
+    }
+
+    /**
+     * WFM-06: whether one clocking on a working day counts as present (setting, "yes" by default once seeded).
+     */
+    public static function singlePunchCountsAsPresent(): bool
+    {
+        return Setting::get('attendance.single_punch_counts_as_present') === 'yes';
     }
 
     /**

@@ -104,7 +104,7 @@ class ServiceBookings
             }
 
             $booking = ServiceBooking::query()->create([
-                'reference' => 'LS-'.Str::upper(Str::random(6)),
+                'reference' => 'LN-LS-'.Str::upper(Str::random(6)),
                 'service_id' => $service->id,
                 'starts_at' => $start,
                 'ends_at' => $end,

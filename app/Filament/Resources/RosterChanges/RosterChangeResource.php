@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\RosterChanges;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\RosterChanges\Pages\ManageRosterChanges;
 use App\Models\Employee;
 use App\Models\RosterChange;
@@ -64,7 +65,8 @@ class RosterChangeResource extends Resource
                 TextColumn::make('coveringFor.full_name')->label('Covering for')->placeholder('—'),
                 TextColumn::make('reason')->wrap(),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

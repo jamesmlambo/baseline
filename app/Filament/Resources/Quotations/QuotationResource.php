@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Quotations;
 
 use App\Filament\Forms\DiscountFields;
+use App\Filament\Forms\GuestDetailsFields;
+use App\Filament\Forms\PhoneInput;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\Invoices\EmailHistory;
 use App\Filament\Resources\Invoices\InvoiceActions;
@@ -64,7 +66,8 @@ class QuotationResource extends Resource
                 ->schema([
                     TextInput::make('recipient_name')->label('Name')->required()->maxLength(255),
                     TextInput::make('recipient_email')->label('Email')->email()->maxLength(255),
-                    TextInput::make('recipient_phone')->label('Phone / WhatsApp')->tel()->maxLength(32),
+                    PhoneInput::make('recipient_phone', 'Phone / WhatsApp')->columnSpanFull(),
+                    ...GuestDetailsFields::make(requireIdentity: false),
                 ]),
             Section::make('Stay')
                 ->description('Needed to quote rooms. Extras priced per night use these dates too.')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\LostPropertyItems;
 
 use App\Enums\LostPropertyStatus;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\LostPropertyItems\Pages\ManageLostPropertyItems;
 use App\Models\Booking;
 use App\Models\LostPropertyItem;
@@ -75,7 +76,8 @@ class LostPropertyItemResource extends Resource
             ->filters([
                 SelectFilter::make('status')->options(LostPropertyStatus::options())->default(LostPropertyStatus::Held->value),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

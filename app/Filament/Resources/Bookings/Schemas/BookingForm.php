@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Bookings\Schemas;
 
 use App\Enums\BookingSource;
+use App\Filament\Forms\GuestDetailsFields;
+use App\Filament\Forms\PhoneInput;
 use App\Models\AccommodationType;
 use App\Models\Extra;
 use App\Services\Availability\AvailabilityService;
@@ -69,8 +71,9 @@ class BookingForm
                     ->schema([
                         TextInput::make('first_name')->required()->maxLength(80),
                         TextInput::make('last_name')->label('Surname')->required()->maxLength(80),
-                        TextInput::make('email')->email()->maxLength(190)->requiredWithout('phone'),
-                        TextInput::make('phone')->tel()->maxLength(32)->requiredWithout('email'),
+                        TextInput::make('email')->email()->maxLength(190)->required(),
+                        PhoneInput::make('phone', required: true)->columnSpanFull(),
+                        ...GuestDetailsFields::make(),
                         Textarea::make('special_requests')->rows(2)->columnSpanFull(),
                         Toggle::make('marketing_consent')->label('Guest agreed to receive news and specials'),
                     ]),

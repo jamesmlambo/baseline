@@ -8,6 +8,9 @@ enum TaskStatus: string
 {
     case Open = 'open';
     case InProgress = 'in_progress';
+    case Paused = 'paused';
+    case Blocked = 'blocked';
+    case AwaitingMaterials = 'awaiting_materials';
     case Done = 'done';
     case Cancelled = 'cancelled';
 
@@ -16,6 +19,9 @@ enum TaskStatus: string
         return match ($this) {
             self::Open => 'To do',
             self::InProgress => 'In progress',
+            self::Paused => 'Paused',
+            self::Blocked => 'Blocked',
+            self::AwaitingMaterials => 'Waiting for materials',
             self::Done => 'Done',
             self::Cancelled => 'Cancelled',
         };
@@ -26,6 +32,9 @@ enum TaskStatus: string
         return match ($this) {
             self::Open => 'warning',
             self::InProgress => 'info',
+            self::Paused => 'gray',
+            self::Blocked => 'danger',
+            self::AwaitingMaterials => 'warning',
             self::Done => 'success',
             self::Cancelled => 'gray',
         };
@@ -33,7 +42,17 @@ enum TaskStatus: string
 
     public function isOpen(): bool
     {
-        return in_array($this, [self::Open, self::InProgress], true);
+        return in_array($this, self::openCases(), true);
+    }
+
+    /**
+     * Unfinished work (WFM-10: paused, blocked and waiting for materials still count as open).
+     *
+     * @return list<self>
+     */
+    public static function openCases(): array
+    {
+        return [self::Open, self::InProgress, self::Paused, self::Blocked, self::AwaitingMaterials];
     }
 
     /**

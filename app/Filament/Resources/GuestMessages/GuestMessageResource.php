@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\GuestMessages;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\GuestMessages\Pages\ListGuestMessages;
@@ -93,7 +94,8 @@ class GuestMessageResource extends Resource
                         fn () => app(GuestRequests::class)->reply($record->booking, $data['body'], auth()->user()),
                         'Reply sent to the guest portal',
                     )),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

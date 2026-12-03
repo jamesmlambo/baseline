@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\CleaningEstimates;
 
 use App\Enums\TaskType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\CleaningEstimates\Pages\ManageCleaningEstimates;
 use App\Models\AccommodationType;
 use App\Models\CleaningEstimate;
@@ -61,7 +62,8 @@ class CleaningEstimateResource extends Resource
                 TextColumn::make('task_type')->label('Task')->formatStateUsing(fn (TaskType $state): string => $state->label()),
                 TextColumn::make('minutes')->suffix(' min'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

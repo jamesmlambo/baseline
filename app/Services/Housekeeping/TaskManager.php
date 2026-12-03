@@ -15,8 +15,10 @@ use App\Models\MaintenanceSchedule;
 use App\Models\Room;
 use App\Models\Task;
 use App\Models\TaskChecklistTemplate;
+use App\Models\TaskDefinition;
 use App\Models\User;
 use App\Notifications\StaffAlert;
+use App\Services\Workforce\RoomResponsibilities;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,7 +41,7 @@ class TaskManager
      *
      * @param  array{type: TaskType|string, title?: ?string, room_id?: ?int, asset_id?: ?int, location?: ?string, assigned_to?: ?int, priority?: TaskPriority|string|null, due_at?: mixed, notes?: ?string, checklist?: ?array<int, string>}  $data
      */
-    public function create(array $data, User $by): Task
+    public function create(array $data, User $by, string $source = Task::SOURCE_MANUAL, ?int $mailConversationId = null): Task
     {
         $type = $data['type'] instanceof TaskType ? $data['type'] : TaskType::from($data['type']);
 
@@ -52,7 +54,8 @@ class TaskManager
         $this->ensureAssignable($data['assigned_to'] ?? null, $type);
 
         $task = Task::query()->create($this->attributes($type, $data) + [
-            'source' => Task::SOURCE_MANUAL,
+            'source' => $source,
+            'mail_conversation_id' => $mailConversationId,
             'created_by' => $by->id,
             'assigned_by' => ($data['assigned_to'] ?? null) !== null ? $by->id : null,
         ]);
@@ -153,6 +156,11 @@ class TaskManager
             return $existing;
         }
 
+        // WFM-12: a room clean with nobody named goes to whoever is responsible for that room and on duty.
+        if (! array_key_exists('assigned_to', $data) && $type->isHousekeeping() && isset($data['room_id'])) {
+            $data['assigned_to'] = app(RoomResponsibilities::class)->userOnDutyFor((int) $data['room_id'], CarbonImmutable::now('Africa/Johannesburg'));
+        }
+
         try {
             $task = DB::transaction(fn (): Task => Task::query()->create($this->attributes($type, $data) + [
                 'source' => $source,
@@ -160,6 +168,8 @@ class TaskManager
                 'parent_task_id' => $data['parent_task_id'] ?? null,
                 'booking_id' => $data['booking_id'] ?? null,
                 'maintenance_schedule_id' => $data['maintenance_schedule_id'] ?? null,
+                'task_definition_id' => $data['task_definition_id'] ?? null,
+                'duty_assignment_id' => $data['duty_assignment_id'] ?? null,
             ]));
         } catch (QueryException $exception) {
             if ($exception->getCode() !== '23505') {
@@ -217,12 +227,53 @@ class TaskManager
     }
 
     /**
+     * WFM-23: the worker found the work already done (e.g. the room was already clean). The task is finished
+     * without the checklist, marked "already done" for managers, and a room still goes to inspection as usual.
+     */
+    public function markAlreadyDone(Task $task, User $by, ?string $note = null): Task
+    {
+        if (! $by->can('work', $task)) {
+            throw new AuthorizationException('Only the person this task is assigned to can update it.');
+        }
+
+        $note = filled($note) ? trim((string) $note) : null;
+
+        DB::transaction(function () use ($task, $by, $note): void {
+            /** @var Task $locked */
+            $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->isOpen()) {
+                throw new InvalidArgumentException('This task is already closed.');
+            }
+
+            $task->forceFill([
+                'status' => TaskStatus::Done,
+                'already_done' => true,
+                'completion_notes' => 'Already done when I got to it.'.($note !== null ? ' '.$note : ''),
+                'started_at' => $task->started_at ?? now(),
+                'completed_at' => now(),
+                'completed_by' => $by->id,
+            ])->save();
+
+            if ($task->room !== null && $task->type->needsInspection()) {
+                self::setRoomStatus($task->room, RoomCleaningStatus::AwaitingInspection);
+                $this->inspections->openFor($task);
+            }
+
+            activity('operations')->performedOn($task)->causedBy($by)->event('task_already_done')
+                ->log("{$by->name}: \"{$task->title}\" was already done");
+        });
+
+        return $task;
+    }
+
+    /**
      * HK-02: completion needs evidence — every checklist item ticked, or a note when there is no checklist.
      *
      * @param  list<string>  $ticked  checklist labels the worker ticked
      * @param  list<UploadedFile|string>  $photos  uploaded files or paths of temporary uploads
      */
-    public function complete(Task $task, User $by, array $ticked, ?string $notes = null, array $photos = [], ?Money $cost = null, ?string $supplier = null): Task
+    public function complete(Task $task, User $by, array $ticked, ?string $notes = null, array $photos = [], ?Money $cost = null, ?string $supplier = null, array $problemItems = []): Task
     {
         if (! $by->can('work', $task)) {
             throw new AuthorizationException('Only the person this task is assigned to can complete it.');
@@ -241,7 +292,20 @@ class TaskManager
             throw new InvalidArgumentException('Tick every checklist item first. Still open: '.implode(', ', $missing).'.');
         }
 
-        DB::transaction(function () use ($task, $by, $items, $notes, $cost, $supplier): void {
+        // WFM-08: some catalogue tasks need photo evidence (e.g. before-and-after pressure washing).
+        if ($photos === [] && $task->task_definition_id !== null && TaskDefinition::query()->whereKey($task->task_definition_id)->value('requires_photo')) {
+            throw new InvalidArgumentException('Add a photo of the finished work.');
+        }
+
+        // WFM-14: a result for every checked item — OK, or a problem the person ticked (shown to managers).
+        $problemItems = array_values(array_intersect(array_column($items, 'label'), $problemItems));
+        $results = array_map(fn (array $item): array => ['label' => $item['label'], 'result' => in_array($item['label'], $problemItems, true) ? 'problem' : 'ok'], $items);
+
+        if ($problemItems !== [] && $notes === null) {
+            throw new InvalidArgumentException('Describe the problems you found in the notes.');
+        }
+
+        DB::transaction(function () use ($task, $by, $items, $notes, $cost, $supplier, $results): void {
             /** @var Task $locked */
             $locked = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
 
@@ -252,6 +316,7 @@ class TaskManager
             $task->forceFill([
                 'status' => TaskStatus::Done,
                 'checklist' => array_map(fn (array $item): array => ['label' => $item['label'], 'done' => true], $items),
+                'checklist_results' => $results !== [] ? $results : null,
                 'completion_notes' => $notes,
                 'started_at' => $task->started_at ?? now(),
                 'completed_at' => now(),
@@ -272,6 +337,99 @@ class TaskManager
         }
 
         return $task->refresh();
+    }
+
+    /**
+     * WFM-10: the person doing the task says it is paused, blocked or waiting for materials (with a note,
+     * which managers are told about), or carries on with it. Finishing still goes through complete().
+     */
+    public function setProgress(Task $task, TaskStatus $status, User $by, ?string $note = null): Task
+    {
+        if (! $by->can('work', $task)) {
+            throw new AuthorizationException('Only the person this task is assigned to can update it.');
+        }
+
+        if (! in_array($status, [TaskStatus::InProgress, TaskStatus::Paused, TaskStatus::Blocked, TaskStatus::AwaitingMaterials], true)) {
+            throw new InvalidArgumentException('Use Complete to finish a task.');
+        }
+
+        if (! $task->status->isOpen()) {
+            throw new InvalidArgumentException('This task is already closed.');
+        }
+
+        $note = filled($note) ? trim((string) $note) : null;
+
+        if ($note === null && in_array($status, [TaskStatus::Blocked, TaskStatus::AwaitingMaterials], true)) {
+            throw new InvalidArgumentException('Say what is stopping the work or which materials are needed.');
+        }
+
+        $task->forceFill([
+            'status' => $status,
+            'started_at' => $task->started_at ?? now(),
+            'notes' => $note !== null ? trim(($task->notes ? $task->notes."\n" : '')."{$status->label()}: {$note}") : $task->notes,
+        ])->save();
+
+        if (in_array($status, [TaskStatus::Blocked, TaskStatus::AwaitingMaterials], true)) {
+            Notification::send(
+                User::query()->role([StaffRole::Owner->value, StaffRole::Manager->value])->where('is_active', true)->get(),
+                new StaffAlert("{$status->label()}: {$task->title}", "{$by->name}: {$note}", url('/admin/tasks')),
+            );
+        }
+
+        return $task;
+    }
+
+    /**
+     * Management corrects an open task: what it is called, how urgent, when it is due, the notes and the
+     * checklist. Who it is given to changes through assign(); a finished task is history and is not edited
+     * (addNote() records a comment on it instead).
+     *
+     * @param  array{title?: ?string, priority?: TaskPriority|string|null, due_at?: mixed, notes?: ?string, checklist?: ?list<string>}  $data
+     */
+    public function edit(Task $task, array $data, User $by): Task
+    {
+        if (! $by->can('assign', $task)) {
+            throw new AuthorizationException('You cannot change this task.');
+        }
+
+        $title = trim((string) ($data['title'] ?? ''));
+
+        if ($title === '') {
+            throw new InvalidArgumentException('The task needs a name.');
+        }
+
+        $priority = $data['priority'] ?? $task->priority;
+        $labels = array_values(array_filter(array_map(fn (mixed $label): string => trim((string) $label), $data['checklist'] ?? []), fn (string $label): bool => $label !== ''));
+        $done = collect($task->checklist ?? [])->filter(fn (mixed $item): bool => is_array($item) && ($item['done'] ?? false))->pluck('label')->all();
+
+        $task->forceFill([
+            'title' => mb_substr($title, 0, 255),
+            'priority' => $priority instanceof TaskPriority ? $priority : TaskPriority::from((string) $priority),
+            'due_at' => filled($data['due_at'] ?? null) ? CarbonImmutable::parse($data['due_at'], 'Africa/Johannesburg') : null,
+            'notes' => filled($data['notes'] ?? null) ? trim((string) $data['notes']) : null,
+            'checklist' => array_map(fn (string $label): array => ['label' => $label, 'done' => in_array($label, $done, true)], $labels),
+        ])->save();
+
+        return $task;
+    }
+
+    /**
+     * A manager's comment on any task, including finished ones, without changing what was recorded.
+     */
+    public function addNote(Task $task, string $note, User $by): Task
+    {
+        if (! $by->is_active || ! $by->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value, StaffRole::Administrator->value])) {
+            throw new AuthorizationException('Only management can add notes to tasks.');
+        }
+
+        if (trim($note) === '') {
+            throw new InvalidArgumentException('Write the note first.');
+        }
+
+        $stamp = CarbonImmutable::now('Africa/Johannesburg')->format('j M Y H:i');
+        $task->forceFill(['notes' => trim(($task->notes ? $task->notes."\n" : '')."Note from {$by->name} ({$stamp}): ".trim($note))])->save();
+
+        return $task;
     }
 
     public function cancel(Task $task, User $by, string $reason): Task
@@ -371,7 +529,7 @@ class TaskManager
             'checklist' => $checklist !== []
                 ? array_map(fn (string $label): array => ['label' => $label, 'done' => false], $checklist)
                 : TaskChecklistTemplate::checklistFor($type),
-            'estimated_minutes' => CleaningEstimate::minutesFor($room, $type),
+            'estimated_minutes' => $data['estimated_minutes'] ?? CleaningEstimate::minutesFor($room, $type),
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Casts\MoneyCast;
 use App\Models\Concerns\HasDiscount;
 use App\Models\Concerns\HasEmailHistory;
 use App\Models\Concerns\IsIssuedDocument;
+use App\Support\BillTo;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A quotation is not an invoice (PAY-01). It can be converted into one without retyping (PAY-04).
  */
 #[Fillable([
-    'number', 'booking_id', 'guest_id', 'recipient_name', 'recipient_email', 'recipient_phone', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents', 'total_cents',
+    'number', 'booking_id', 'guest_id', 'recipient_name', 'recipient_email', 'recipient_phone', 'bill_to', 'subtotal_cents', 'discount_cents', 'discount_percent', 'discount_reason', 'tax_cents', 'total_cents',
     'valid_until', 'notes', 'items', 'public_token', 'converted_invoice_id', 'issued_by', 'issued_at',
 ])]
 #[Hidden(['public_token'])]
@@ -81,6 +82,7 @@ class Quotation extends Model
             'recipient_email' => 'encrypted',
             'recipient_phone' => 'encrypted',
             'items' => 'array',
+            'bill_to' => 'encrypted:array',
             'subtotal_cents' => MoneyCast::class,
             'discount_cents' => MoneyCast::class,
             'discount_percent' => 'decimal:2',
@@ -110,5 +112,13 @@ class Quotation extends Model
     public function convertedInvoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'converted_invoice_id');
+    }
+
+    /**
+     * Who the quotation is for when it is a company, or the person's country and VAT number.
+     */
+    public function billTo(): ?BillTo
+    {
+        return BillTo::fromArray($this->bill_to);
     }
 }

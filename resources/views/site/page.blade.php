@@ -12,7 +12,7 @@
         @if ($treatments->isNotEmpty())
             <section class="mt-2" aria-labelledby="prices-heading">
                 <h2 id="prices-heading" class="font-display text-2xl font-semibold text-lodge-900">Treatments &amp; prices</h2>
-                <ul class="mt-4 divide-y divide-sand-200 rounded-2xl border border-sand-200 bg-white shadow-sm">
+                <ul class="mt-4 divide-y divide-sand-200 rounded-2xl border border-sand-200 bg-white shadow-[0_0_50px_-15px_rgba(0,0,0,0.15)]">
                     @foreach ($treatments as $treatment)
                         <li class="flex items-start gap-4 p-4 sm:items-center sm:p-5">
                             @if ($photo = $treatment->getFirstMedia('photo'))
@@ -32,7 +32,7 @@
                                     </p>
                                 </div>
                                 <p class="mt-2 shrink-0 sm:mt-0 sm:text-right">
-                                    <span class="font-display text-xl font-semibold text-lodge-900 sm:block">{{ $treatment->price_cents->format() }}</span>
+                                    <span class="font-display text-xl font-semibold text-gold-600 sm:block">{{ $treatment->price_cents->format() }}</span>
                                     <span class="text-xs text-ink-900/60 sm:block">{{ $treatment->pricing === \App\Models\Service::PER_BOOKING ? 'per booking' : 'per person' }}</span>
                                 </p>
                             </div>
@@ -85,7 +85,7 @@
 
             @foreach ($facilities as $facility)
                 @php($photos = $facility->getMedia('gallery'))
-                <section id="{{ $facility->slug }}" class="mt-10 scroll-mt-24 overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm" aria-labelledby="{{ $facility->slug }}-heading">
+                <section id="{{ $facility->slug }}" class="mt-10 scroll-mt-24 overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-[0_0_50px_-15px_rgba(0,0,0,0.15)]" aria-labelledby="{{ $facility->slug }}-heading">
                     @if ($photos->isNotEmpty())
                         @php($main = $photos->first())
                         <img src="{{ $main->hasGeneratedConversion('hero') ? $main->getUrl('hero') : $main->getUrl() }}"
@@ -113,9 +113,9 @@
                             <p class="text-right">
                                 @if ($tiers !== [])
                                     <span class="block text-xs text-ink-900/60">from</span>
-                                    <span class="block font-display text-2xl font-semibold text-lodge-900">{{ $tiers[0]['price']->format() }}</span>
+                                    <span class="block font-display text-2xl font-semibold text-gold-600">{{ $tiers[0]['price']->format() }}</span>
                                 @else
-                                    <span class="block font-display text-2xl font-semibold text-lodge-900">{{ $facility->price_cents->format() }}</span>
+                                    <span class="block font-display text-2xl font-semibold text-gold-600">{{ $facility->price_cents->format() }}</span>
                                     <span class="block text-xs text-ink-900/60">{{ $facility->pricing === \App\Models\Service::PER_BOOKING ? 'per booking' : 'per person' }}</span>
                                 @endif
                             </p>
@@ -133,7 +133,7 @@
                                     @foreach ($tiers as $tier)
                                         <tr>
                                             <td class="px-4 py-2 text-ink-900">{{ $tier['people'] }} people</td>
-                                            <td class="px-4 py-2 text-right font-semibold text-lodge-900">{{ $tier['price']->format() }}</td>
+                                            <td class="px-4 py-2 text-right font-semibold text-gold-600">{{ $tier['price']->format() }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

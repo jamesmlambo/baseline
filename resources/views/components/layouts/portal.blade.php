@@ -17,7 +17,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>{{ $title }} · Lodge@Nyala</title>
-    <meta name="theme-color" content="#0f514b">
+    <meta name="theme-color" content="#31473a">
     @fonts
     @vite(['resources/css/app.css'])
 </head>

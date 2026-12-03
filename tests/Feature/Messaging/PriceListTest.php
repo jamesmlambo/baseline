@@ -23,6 +23,7 @@ use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -48,6 +49,25 @@ it('WA-01 creates an expiring price list and sends the link by WhatsApp', functi
         ->and($message->body)->toContain($priceList->url())
         ->and($message->body)->toContain('Hi Thabo');
 });
+
+it('WA-01 shows up to two photos of each room, header photo first, that open larger', function (): void {
+    Storage::fake('public');
+    Storage::fake('local');
+    $type = financeRoomType();
+    foreach (['header' => 'banner', 'gallery' => 'bed'] as $collection => $name) {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR."{$name}.jpg";
+        imagejpeg(imagecreatetruecolor(60, 40), $path);
+        $type->addMedia($path)->toMediaCollection($collection);
+    }
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bathroom.jpg';
+    imagejpeg(imagecreatetruecolor(60, 40), $path);
+    $type->addMedia($path)->toMediaCollection('gallery');
+
+    $html = $this->get(priceListFor()->url())->assertOk()->getContent();
+
+    expect($html)->toMatch('/Photos of Garden Room.*banner.*data-lightbox="price-list-[^"]+".*bed.*Garden Room/s')
+        ->not->toContain('bathroom');
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
 
 it('WA-01/03 shows live prices without holding any room', function (): void {
     financeRoomType();
@@ -85,7 +105,7 @@ it('WA-02 records a booking made from the price list as a WhatsApp booking', fun
 
     $this->post('/book', [
         'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'children' => 0,
-        'first_name' => 'Thabo', 'last_name' => 'Demo', 'email' => 'thabo@example.test', 'phone' => '082 777 0001',
+        'first_name' => 'Thabo', 'last_name' => 'Demo', 'email' => 'thabo@example.test', 'phone' => '082 777 0001', 'id_number' => '8001015009087', 'country' => 'ZA',
         'payment_method' => 'eft', 'accept_terms' => '1', 'price_list' => $priceList->token,
     ])->assertRedirect();
 
@@ -101,7 +121,7 @@ it('WA-02 offers only bank transfer to guests who book from a WhatsApp price lis
     $priceList = priceListFor();
     $form = [
         'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'children' => 0,
-        'first_name' => 'Thabo', 'last_name' => 'Demo', 'email' => 'thabo@example.test', 'phone' => '082 777 0001',
+        'first_name' => 'Thabo', 'last_name' => 'Demo', 'email' => 'thabo@example.test', 'phone' => '082 777 0001', 'id_number' => '8001015009087', 'country' => 'ZA',
         'accept_terms' => '1', 'price_list' => $priceList->token,
     ];
 
@@ -146,7 +166,7 @@ it('ignores an expired price-list token when booking', function (): void {
 
     $this->post('/book', [
         'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2,
-        'first_name' => 'T', 'last_name' => 'D', 'email' => 't@example.test', 'phone' => '082 777 0001',
+        'first_name' => 'T', 'last_name' => 'D', 'email' => 't@example.test', 'phone' => '082 777 0001', 'id_number' => '8001015009087', 'country' => 'ZA',
         'payment_method' => 'instant_eft', 'accept_terms' => '1', 'price_list' => $priceList->token,
     ]);
 
@@ -204,4 +224,31 @@ it('rejects message wording with an unknown placeholder', function (): void {
 
     expect($template->fresh()->version)->toBe(1);
     expect(staffUser(StaffRole::Receptionist)->can('update', $template))->toBeFalse();
+});
+
+it('WA-02 explains up front when bank transfer is not set up instead of ticking a choice that cannot be sent', function (): void {
+    $type = financeRoomType();
+    $priceList = priceListFor();
+
+    $page = $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'price_list' => $priceList->token]))
+        ->assertOk()
+        ->assertSee('Bank transfer is not available yet, so this booking cannot be made online.');
+
+    expect($page->getContent())
+        ->not->toMatch('/name="payment_method" value="eft"[^>]*checked/')
+        ->toMatch('/<button type="submit" disabled/');
+});
+
+it('WA-02 ticks bank transfer, ready to send, once bank details are saved', function (): void {
+    setBankDetails();
+    $type = financeRoomType();
+    $priceList = priceListFor();
+
+    $page = $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'price_list' => $priceList->token]))
+        ->assertOk()
+        ->assertDontSee('Bank transfer is not available yet');
+
+    expect($page->getContent())
+        ->toMatch('/name="payment_method" value="eft" required\s+checked/')
+        ->not->toMatch('/<button type="submit" disabled/');
 });

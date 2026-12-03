@@ -3,7 +3,7 @@
     <section class="relative overflow-hidden bg-gradient-to-br from-lodge-900 via-lodge-800 to-lodge-700 text-white">
         <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(251,191,36,0.35),transparent_40%),radial-gradient(circle_at_10%_90%,rgba(45,212,191,0.3),transparent_45%)]" aria-hidden="true"></div>
         <div class="relative mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
-            <p class="text-sm font-semibold uppercase tracking-[0.2em] text-amber-300">Your price list</p>
+            <p class="text-sm font-semibold uppercase tracking-[0.2em] text-gold-300">Your price list</p>
             <h1 class="mt-2 font-display text-3xl font-semibold sm:text-5xl">
                 @if ($priceList->customer_name) Hi {{ $priceList->customer_name }}, here @else Here @endif are our rooms for your dates
             </h1>
@@ -25,8 +25,21 @@
         @else
             <ul class="space-y-4">
                 @foreach ($results as $result)
+                    @php($photos = $result->type->getMedia('header')->concat($result->type->getMedia('gallery'))->unique('file_name')->take(2))
                     <li class="flex flex-col gap-4 rounded-2xl border border-sand-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-                        <div>
+                        @if ($photos->isNotEmpty())
+                            <ul class="grid shrink-0 grid-cols-2 gap-2 sm:w-64" aria-label="Photos of {{ $result->type->name }}">
+                                @foreach ($photos as $media)
+                                    <li @class(['col-span-2' => $photos->count() === 1])>
+                                        <img src="{{ $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl() }}"
+                                             alt="{{ $media->getCustomProperty('alt', $result->type->name) }}" loading="lazy" decoding="async"
+                                             {{ \App\Support\Lightbox::attributes($media, 'price-list-'.$result->type->slug) }}
+                                             class="aspect-[4/3] w-full rounded-xl object-cover">
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <div class="flex-1">
                             <p class="flex items-center gap-2 font-display text-xl font-semibold text-lodge-900">
                                 {{ $result->type->name }} @if ($result->type->is_demo) <x-site.demo-badge /> @endif
                             </p>

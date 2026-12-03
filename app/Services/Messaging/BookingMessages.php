@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Services\Messaging;
 
 use App\Enums\MessageChannel;
+use App\Mail\PortalWelcomeMail;
 use App\Models\Booking;
 use App\Models\Message;
 use App\Models\PriceList;
 use App\Models\User;
 use App\Services\Portal\PortalAccess;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * The automated guest messages (MSG-03), each with an idempotency key so retries and
@@ -50,11 +53,23 @@ class BookingMessages
     }
 
     /**
-     * GST-05: the portal link, sent when the guest checks in (they are only "in house" from then).
+     * GST-05: the portal link, sent when the guest checks in (they are only "in house" from then):
+     * by SMS/WhatsApp and also by email, which is free and works without an SMS provider.
+     * A failed email never stops the SMS/WhatsApp message, or the check-in.
      */
     public function portalWelcome(Booking $booking): ?Message
     {
-        return $this->toGuest('portal_welcome', $booking, ['portal_link' => app(PortalAccess::class)->linkFor($booking)]);
+        $link = app(PortalAccess::class)->linkFor($booking);
+
+        if (filled($booking->lead_guest_email)) {
+            try {
+                Mail::to($booking->lead_guest_email)->send(new PortalWelcomeMail($booking, $link));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return $this->toGuest('portal_welcome', $booking, ['portal_link' => $link]);
     }
 
     public function farewell(Booking $booking): ?Message

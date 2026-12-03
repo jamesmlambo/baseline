@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\RoomBlocks;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\RoomBlocks\Pages\CreateRoomBlock;
 use App\Filament\Resources\RoomBlocks\Pages\ListRoomBlocks;
 use App\Filament\Resources\RoomBlocks\Schemas\RoomBlockForm;
@@ -37,7 +38,8 @@ class RoomBlockResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return RoomBlocksTable::configure($table);
+        return RoomBlocksTable::configure($table)
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

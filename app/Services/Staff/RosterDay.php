@@ -29,7 +29,21 @@ final readonly class RosterDay
         public ?LeaveRequest $leave = null,
         public ?Employee $coveringFor = null,
         public ?string $note = null,
+        public ?string $breakStartsAt = null,
+        public ?int $breakMinutes = null,
     ) {}
+
+    /**
+     * The scheduled break, e.g. "Lunch from 15:00" or "Lunch 15:00 for 30 min" (WFM-05). Never assumed.
+     */
+    public function breakLabel(): ?string
+    {
+        if ($this->breakStartsAt === null) {
+            return null;
+        }
+
+        return 'Lunch from '.substr($this->breakStartsAt, 0, 5).($this->breakMinutes !== null ? " for {$this->breakMinutes} min" : '');
+    }
 
     public function isWorking(): bool
     {

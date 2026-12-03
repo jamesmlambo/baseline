@@ -42,6 +42,6 @@ class PagePolicy
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->publishesWebsite($user);
     }
 }

@@ -34,6 +34,10 @@ class EmployeeProfiles
         );
         $changes = array_filter($changes, fn (?string $value, string $field): bool => $value !== $employee->{$field}, ARRAY_FILTER_USE_BOTH);
 
+        if (filled($changes['email'] ?? null) && filter_var($changes['email'], FILTER_VALIDATE_EMAIL) === false) {
+            throw new InvalidArgumentException('Enter a valid email address.');
+        }
+
         if ($changes === [] && $photoPath === null) {
             throw new InvalidArgumentException('Nothing has changed.');
         }
@@ -102,8 +106,8 @@ class EmployeeProfiles
 
     private function authorize(User $by, Employee $employee): void
     {
-        if (! $by->is_active || ! $by->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value])) {
-            throw new AuthorizationException('Only the owner or a manager can approve profiles.');
+        if (! $by->is_active || ! $by->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value, StaffRole::Administrator->value])) {
+            throw new AuthorizationException('Only the owner, a manager or an administrator can approve profiles.');
         }
 
         if ($employee->user_id === $by->id && ! $by->hasRole(StaffRole::Owner->value)) {

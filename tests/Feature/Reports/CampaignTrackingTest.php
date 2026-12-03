@@ -47,6 +47,8 @@ it('REP-06 attaches the campaign to a website booking', function (): void {
         'last_name' => 'Demo',
         'email' => 'lerato@example.test',
         'phone' => '082 555 0101',
+        'id_number' => '8001015009087',
+        'country' => 'ZA',
         'payment_method' => 'instant_eft',
         'accept_terms' => '1',
     ])->assertRedirect();

@@ -14,6 +14,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
@@ -39,6 +40,16 @@ class SettingResource extends Resource
     public static function table(Table $table): Table
     {
         return SettingsTable::configure($table);
+    }
+
+    /**
+     * MAIL-06: the AI assistant's settings (including its encrypted API key) are changed only on Settings → AI assistant.
+     *
+     * @return Builder<Setting>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('group', '!=', 'ai');
     }
 
     public static function getNavigationBadge(): ?string

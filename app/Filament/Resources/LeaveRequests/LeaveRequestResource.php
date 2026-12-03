@@ -6,6 +6,7 @@ namespace App\Filament\Resources\LeaveRequests;
 
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Resources\LeaveRequests\Pages\ListLeaveRequests;
 use App\Models\LeaveRequest;
@@ -87,7 +88,8 @@ class LeaveRequestResource extends Resource
                     ->authorize(fn (LeaveRequest $record): bool => auth()->user()->can('update', $record))
                     ->requiresConfirmation()
                     ->action(fn (LeaveRequest $record) => PaymentActions::run(fn () => app(LeaveManager::class)->cancel($record, auth()->user()), 'Leave cancelled')),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

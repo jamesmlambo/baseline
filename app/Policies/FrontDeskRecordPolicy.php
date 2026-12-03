@@ -39,12 +39,12 @@ class FrontDeskRecordPolicy
 
     public function delete(User $user, Model $model): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     private function frontDesk(User $user): bool

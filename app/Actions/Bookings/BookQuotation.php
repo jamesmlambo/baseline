@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Bookings;
 
+use App\Actions\Bookings\Data\GuestDetails;
 use App\Actions\Bookings\Data\ReservationRequest;
 use App\Actions\Bookings\Data\RoomRequest;
 use App\Enums\BookingSource;
@@ -39,7 +40,7 @@ class BookQuotation
      *
      * @throws RoomUnavailableException
      */
-    public function handle(Quotation $quotation, array $guest, BookingSource $source, CarbonImmutable $holdUntil, User $by): Booking
+    public function handle(Quotation $quotation, array $guest, BookingSource $source, CarbonImmutable $holdUntil, User $by, ?GuestDetails $details = null): Booking
     {
         if (! $by->can('book', $quotation)) {
             throw new AuthorizationException('You cannot book this quotation.');
@@ -49,7 +50,7 @@ class BookQuotation
             throw new InvalidArgumentException('Hold the rooms until a time in the future.');
         }
 
-        return DB::transaction(function () use ($quotation, $guest, $source, $holdUntil, $by): Booking {
+        return DB::transaction(function () use ($quotation, $guest, $source, $holdUntil, $by, $details): Booking {
             /** @var Quotation $locked */
             $locked = Quotation::query()->whereKey($quotation->id)->lockForUpdate()->firstOrFail();
 
@@ -85,6 +86,7 @@ class BookQuotation
                 additionalRooms: $rooms,
                 chargeLines: $this->serviceLines($items['services'] ?? []),
                 discount: $locked->discount(),
+                details: $details,
             ));
 
             $locked->forceFill(['booking_id' => $booking->id])->save();

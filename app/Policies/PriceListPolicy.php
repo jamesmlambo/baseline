@@ -40,12 +40,12 @@ class PriceListPolicy
 
     public function delete(User $user, PriceList $priceList): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     private function frontDesk(User $user): bool

@@ -3,23 +3,32 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-/* Lodge@Nyala brand tokens — placeholder palette until the client supplies branding (WEB-01). */
+/*
+ * Lodge@Nyala brand tokens, taken from the logo (WEB-01): forest green (#303c30 / #3c543c),
+ * antique gold (#a88448) and warm cream. Fonts (client choice): classic serif Cardo (bold) for
+ * headings, for the luxury-hotel feel, and rounded, sturdy Nunito for text.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Nunito', ui-rounded, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    --font-display: 'Cardo', Georgia, 'Times New Roman', ui-serif, serif;
 
-    --color-lodge-700: #146c64;
-    --color-lodge-800: #0f514b;
-    --color-lodge-900: #0b3a36;
+    --color-lodge-700: #3f5c43;
+    --color-lodge-800: #31473a;
+    --color-lodge-900: #26352b;
 
-    --color-sand-50: #fbf8f3;
-    --color-sand-100: #f4eee3;
-    --color-sand-200: #e8dcc8;
-    --color-sand-300: #d3c3a6;
-    --color-sand-400: #b8a481;
+    --color-gold-300: #dcc391;
+    --color-gold-400: #c7a668;
+    --color-gold-500: #a88448;
+    --color-gold-600: #8a6b36;
 
-    --color-ink-900: #1c1917;
+    --color-sand-50: #faf7f0;
+    --color-sand-100: #f3ecdd;
+    --color-sand-200: #e6dac3;
+    --color-sand-300: #d2c19f;
+    --color-sand-400: #b9a57d;
+
+    --color-ink-900: #1f241f;
 }
 
 /* Rich-text content written in the CMS. */
@@ -50,6 +59,53 @@
     }
     .cms-content blockquote {
         @apply border-l-4 border-sand-300 pl-4 italic;
+    }
+}
+
+/* Headings always bold, so the serif heading font never looks thin. */
+.font-display {
+    font-weight: 700;
+}
+
+/*
+ * The "luxury hotel" feel (client request): a small label with gold lines on both sides,
+ * gold buttons, and sections that fade up gently as they scroll into view.
+ */
+@layer components {
+    .eyebrow-lines {
+        @apply inline-flex items-center gap-3 text-xs font-semibold tracking-[0.25em] text-gold-600 uppercase sm:text-sm;
+    }
+    .eyebrow-lines::before,
+    .eyebrow-lines::after {
+        content: '';
+        @apply h-px w-8 bg-gold-400 sm:w-12;
+    }
+    .btn-gold {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-gold-600 bg-gold-600 px-6 py-3 font-semibold tracking-wide text-white transition duration-300 hover:border-gold-500 hover:bg-gold-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-600;
+    }
+    .btn-outline {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-lodge-800/25 px-6 py-3 font-semibold tracking-wide text-lodge-900 transition duration-300 hover:border-gold-600 hover:text-gold-600;
+    }
+}
+
+.js [data-reveal] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+        opacity 0.9s ease,
+        transform 0.9s ease;
+}
+
+.js [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .js [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
     }
 }
 

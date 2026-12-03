@@ -58,9 +58,11 @@ class Roster
             ->whereDate('effective_from', '<=', $day)
             ->where(fn ($query) => $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $day))
             ->latest('effective_from')
+            ->latest('id')
             ->first();
 
-        if ($pattern === null || ! $pattern->shift->is_active) {
+        // A pattern without a shift is a scheduled day off (WFM-04).
+        if ($pattern === null || $pattern->shift === null || ! $pattern->shift->is_active) {
             return new RosterDay($date, RosterDay::OFF);
         }
 
@@ -68,7 +70,7 @@ class Roster
             return new RosterDay($date, RosterDay::HOLIDAY);
         }
 
-        return new RosterDay($date, RosterDay::WORKING, $pattern->shift);
+        return new RosterDay($date, RosterDay::WORKING, $pattern->shift, breakStartsAt: $pattern->break_starts_at, breakMinutes: $pattern->break_minutes);
     }
 
     /**
@@ -99,6 +101,29 @@ class Roster
         }
 
         return false;
+    }
+
+    /**
+     * WFM-09: a short note for whoever is allocating work — whether this person is scheduled on that date.
+     * It is a warning only; management may still give the task (an authorised override).
+     */
+    public function availabilityNote(?int $userId, CarbonImmutable $date): ?string
+    {
+        if ($userId === null) {
+            return null;
+        }
+
+        $employee = Employee::query()->where('user_id', $userId)->first();
+
+        if ($employee === null) {
+            return null;
+        }
+
+        $day = $this->dayFor($employee, $date);
+
+        return $day->isWorking()
+            ? "{$employee->displayName()} works {$day->shift->timesLabel()} on {$date->format('D j M')}."
+            : "⚠ {$employee->displayName()} is not scheduled on {$date->format('D j M')} ({$day->label()}). You can still give the task.";
     }
 
     /**

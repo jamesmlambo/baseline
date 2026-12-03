@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Amenities;
 
 use App\Enums\AmenityCategory;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Amenities\Pages\CreateAmenity;
 use App\Filament\Resources\Amenities\Pages\EditAmenity;
 use App\Filament\Resources\Amenities\Pages\ListAmenities;
@@ -72,7 +73,8 @@ class AmenityResource extends Resource
                 IconColumn::make('is_demo')->label('Demo')->boolean()->trueColor('warning')->falseColor('success'),
             ])
             ->filters([SelectFilter::make('category')->options(AmenityCategory::options())])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     /**

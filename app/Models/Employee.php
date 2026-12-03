@@ -20,17 +20,40 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * propose changes to their own details; a manager approves them. No biometric data (DEC-07).
  */
 #[Fillable([
-    'user_id', 'department_id', 'employee_number', 'full_name', 'preferred_name', 'job_title', 'phone',
-    'emergency_contact_name', 'emergency_contact_phone', 'starts_on', 'ends_on', 'device_person_id', 'status', 'notes', 'is_demo',
+    'user_id', 'department_id', 'employee_number', 'first_name', 'middle_names', 'surname', 'full_name', 'preferred_name', 'job_title',
+    'date_of_birth', 'id_number', 'residential_address', 'phone', 'email', 'emergency_contact_name', 'emergency_contact_phone', 'next_of_kin_relationship', 'starts_on', 'ends_on',
+    'device_person_id', 'status', 'notes', 'is_demo',
 ])]
 class Employee extends Model implements HasMedia
 {
     use InteractsWithMedia, LogsActivity;
 
     /**
-     * Fields staff may change themselves (subject to approval).
+     * Fields staff may change themselves (subject to approval). Employment details (department, job title,
+     * dates, status, device ID) stay with management (WFM-01).
      */
-    public const SELF_SERVICE_FIELDS = ['preferred_name', 'phone', 'emergency_contact_name', 'emergency_contact_phone'];
+    public const SELF_SERVICE_FIELDS = [
+        'first_name', 'middle_names', 'surname', 'preferred_name', 'date_of_birth', 'id_number', 'residential_address',
+        'phone', 'email', 'emergency_contact_name', 'emergency_contact_phone', 'next_of_kin_relationship',
+    ];
+
+    /**
+     * What a complete profile needs (WFM-01). Middle names are optional. The emergency contact is the next of kin.
+     *
+     * @var array<string, string>
+     */
+    public const PROFILE_REQUIRED = [
+        'first_name' => 'First name',
+        'surname' => 'Surname',
+        'date_of_birth' => 'Date of birth',
+        'id_number' => 'ID or passport number',
+        'residential_address' => 'Physical address',
+        'email' => 'Email address',
+        'phone' => 'Mobile number',
+        'emergency_contact_name' => 'Next of kin',
+        'next_of_kin_relationship' => 'Next of kin relationship',
+        'emergency_contact_phone' => 'Next of kin phone number',
+    ];
 
     /**
      * @var array<string, mixed>
@@ -44,9 +67,14 @@ class Employee extends Model implements HasMedia
             'phone' => 'encrypted',
             'emergency_contact_name' => 'encrypted',
             'emergency_contact_phone' => 'encrypted',
+            'date_of_birth' => 'encrypted',
+            'residential_address' => 'encrypted',
+            'id_number' => 'encrypted',
+            'email' => 'encrypted',
+            'next_of_kin_relationship' => 'encrypted',
             'starts_on' => 'date',
             'ends_on' => 'date',
-            'pending_changes' => 'array',
+            'pending_changes' => 'encrypted:array',
             'changes_submitted_at' => 'datetime',
             'approved_at' => 'datetime',
             'is_demo' => 'boolean',
@@ -58,7 +86,7 @@ class Employee extends Model implements HasMedia
         // Encrypted contact fields are deliberately left out of the audit log.
         return LogOptions::defaults()
             ->useLogName('people')
-            ->logOnly(['user_id', 'department_id', 'employee_number', 'full_name', 'job_title', 'starts_on', 'ends_on', 'device_person_id', 'status'])
+            ->logOnly(['user_id', 'department_id', 'employee_number', 'first_name', 'surname', 'full_name', 'job_title', 'starts_on', 'ends_on', 'device_person_id', 'status'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }
@@ -72,6 +100,46 @@ class Employee extends Model implements HasMedia
     public function displayName(): string
     {
         return $this->preferred_name ?: $this->full_name;
+    }
+
+    protected static function booted(): void
+    {
+        // The full name follows the name parts once they are known; until then it stays as entered
+        // (e.g. only a first name was supplied, WFM-03).
+        static::saving(function (Employee $employee): void {
+            $parts = array_filter([$employee->first_name, $employee->middle_names, $employee->surname], fn (?string $part): bool => filled($part));
+
+            if ($parts !== [] && filled($employee->first_name)) {
+                $employee->full_name = trim(implode(' ', array_map('trim', $parts)));
+            }
+        });
+    }
+
+    /**
+     * WFM-01: the details still missing for a complete profile (labels), photo included.
+     *
+     * @return list<string>
+     */
+    public function missingProfileDetails(): array
+    {
+        $missing = [];
+
+        foreach (self::PROFILE_REQUIRED as $field => $label) {
+            if (blank($this->{$field})) {
+                $missing[] = $label;
+            }
+        }
+
+        if (! $this->hasMedia('photo')) {
+            $missing[] = 'Photo';
+        }
+
+        return $missing;
+    }
+
+    public function isProfileComplete(): bool
+    {
+        return $this->missingProfileDetails() === [];
     }
 
     /**

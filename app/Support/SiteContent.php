@@ -48,9 +48,18 @@ class SiteContent
         return filter_var($url, FILTER_VALIDATE_URL) !== false ? $url : null;
     }
 
+    /**
+     * The lodge's own WhatsApp chat link (PHONE-01: read with libphonenumber, South Africa by default).
+     */
     public function whatsAppUrl(?string $message = null): ?string
     {
-        $number = preg_replace('/\D+/', '', (string) Setting::get('contact.whatsapp'));
+        $setting = (string) Setting::get('contact.whatsapp');
+
+        if (PhoneNumbers::isValid($setting)) {
+            return PhoneNumbers::whatsAppUrl($setting, $message);
+        }
+
+        $number = preg_replace('/\D+/', '', $setting);
 
         if ($number === '' || $number === null) {
             return null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Departments;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Departments\Pages\ManageDepartments;
 use App\Models\Department;
 use BackedEnum;
@@ -42,7 +43,8 @@ class DepartmentResource extends Resource
                 TextColumn::make('name'),
                 TextColumn::make('employees_count')->label('Employees'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

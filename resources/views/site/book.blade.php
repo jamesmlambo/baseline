@@ -56,22 +56,61 @@
                     <x-site.field name="last_name" label="Surname" required autocomplete="family-name" />
                     <x-site.field name="email" label="Email" type="email" required autocomplete="email" hint="We send your invoice and confirmation here." />
                     <x-site.field name="phone" label="Mobile number" type="tel" required autocomplete="tel" hint="Used for your booking and the in-room guest portal code." />
+                    <x-site.field name="id_number" label="ID or passport number" required autocomplete="off" hint="Kept private and only used for your registration at check-in." />
+                    <div>
+                        <label for="field-country" class="block text-sm font-semibold text-ink-900">Country of residence <span class="text-red-700" aria-hidden="true">*</span></label>
+                        <select id="field-country" name="country" required autocomplete="country"
+                            @error('country') aria-invalid="true" aria-describedby="field-country-error" @enderror
+                            class="mt-1 w-full rounded-lg border border-sand-300 bg-white px-3 py-2.5 focus:border-lodge-700 focus:ring-2 focus:ring-lodge-700/30 focus:outline-none">
+                            @foreach (\App\Support\Countries::options() as $code => $name)
+                                <option value="{{ $code }}" @selected(old('country', \App\Support\Countries::DEFAULT) === $code)>{{ $name }}</option>
+                            @endforeach
+                        </select>
+                        @error('country')<p id="field-country-error" class="mt-1 text-sm font-medium text-red-700">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+
+                {{--
+                    Private guests see "Tax number"; ticking the company box swaps it for the company fields,
+                    including the company's VAT number (no JavaScript needed).
+                --}}
+                <div class="rounded-2xl border border-sand-200 bg-sand-50 p-4">
+                    <input type="checkbox" id="field-is_company" name="is_company" value="1" @checked(old('is_company')) class="peer size-4 rounded border-sand-300 text-lodge-800 align-middle">
+                    <label for="field-is_company" class="ml-2 align-middle text-sm font-semibold text-ink-900">I am booking for a company</label>
+                    <div class="mt-4 grid gap-5 peer-checked:hidden sm:grid-cols-2">
+                        <x-site.field name="tax_number" label="Tax number (if you have one)" autocomplete="off" />
+                    </div>
+                    <div class="mt-4 hidden gap-5 peer-checked:grid sm:grid-cols-2">
+                        <x-site.field name="company_name" label="Company name" autocomplete="organization" />
+                        <x-site.field name="vat_number" label="Company VAT number (if any)" autocomplete="off" />
+                        <x-site.field name="company_contact_person" label="Contact person" autocomplete="off" />
+                        <x-site.field name="company_phone" label="Company phone number" type="tel" autocomplete="off" />
+                        <div class="sm:col-span-2"><x-site.field name="company_address" label="Company address" autocomplete="street-address" /></div>
+                    </div>
                 </div>
                 <x-site.field name="special_requests" label="Special requests (optional)" type="textarea" />
             </fieldset>
 
             <fieldset>
                 <legend class="font-display text-2xl font-semibold text-lodge-900">How would you like to pay?</legend>
+                {{-- A greyed-out choice is never sent by the browser, so only an available method starts ticked. --}}
+                @php($isUnavailable = fn (\App\Enums\PaymentMethod $method): bool => $method === \App\Enums\PaymentMethod::Eft && ! $bankDetailsAvailable)
+                @php($firstAvailable = collect($methods)->first(fn ($method) => ! $isUnavailable($method)))
+                @if ($firstAvailable === null)
+                    <p class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800" role="alert">
+                        Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.
+                    </p>
+                @endif
                 <div class="mt-4 space-y-3">
                     @foreach ($methods as $index => $method)
-                        @php($disabled = $method === \App\Enums\PaymentMethod::Eft && ! $bankDetailsAvailable)
+                        @php($disabled = $isUnavailable($method))
                         <label @class([
                             'flex items-start gap-3 rounded-2xl border border-sand-200 bg-white p-4 has-[:checked]:border-lodge-700 has-[:checked]:ring-2 has-[:checked]:ring-lodge-700/20',
                             'cursor-pointer' => ! $disabled,
                             'opacity-60' => $disabled,
                         ])>
                             <input type="radio" name="payment_method" value="{{ $method->value }}" required @disabled($disabled)
-                                @checked(old('payment_method', $index === 0 ? $method->value : null) === $method->value) class="mt-1 size-4 border-sand-300 text-lodge-800">
+                                @checked(! $disabled && old('payment_method', $firstAvailable?->value) === $method->value) class="mt-1 size-4 border-sand-300 text-lodge-800">
                             <span>
                                 <span class="font-semibold text-ink-900">{{ $method->label() }}</span>
                                 @if ($index === 0)<span class="ml-2 rounded-full bg-lodge-800/10 px-2 py-0.5 text-xs font-semibold text-lodge-800">Recommended</span>@endif
@@ -104,7 +143,7 @@
                 </label>
             </div>
 
-            <button type="submit" @disabled(! $isAvailable) class="w-full rounded-full bg-lodge-800 px-6 py-3.5 font-semibold text-white transition hover:bg-lodge-700 disabled:opacity-50 sm:w-auto">
+            <button type="submit" @disabled(! $isAvailable || $firstAvailable === null) class="w-full rounded-full bg-lodge-800 px-6 py-3.5 font-semibold text-white transition hover:bg-lodge-700 disabled:opacity-50 sm:w-auto">
                 Continue to payment
             </button>
         </div>

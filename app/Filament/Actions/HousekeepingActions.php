@@ -62,8 +62,13 @@ final class HousekeepingActions
                         ->required()
                         ->bulkToggleable()
                     : null,
+                $record->type === TaskType::MaintenanceInspection && $record->checklistItems() !== []
+                    ? CheckboxList::make('problems')
+                        ->label('Problems found (tick any check that is not right)')
+                        ->options(collect($record->checklistItems())->mapWithKeys(fn (array $item): array => [$item['label'] => $item['label']])->all())
+                    : null,
                 Textarea::make('completion_notes')
-                    ->label($record->checklistItems() === [] ? 'What did you do?' : 'Notes (optional)')
+                    ->label($record->checklistItems() === [] ? 'What did you do?' : 'Notes (describe any problems)')
                     ->required($record->checklistItems() === [])
                     ->rows(2)
                     ->maxLength(2000),
@@ -88,6 +93,7 @@ final class HousekeepingActions
                     array_map(fn (string $path): string => Storage::disk('local')->path($path), array_values($data['photos'] ?? [])),
                     ($data['cost'] ?? null) instanceof Money ? $data['cost'] : null,
                     $data['supplier'] ?? null,
+                    array_values($data['problems'] ?? []),
                 ), $record->type->needsInspection() ? 'Done — the room is waiting for inspection' : 'Done');
             });
     }

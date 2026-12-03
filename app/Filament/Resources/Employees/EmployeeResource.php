@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Employees;
 
 use App\Enums\EmployeeStatus;
+use App\Enums\StaffRole;
 use App\Filament\Actions\PaymentActions;
+use App\Filament\Forms\PhoneInput;
+use App\Filament\Resources\Employees\Pages\EmployeeWork;
 use App\Filament\Resources\Employees\Pages\ManageEmployees;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\Staff\Attendance\PunchRecorder;
 use App\Services\Staff\EmployeeProfiles;
+use App\Services\Staff\StaffAccounts;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -60,8 +64,12 @@ class EmployeeResource extends Resource
     {
         return $schema->components([
             Section::make('Employee')->columns(2)->schema([
-                TextInput::make('full_name')->required()->maxLength(255),
+                TextInput::make('full_name')->required()->maxLength(255)
+                    ->helperText('Filled in from first name, middle names and surname once those are known.'),
                 TextInput::make('preferred_name')->maxLength(255),
+                TextInput::make('first_name')->maxLength(80),
+                TextInput::make('middle_names')->maxLength(120),
+                TextInput::make('surname')->maxLength(80),
                 TextInput::make('employee_number')->maxLength(32)->unique(ignoreRecord: true),
                 TextInput::make('job_title')->maxLength(255),
                 Select::make('department_id')->label('Department')->options(fn (): array => Department::query()->orderBy('name')->pluck('name', 'id')->all())->searchable(),
@@ -76,10 +84,15 @@ class EmployeeResource extends Resource
                 Select::make('status')->options(EmployeeStatus::options())->default(EmployeeStatus::Pending->value)->required(),
                 SpatieMediaLibraryFileUpload::make('photo')->collection('photo')->disk(config('filesystems.default'))->image()->maxSize(4096),
             ]),
-            Section::make('Contact (encrypted)')->columns(2)->schema([
-                TextInput::make('phone')->tel()->maxLength(32),
-                TextInput::make('emergency_contact_name')->maxLength(255),
-                TextInput::make('emergency_contact_phone')->tel()->maxLength(32),
+            Section::make('Personal and contact details (encrypted)')->columns(2)->schema([
+                DatePicker::make('date_of_birth')->native(false)->displayFormat('j F Y'),
+                TextInput::make('id_number')->label('ID or passport number')->maxLength(32),
+                Textarea::make('residential_address')->label('Physical address')->rows(2)->maxLength(500),
+                TextInput::make('email')->label('Email address')->email()->maxLength(190),
+                PhoneInput::make('phone')->columnSpanFull(),
+                TextInput::make('emergency_contact_name')->label('Next of kin')->maxLength(255),
+                TextInput::make('next_of_kin_relationship')->label('Next of kin relationship')->maxLength(60),
+                PhoneInput::make('emergency_contact_phone', 'Next of kin phone number')->columnSpanFull(),
             ]),
             Section::make('Clocking')->schema([
                 TextInput::make('device_person_id')->label('ID on the clock terminal')
@@ -105,12 +118,23 @@ class EmployeeResource extends Resource
                     ->formatStateUsing(fn (EmployeeStatus $state): string => $state->label())
                     ->color(fn (EmployeeStatus $state): string => $state->color()),
                 TextColumn::make('changes_submitted_at')->label('Changes to approve')->since()->placeholder('—')->color('warning'),
+                TextColumn::make('profile')->label('Profile')
+                    ->state(fn (Employee $record): string => $record->isProfileComplete() ? 'Complete' : count($record->missingProfileDetails()).' missing')
+                    ->tooltip(fn (Employee $record): ?string => $record->isProfileComplete() ? null : implode(', ', $record->missingProfileDetails()))
+                    ->badge()
+                    ->color(fn (Employee $record): string => $record->isProfileComplete() ? 'success' : 'gray'),
             ])
             ->filters([
                 SelectFilter::make('status')->options(EmployeeStatus::options()),
                 SelectFilter::make('department_id')->label('Department')->relationship('department', 'name'),
             ])
             ->recordActions([
+                Action::make('work')
+                    ->label('Work')
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->color('gray')
+                    ->authorize(fn (Employee $record): bool => auth()->user()->can('view', $record))
+                    ->url(fn (Employee $record): string => static::getUrl('work', ['record' => $record])),
                 Action::make('review')
                     ->label('Review')
                     ->icon('heroicon-o-check-badge')
@@ -132,6 +156,21 @@ class EmployeeResource extends Resource
                     ->authorize(fn (Employee $record): bool => auth()->user()->can('update', $record))
                     ->schema([Textarea::make('reason')->label('Tell them why')->required()->rows(2)])
                     ->action(fn (Employee $record, array $data) => PaymentActions::run(fn () => app(EmployeeProfiles::class)->reject($record, $data['reason'], auth()->user()), 'Changes not accepted')),
+                Action::make('invite')
+                    ->label('Invite to sign in')
+                    ->icon('heroicon-o-envelope')
+                    ->visible(fn (Employee $record): bool => $record->user_id === null)
+                    ->authorize(fn (Employee $record): bool => auth()->user()->can('update', $record))
+                    ->modalDescription('Creates their login and emails them a link to choose their own password. Nobody else ever sees or sets it.')
+                    ->schema([
+                        TextInput::make('email')->label('Their email address')->email()->required()->unique('users', 'email', ignoreRecord: false)->validationMessages(['unique' => 'That email address already belongs to another login.'])->maxLength(190),
+                        Select::make('role')->label('What they do in the system')->options(StaffAccounts::roleOptions())->required(),
+                    ])
+                    ->modalSubmitActionLabel('Send invitation')
+                    ->action(fn (Employee $record, array $data) => PaymentActions::run(
+                        fn () => app(StaffAccounts::class)->invite($record, $data['email'], StaffRole::from($data['role']), auth()->user()),
+                        'Invitation sent',
+                    )),
                 EditAction::make()
                     ->after(fn (Employee $record) => app(PunchRecorder::class)->linkUnmatched($record)),
             ]);
@@ -141,6 +180,7 @@ class EmployeeResource extends Resource
     {
         return [
             'index' => ManageEmployees::route('/'),
+            'work' => EmployeeWork::route('/{record}/work'),
         ];
     }
 }

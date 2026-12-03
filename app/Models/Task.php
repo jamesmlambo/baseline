@@ -27,7 +27,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 #[Fillable([
     'type', 'title', 'source', 'idempotency_key', 'room_id', 'asset_id', 'location', 'booking_id',
-    'parent_task_id', 'maintenance_schedule_id', 'assigned_to', 'assigned_by', 'created_by', 'priority',
+    'parent_task_id', 'mail_conversation_id', 'maintenance_schedule_id', 'task_definition_id', 'duty_assignment_id', 'checklist_results', 'assigned_to', 'assigned_by', 'created_by', 'priority',
     'status', 'due_at', 'estimated_minutes', 'checklist', 'notes', 'completion_notes', 'cost_cents', 'supplier',
 ])]
 class Task extends Model implements HasMedia
@@ -46,6 +46,11 @@ class Task extends Model implements HasMedia
 
     public const SOURCE_FAULT = 'fault';
 
+    public const SOURCE_DUTY = 'duty';
+
+    /** MAIL-04: made from an email in the Email Centre. */
+    public const SOURCE_EMAIL = 'email';
+
     protected function casts(): array
     {
         return [
@@ -56,6 +61,8 @@ class Task extends Model implements HasMedia
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'checklist' => 'array',
+            'checklist_results' => 'array',
+            'already_done' => 'boolean',
             'cost_cents' => MoneyCast::class,
         ];
     }
@@ -97,7 +104,7 @@ class Task extends Model implements HasMedia
      */
     public function scopeOpen(Builder $query): void
     {
-        $query->whereIn('status', [TaskStatus::Open, TaskStatus::InProgress]);
+        $query->whereIn('status', TaskStatus::openCases());
     }
 
     /**
@@ -170,5 +177,25 @@ class Task extends Model implements HasMedia
     public function inspection(): HasOne
     {
         return $this->hasOne(Inspection::class);
+    }
+
+    /**
+     * The catalogue entry this task was made from (WFM-08), if any.
+     *
+     * @return BelongsTo<TaskDefinition, $this>
+     */
+    public function definition(): BelongsTo
+    {
+        return $this->belongsTo(TaskDefinition::class, 'task_definition_id');
+    }
+
+    /**
+     * The recurring duty that generated this task (WFM-11), if any.
+     *
+     * @return BelongsTo<DutyAssignment, $this>
+     */
+    public function duty(): BelongsTo
+    {
+        return $this->belongsTo(DutyAssignment::class, 'duty_assignment_id');
     }
 }

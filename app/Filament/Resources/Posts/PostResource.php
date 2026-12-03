@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Posts;
 
 use App\Enums\PostStatus;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -41,7 +42,8 @@ class PostResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return PostsTable::configure($table);
+        return PostsTable::configure($table)
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getNavigationBadge(): ?string

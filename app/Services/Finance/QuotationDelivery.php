@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Finance;
 
 use App\Mail\QuotationMail;
-use App\Models\Guest;
 use App\Models\Quotation;
 use App\Models\User;
+use App\Support\GuestLinks;
+use App\Support\PhoneNumbers;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -45,20 +46,18 @@ class QuotationDelivery
      */
     public function whatsAppUrl(Quotation $quotation, ?string $phone = null): string
     {
-        $number = ltrim((string) Guest::normalisePhone($phone), '+');
-
-        return 'https://wa.me/'.$number.'?text='.rawurlencode($this->whatsAppText($quotation));
+        return PhoneNumbers::whatsAppUrl($phone, $this->whatsAppText($quotation));
     }
 
     public function whatsAppText(Quotation $quotation): string
     {
         return sprintf(
-            'Hi %s, here is your Lodge@Nyala quotation %s for %s%s: %s Rooms and services are only reserved once you book. We will never ask for card details by WhatsApp.',
+            'Hi %s, here is your Lodge@Nyala quotation %s for %s%s:%sRooms and services are only reserved once you book. We will never ask for card details by WhatsApp.',
             strtok($quotation->recipient_name, ' ') ?: 'there',
             $quotation->number,
             $quotation->total_cents->format(),
             $quotation->valid_until ? ', valid until '.$quotation->valid_until->format('j M Y') : '',
-            $quotation->publicUrl(),
+            GuestLinks::onOwnLine((string) $quotation->publicUrl()),
         );
     }
 }

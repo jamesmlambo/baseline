@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Services\Finance;
 
 use App\Mail\InvoiceMail;
-use App\Models\Guest;
 use App\Models\Invoice;
 use App\Models\User;
+use App\Support\GuestLinks;
 use App\Support\Money;
+use App\Support\PhoneNumbers;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -51,9 +52,7 @@ class InvoiceDelivery
      */
     public function whatsAppUrl(Invoice $invoice, ?string $phone = null): string
     {
-        $number = ltrim((string) Guest::normalisePhone($phone), '+');
-
-        return 'https://wa.me/'.$number.'?text='.rawurlencode($this->whatsAppText($invoice));
+        return PhoneNumbers::whatsAppUrl($phone, $this->whatsAppText($invoice));
     }
 
     public function whatsAppText(Invoice $invoice): string
@@ -65,11 +64,11 @@ class InvoiceDelivery
             : sprintf('Amount to pay: %s.', Money::cents(max(0, $invoice->balanceDue()->cents))->format());
 
         return sprintf(
-            'Hi %s, here is your Lodge@Nyala invoice %s%s: %s %s We will never ask for card details by WhatsApp.',
+            'Hi %s, here is your Lodge@Nyala invoice %s%s:%s%s We will never ask for card details by WhatsApp.',
             $name,
             $invoice->number,
             $invoice->booking ? ' for booking '.$invoice->booking->reference : '',
-            $invoice->publicUrl(),
+            GuestLinks::onOwnLine($invoice->publicUrl()),
             $status,
         );
     }

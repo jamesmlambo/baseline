@@ -167,6 +167,8 @@ it('requires guests to accept the booking policies', function (): void {
         'last_name' => 'Demo',
         'email' => 'sipho@example.test',
         'phone' => '082 000 0000',
+        'id_number' => '8001015009087',
+        'country' => 'ZA',
         'payment_method' => 'instant_eft',
     ])->assertSessionHasErrors('accept_terms');
 
@@ -185,6 +187,8 @@ it('refuses a party too big for the room', function (): void {
         'last_name' => 'Party',
         'email' => 'party@example.test',
         'phone' => '082 000 0000',
+        'id_number' => '8001015009087',
+        'country' => 'ZA',
         'payment_method' => 'instant_eft',
         'accept_terms' => '1',
     ])->assertSessionHasErrors('adults');

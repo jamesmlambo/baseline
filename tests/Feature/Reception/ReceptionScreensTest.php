@@ -15,11 +15,16 @@ use App\Filament\Pages\ScanDocument;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\Bookings\Pages\ViewBooking;
 use App\Filament\Resources\Bookings\RelationManagers\FrontDeskLogsRelationManager;
+use App\Filament\Resources\Invoices\InvoiceResource;
+use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Widgets\ArrivalsToday;
 use App\Filament\Widgets\ReceptionStats;
 use App\Models\Booking;
 use App\Models\FrontDeskLog;
+use App\Services\Finance\DocumentIssuer;
+use App\Services\Finance\DocumentPdf;
 use App\Services\Payments\PaymentLedger;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Mail;
@@ -93,13 +98,51 @@ it('opens the booking straight from a scanned document link', function (): void 
         ->assertRedirect(BookingResource::getUrl('view', ['record' => $booking]));
 });
 
+it('REC-07 opens the scanned invoice, quotation or receipt itself from the office QR printed on it', function (): void {
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+    $booking = confirmedArrival();
+    $invoice = $booking->currentInvoice();
+    $receipt = $booking->receipts()->firstOrFail();
+    $quotation = app(DocumentIssuer::class)->quotationForCustomer(
+        ['name' => 'Thandi Demo'],
+        [['description' => 'Vista Room, 2 nights', 'quantity' => 1, 'unit' => Money::cents(200_000), 'total' => Money::cents(200_000)]],
+        7,
+    );
+    $pdf = app(DocumentPdf::class);
+
+    foreach ([$invoice, $receipt, $quotation] as $document) {
+        expect($pdf->html($document))->toContain('alt="Reception code"');
+    }
+
+    $scan = fn (string $code) => Livewire::withQueryParams(['code' => $code])->test(ScanDocument::class);
+
+    $scan($invoice->fresh()->office_code)->assertRedirect(InvoiceResource::getUrl('view', ['record' => $invoice]));
+    $scan($quotation->fresh()->office_code)->assertRedirect(QuotationResource::getUrl('view', ['record' => $quotation]));
+    $scan($receipt->fresh()->office_code)->assertRedirect(route('documents.show', ['receipt', $receipt->public_token]));
+});
+
+it('REC-07 stops the office QRs on a booking\'s documents when the booking QR is replaced', function (): void {
+    $user = staffUser(StaffRole::Receptionist);
+    $invoice = confirmedArrival()->currentInvoice();
+    $url = ResolveReceptionCode::urlForDocument($invoice);
+    $resolver = app(ResolveReceptionCode::class);
+
+    expect($resolver->handle($url, $user)?->is($invoice))->toBeTrue()
+        ->and($url)->not->toContain($invoice->number);
+
+    ResolveReceptionCode::regenerate($invoice->booking, $user);
+
+    expect($resolver->handle($url, $user))->toBeNull()
+        ->and(ResolveReceptionCode::urlForDocument($invoice->fresh()))->not->toBe($url);
+});
+
 it('says so when a scanned code is unknown', function (): void {
     $this->actingAs(staffUser(StaffRole::Receptionist));
 
     Livewire::test(ScanDocument::class)
         ->set('scanned', str_repeat('Z', 32))
         ->call('lookup')
-        ->assertNotified('No booking found')
+        ->assertNotified('No document found')
         ->assertNoRedirect();
 });
 

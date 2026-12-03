@@ -673,3 +673,231 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - Contact: 11 Nyala Street, Doorn, Welkom, South Africa · booking@nyalalodge.co.za · new setting `contact.website` www.nyalalodge.co.za (footer, Contact page) · WhatsApp +27 65 590 0760.
 - Homepage: the green section before the footer now carries the About Lodge@Nyala write-up (`website.intro`) with the Check availability button.
 - `app:copy-content-to-cloud` also copies the site name, homepage tagline and intro, and message template wording. Cloud also needs `APP_NAME=Lodge@Nyala`.
+
+## Price list photos; duplicate room type removed (30 Nov 2026)
+
+- The WhatsApp price list page shows up to two photos of each room (header photo first), which open in the photo viewer. 1 new test in `PriceListTest`.
+- The old duplicate Standard Room type (`standard-rooms`) and its 7 rooms were deleted on the laptop (client request), with the released "moved from" record of test booking BL-ENZ2M5 (that booking stays on Standard Room #10). New `php artisan app:delete-room-type {slug}` deletes a never-booked room type on any environment (for Cloud). 1 new test in `RoomTypeDeletionTest`.
+
+## Emails section (PAY-02, 30 Nov 2026)
+
+- Admin panel › **Emails**: every email the system sends (invoices, quotations, booking received/confirmed, daily reports, website enquiries, staff alerts, sign-in/password emails), newest first, with type, recipients, subject, the invoice or quotation it was about (linked) and who sent it. Filter by type and date, search by subject. **View** shows the email as sent, in a sandboxed frame, with its attachments listed.
+- Recorded by `App\Listeners\RecordSentEmail` on Laravel's `MessageSent` event into `sent_emails` (migration `2026_12_07_100000`; recipients and contents encrypted). Sign-in and password emails are listed without their contents (one-time links are not stored). Earlier invoice/quotation emails were brought in from their email history (without contents).
+- Read-only, for Owner, Manager and Administrator (`SentEmailPolicy`). 3 tests in `tests/Feature/Finance/SentEmailsTest.php`.
+
+## Website theme from the logo (WEB-01, 30 Nov 2026)
+
+- Colours from the Lodge@Nyala logo: forest green (`lodge-700/800/900` #3f5c43 / #31473a / #26352b), antique gold (new `gold-300…600`, #a88448 at 500) and warm cream (`sand-*`). Gold replaces the bright amber for labels, stars and the homepage call-to-action button; amber is kept for alerts (demo banner, warnings). Browser theme colour, PDFs and the reception sheet use the new green.
+- Fonts (client choice, via the Vite Bunny fonts plugin): classic serif Cardo bold for headings (`.font-display` is always 700), for the luxury-hotel feel; rounded, sturdy Nunito for text. (Quicksand headings were tried first and replaced.)
+- Homepage welcome band uses the client's pool-and-pergola photo (`public/images/home-hero*.webp`) with a green shade for legible text. Contrast checked: green links on cream 7:1, gold button text 5.5:1, gold on green 7.5:1.
+- "Luxury hotel" feel (client chose the look of the ThemeForest "Luxurious" Tailwind template; its code and demo photos are not used): full-screen centred homepage welcome with uppercase heading and two buttons; search box overlapping the photo; centred section titles with a gold-lined label and the last word in gold (`x-site.section-heading`); white and cream bands that alternate; soft-shadow cards with photo zoom on hover, big gold prices and faint 01/02/03 numbers; an "About" block with photo and a dashed highlights box (tight security, secure parking, spa, leisure — from the client's own write-up); a green contact strip above the menu; inner pages get a shaded photo banner with a "Home / page" trail. Sections fade up on scroll (`resources/js/reveal.js`), switched off for reduced motion and never hiding content without JavaScript. Shared styles: `.eyebrow-lines`, `.btn-gold`, `.btn-outline`.
+- Admin and staff panels share a Lodge@Nyala Filament theme (`resources/css/filament/admin/theme.css`, built by Vite, registered with `->viteTheme()` on both panels): hand-picked forest-green primary palette (`App\Support\PanelTheme`, as Filament's generated palette came out too bright), Stone greys, Nunito text and Cardo serif headings (`->font()` / `->serifFont()`, served by Bunny Fonts), cream page background, deep-green side menu with gold for the current page, a gold line under the top bar, rounder cards, and branded sign-in pages (cream with a gold glow, gold-edged card). Logo: emblem on a cream tile plus the name (`resources/views/filament/brand-logo.blade.php`), with a gold "Staff" tag on the staff panel. Dark mode keeps Filament's dark greys with the same accents. Test: `PanelAccessTest` (WEB-01).
+
+## Booking confirmation emails to the guest and reception (MSG-03, PAY-02, 30 Nov 2026)
+
+- Guest (already in place, checked): when an online payment confirms a booking, `SendBookingConfirmation` emails the guest "Booking confirmed" with the invoice stamped PAID and the receipt attached, plus the SMS. Online bookings are paid in full (`payments.deposit_percent` = 100), so the invoice is always PAID at that point.
+- Reception (new): `NotifyReceptionOfConfirmedBooking` listens for `BookingConfirmed` and emails the address in the new setting `booking.reception_email` (client: booking@nyalalodge.co.za; empty switches it off). The email (`NewConfirmedBooking`) names the guest, reference, dates and nights, rooms, guests and amount paid with the payment method, and links to the booking in admin; contact details stay in admin. Sent for every confirmation (online payment or EFT verified by staff). A failed email never blocks the confirmation. Shown in the Emails section as "New booking (to reception)". The setting is copied to Cloud by `app:copy-content-to-cloud`.
+- Emails only reach real inboxes once a mail service replaces the `log` mailer (docs/INTEGRATIONS.md).
+
+## Reference numbers start with LN (PAY-02, client decision 30 Nov 2026)
+
+- Every number starts with "LN" (Lodge@Nyala) and keeps its type: bookings `LN-XXXXXX` (was `BL-`), invoices `LN-INV-000001`, receipts `LN-REC-…`, quotations `LN-QUO-…`, credit notes `LN-CRN-…`, leisure bookings `LN-LS-XXXXXX` (was `LS-`).
+- Migration `2026_12_08_100000_use_ln_prefix_for_reference_numbers` changes the document prefixes and renames existing numbers (bookings, documents, leisure bookings and the payment reference guests are asked to use); sequences carry on from the same number. Messages, emails and activity log entries already sent keep the number they went out with. Runs on Cloud with the next deploy.
+- Tests: `ReferenceNumbersTest`, `LeisureTest` (LN-LS), updated `PlaceBookingTest`, `OnlineBookingTest`, `PaymentsTest`.
+
+## Logo and terms and conditions on every document (PAY-02, client request 30 Nov 2026)
+
+- Invoices, quotations, receipts and credit notes (all built from `components/pdf-layout`) now show the full Lodge@Nyala logo (`public/images/logo-document.png`, a 21 KB PNG made from `logo.webp`, embedded in the PDF) and the website address. The printed arrivals sheet shows the logo too.
+- The client's terms and conditions (cancellation policy, house rules, liability, safety and security, acceptance of terms) are printed at the bottom of every document. Wording is in the setting `payments.document_terms` (seeded from `App\Support\DocumentTerms::CLIENT_WORDING`, editable in admin, copied to Cloud by `app:copy-content-to-cloud`); each paragraph's capitalised heading is printed in bold. Wording as supplied, with the lodge named "Lodge@Nyala" throughout (client correction).
+- The safety note and terms are pinned to the bottom margin of the page (a fixed block, plus an invisible copy after the content that reserves the same space, so they never overlap the document).
+- One page at all times: `DocumentPdf::renderFitted()` renders at size level 0 and, if the PDF runs past one A4 page, tries levels 1–4 (smaller terms first, then tighter margins, QR codes and table rows). Normal documents stay at full size; a 30–40-line invoice fits at the smallest level. Anything longer still would run onto a second page rather than become unreadable.
+- Tests: `DocumentLayoutTest`.
+
+## Document redesign (PAY-02, client request 30 Nov 2026)
+
+- Ink-light modern look for invoices, quotations, receipts and credit notes (client: cheap to print): white page with no filled areas; logo, "Lodge@Nyala" in a serif heading, "Accommodation · Spa · Venue" and contact details on the left, the document title in spaced dark-green capitals on the right; a thin gold rule; billed-to / booking / due-date details as plain labelled text; item table and totals drawn with thin lines only; outlined PAID / UNPAID stamp; receipts show the amount between two thin rules. A first version with a green header band and shaded cards was replaced the same day. Built-in PDF fonts only (Helvetica, Times), so files stay ~58 KB.
+- The terms block is pinned to the bottom of the page: its last line sits on the lowest printable line (14pt from the edge); an invisible copy after the content reserves the space, so nothing overlaps.
+- Client decision: the "scan to check this document online" QR code is no longer printed on invoices and quotations; only the reception QR remains. The online document link still exists for emails.
+
+## Guest identity, residence, VAT and company details (BOOK-06, client requirement 30 Nov 2026)
+
+- Every booking now collects first name, surname, email, phone, **ID or passport number**, **country of residence** (all required) and **VAT number** (if any). A "booking for a company" option asks for the **company name, address, contact person and phone** (required when ticked); the VAT number is printed as the company's.
+- Where: online booking form (company fields appear when the box is ticked, no JavaScript), reception "New booking", "Book" on a quotation (pre-filled from the quote), and editing a guest in the Guests section (guests are still created with their first booking, never on their own). Shared pieces: `GuestDetails` (data + validation), `GuestDetailsFields` (Filament fields), `Countries` (ISO list, South Africa first).
+- Quotations (client choice): the company option, VAT number and country only, no ID number. Leisure bookings and WhatsApp price lists stay quick (name and phone).
+- Storage: new guest columns (migration `2026_12_09_100000`); the ID number is encrypted, hidden, never in the audit log or on documents, included in the guest data export and cleared on anonymisation. Invoices and quotations keep a copy of who they are billed to (`bill_to`), so a company invoice shows the company name, "Attn" contact person, address, phone and VAT number; receipts show the company too. A returning guest's details are updated by their latest booking.
+- Channel (OTA) bookings cannot collect these details; staff add them by editing the guest.
+
+## Office QR on every document (REC-06/07, client requirement 30 Nov 2026)
+
+- Every invoice, quotation (including quotes without a booking), receipt and credit note now prints an office QR: "For office use: scan at reception to open this … in our system." Each document has its own opaque random code (`office_code`, migration `2026_12_10_100000`), created the first time it is printed; the QR never contains personal data and only works for signed-in staff.
+- Scanning (camera, USB scanner or typed code on Front desk › Scan document) opens: an invoice → its invoice page; a quotation → its quotation page; a receipt → the original receipt PDF (receipts have no admin page); a credit note → its invoice. Older printouts carrying the booking's code still open the booking. Every scan is written to the audit log.
+- "Replace QR code" on a booking also cancels the office codes on that booking's documents; they get new codes the next time they are printed.
+
+## Demo content and accounts removed (laptop, 30 Nov 2026, client request)
+
+- Backup first: `storage/app/private/backups/baselineCL-before-demo-cleanup-20261130-1443.dump` (pg_dump custom format; not in git).
+- Deleted on the laptop database, in one transaction: the 8 demo staff accounts (only `administrator@baseline-lodge.test` is left, renamed "Administrator"), 4 demo employees, 2 demo shifts and their roster patterns, "Demo Standard Room" and its 4 demo rooms, 2 demo extras, 6 old DEMO services and 2 DEMO therapists/rooms, 5 DEMO menu items, 4 demo amenities, 2 demo FAQs and 5 old hidden demo pages; and all test data: 3 bookings, 3 guests, 3 invoices, 5 receipts, 6 payments, 1 quotation, messages, price lists, the enquiry and sent-email copies. Document numbers restart at LN-…-000001. The audit log is kept.
+- The Privacy Policy page now has real Lodge@Nyala wording (no longer demo).
+- Code: the yellow "DEMO — placeholders" banner on the website and the "DEMO DOCUMENT" line on PDFs are gone. Demo badges remain in the code but only show for records marked demo, and none are left. The demo seeders still exist for automated tests.
+- Cloud is unchanged; its database never had the demo accounts or bookings.
+- Tax number vs VAT number (client requirement, 30 Nov 2026): a private guest may give a **tax number** (new `guests.tax_number`, migration `2026_12_11_100000`); a company gives its **VAT number** (`guests.vat_number`, now company-only). Forms show "Tax number (if any)" until "booking for a company" is ticked, then "Company VAT number (if any)" with the other company fields (online form, reception booking, book-a-quotation, guest edit, quotations). Documents print "Tax no." for a private guest and "VAT no." for a company. Existing private guests' VAT numbers moved to the tax number.
+- What documents print (client requirement, 30 Nov 2026): everything collected **except the ID/passport number and the country of residence**. Private guest: name, email, phone, tax number. Company: company name, "Attn" contact person, address, company phone, VAT number, then "Booked by" the guest with their email and phone. Shared partial `pdf/partials/bill-to`; quotations fall back to their own recipient email and phone. Because the copy now holds email and phone, `bill_to` on invoices and quotations is stored encrypted (`encrypted:array`, migration `2026_12_12_100000` converts the column to text and encrypts existing copies).
+- The office QR now stands alone on documents, without a caption (client request, 30 Nov 2026).
+
+## Guest portal by email (GST-02, GST-05, client request 2 Dec 2026)
+
+- Email is free and already working, so the portal no longer depends on an SMS provider:
+  - At check-in the guest is emailed "Welcome to Lodge@Nyala: your guest portal" with their personal portal link (`PortalWelcomeMail`), as well as the SMS/WhatsApp message (`BookingMessages::portalWelcome`).
+  - When a guest scans the room QR and enters the phone number on the booking (or one the booker authorised), the 6-digit code is sent by SMS **and** emailed to the booking's email address (`PortalCodeMail`). The sign-in and verify screens say so. Numbers not on the stay still get the same reply and nothing is sent.
+- A failed email never stops the SMS/WhatsApp message or the check-in. Both emails appear in the Emails section as "Guest portal (code or link)" without their contents, so codes and sign-in links are never stored.
+- Tests: `PortalAccessTest` (GST-05 welcome email, GST-02 emailed code signs in, nothing emailed for an unknown number), `SentEmailsTest` (GST-03 contents not kept).
+
+## Workforce expansion (WFM-01..19, client specification 2 Dec 2026)
+
+- Checklist and gap analysis: `docs/WORKFORCE_EXPANSION.md`. Instructions for management: `docs/WORKFORCE_MANAGEMENT_GUIDE.md`.
+- Kept and extended, not replaced: employees, roster patterns (still the only scheduling engine), attendance punches and calculator, tasks, inspections.
+- New: employee name parts, birthday, address and private photo; "Invite to sign in"; work schedules (draft → preview → publish, recurrence, temporary periods, breaks, copy); presence-only attendance and early leave; `AttendanceSummary` and the Attendance register (CSV); task catalogue; duties with hand-overs and the Sunday/Monday swap; room responsibilities; 19 maintenance checks filtered by room features with per-check results; paused / blocked / awaiting-materials statuses; "What I Am Doing" staff home; Workforce today board; activity report with CSV; scheduled commands `workforce:generate-duties` (05:00) and `workforce:flag-long-activities` (hourly).
+- Data set up on the laptop: the seven employees (Lehlohonolo, Valencia, Keneuoe Salewe, Thato, Thabo, Isaac, Sandile) with departments and **draft** timetables, the catalogue, 8 activity buttons and 21 duties. Thabo's inspections and Isaac's pressure washing are switched off until frequencies and places are supplied. Room 7 (missing) and Room 1 (ambiguous) are not assigned.
+- Migrations `2026_12_13_100000` to `2026_12_13_130000`. Tests: `WorkforceScheduleTest`, `AttendanceSummaryTest`, `WorkforceDutiesTest`.
+- Timetables published on the laptop on 2 Dec 2026, from Mon 7 Dec 2026, until changed (client choice). Not done: Hikvision device untested on site; staff accounts not invited (no emails supplied).
+
+## My details and employee Work page (client request, 2 Dec 2026)
+
+- My details (staff panel) now asks for the ID or passport number, physical address, email address, phone number and next of kin (name, relationship, phone; the old emergency contact fields are the next of kin). All are required for a complete profile and stored encrypted (migration `2026_12_14_100000`). Changes waiting for approval are now encrypted too (they used to be plain JSON).
+- Employees › **Work** (also linked from each name on Workforce today): today's shift and rooms, what the person recorded they are doing, their recurring duties for the next 14 days, and their tasks under Now and overdue / Coming up / Done and cancelled. Open tasks can be edited (name, priority, due time, checklist, notes), reassigned or cancelled; finished tasks keep what was recorded and can get a manager's note. Latest 20 recorded activities.
+- Fixed: "Invite to sign in" crashed on its email check.
+- Tests: `EmployeeWorkTest`, plus an invite test through the Employees screen.
+- Duties can be deleted by management (tick several, or one row): `DutyAssignmentPolicy`; tasks already made are kept, hand-overs removed (client request, 2 Dec 2026). Test: `WorkforceDutiesTest`.
+- Duties can be for **This day only** (frequency `once`, migration `2026_12_15_100000`); adding or changing a duty makes today's task at once (`DutyScheduler::generateForDuty`). Client request, 2 Dec 2026.
+- One-day duties go to the named person even on an unscheduled day (with a note) and their task is made when the duty is saved, due that day (fix after Valencia's duty for 3 Dec did not show). The 05:00 duty run needs the scheduler (`php artisan schedule:work` on the laptop; the scheduler on Cloud).
+
+## Standard list features and attendance periods (client request, 3 Dec 2026)
+
+- **Attendance register**: Day, Week (Monday to Sunday) and Month buttons, Previous/Next, Today and a date picker; the day view adds each person's status and first/last clocking. CSV downloads for whichever period is shown. `AttendanceSummary::forPeriod` (the month view uses it too).
+- **Sorting and search everywhere**: every list column showing a real, unencrypted database field (names, dates, numbers, statuses, and fields through a single "belongs to" link such as department) can be sorted, and text fields are searched from the list's search box (`App\Support\TableColumnDefaults`, registered in `AppServiceProvider`). Encrypted fields (phones, ID numbers, addresses, email recipients) are never sorted or searched.
+- **Tick-box delete** ("Delete ticked", `App\Filament\Actions\BulkDelete`) on: sent emails, enquiries, guest requests and messages, lost property, reviews, price lists, room blocks (released ones), posts and pages (not published/system ones), maintenance schedules, checklist templates, cleaning estimates, departments, shifts, task types and activity types (only when not in use), leave requests (not approved), roster changes, public holidays, draft timetables, tasks (cancelled or never started), duties, amenities, FAQs, redirects, room types (existing). Management only; each ticked record is checked again and records that must be kept are skipped with a message.
+- **Never deletable** (financial, legal or history records): invoices, receipts, payments, refunds, quotations, bookings, guests, users, employees, attendance, finished tasks, inspections, daily reports, stock, settings, channels. Switch off, cancel or anonymise instead.
+- Tests: `ListScreensTest` (every admin list sorted by each column and searched; delete rules), `AttendanceSummaryTest` (day and week).
+
+## Recurring duties and status in My tasks (WFM-21, client request 3 Dec 2026)
+
+- **My tasks** (staff) now has **Today** (open tasks due today or overdue, or with no due time), **Coming up** and **Done** tabs, each with a count.
+- A **My recurring duties** panel above the list shows each duty the worker holds (their own or handed over to them), how often it runs and the next days it falls on their working days. Tasks made from a duty are marked "Recurring duty".
+- Opening My tasks or What I Am Doing makes today's tasks for that worker's duties at once (`DutyScheduler::generateForEmployee`), so the work is there even if the 05:00 run has not happened. It never makes a task twice or touches anyone else's duties.
+- **Update status** (replaces "Can't continue"): Working on it, Paused, Blocked, Waiting for materials. A note is required for blocked or waiting, and management is alerted as before. Start and Done are unchanged.
+- Tests: `WorkforceDutiesTest` (WFM-21).
+- **Timetables start 2 Dec 2026** (client request 3 Dec; laptop): the seven published timetables and their roster lines were moved from 7 Dec to 2 Dec (logged). Attendance for 2 and 3 Dec was worked out again; today's Laundry task, wrongly left for management as "Valencia is off", was given back to her.
+- **Fixed**: the daily duty run (and the on-opening run) crashed on the laptop when several duties had rooms (room types were loaded one at a time; Laravel refuses that outside production). Room types are now loaded with the duties. Test: "WFM-11 makes the day's tasks for several room duties at once".
+- **Fixed**: a day worked out as "off duty" in the morning stayed off duty after a timetable or roster change made it a working day. The stale record is now dropped and the day is decided after the shift, as for any working day. Test: "ATT-03 drops a morning off duty once a timetable makes the day a working day".
+
+## Editable timetables (WFM-22, client request 3 Dec 2026)
+
+- Published timetables are no longer read-only. **Edit** changes working days, times, lunch, name, notes, how long it repeats or its end, and can move the start earlier. A **Changes apply from** date decides where the change starts: earlier days keep their roster lines; from that date new lines replace them (`WorkSchedules::revise`, shared pattern writing with `publish`). Past dates are allowed and attendance for those days is worked out again (corrected days kept). The employee is notified and the change is logged with before/after.
+- Not allowed: changing the person or the type, starting later than before, editing a permanent timetable a later one replaced.
+- Tests: `WorkforceScheduleTest` (WFM-22).
+
+## Prices & room closures page (INV-09, client request 3 Dec 2026)
+
+- Bookings › **Prices & room closures**: one plain page with two buttons, **Change a price** and **Close a room**, and two lists (each room type's standard price with its period prices, and the rooms closed now or later).
+- **Price**: for a period (first to last night), or from today until changed (the standard price). A period price wins over any other price on those nights; other periods are shortened, split or removed around it. **Stop** removes a period price that has not started, or ends a running one last night. Bookings already made keep their price. `ChangeRoomTypePrice`.
+- **Close**: a room from a first to a last night, with a reason (refused while bookings exist on those nights, as before). **Reopen** from a chosen night: earlier nights stay closed. `BlockRoom`, `ReopenRoom`. Closures from channels (iCal) are not shown here.
+- Owner, manager and administrator only. Tests: `PricesAndClosuresTest`.
+
+## One-tap status on recurring duties (WFM-23, client request 3 Dec 2026)
+
+- In **My tasks › My recurring duties**, each duty shows today's task and its status with buttons: **Start**, **Finished** (the usual checklist/notes), **Already done** (**Room already clean** for room cleaning) and **Update status** (working on it, paused, blocked, waiting for materials). For a room the worker looks after, today's cleaning task for that room is used.
+- **Already done** (`TaskManager::markAlreadyDone`, new `tasks.already_done` column, migration `2026_12_17_100000`): finishes the task without the checklist, with an optional note, logged; a room still goes to inspection.
+- Managers: **Workforce today** has a "Today's tasks" column (each task and its status, "Found already done"); the employee Work page and the Tasks list mark tasks found already done.
+- Tests: `WorkforceDutiesTest` (WFM-23).
+- **Fix (3 Dec, client report)**: a room the worker looks after had no buttons until a checkout or stay-over made a cleaning task, so workers like Thato saw nothing to tap. Such rooms now show **Start cleaning** and **Room already clean** on days the duty falls on; either makes today's cleaning task for that room once (`DutyScheduler::roomTaskNow`, holder only) and records the status.
+
+## Staff messages and staff dashboard (MSG-07, DASH-01, client request 3 Dec 2026)
+
+- **Messages** (staff panel, and People › Staff messages in the admin panel): anyone with an active staff login can send a private message to anyone else with one — workers among themselves, with managers or reception. Conversations list with unread counts, "New message to" picker, conversation view refreshed every 5 seconds, Sent/Read marks. Text encrypted at rest (`staff_messages`, migration `2026_12_18_100000`); only the sender and recipient can read it — no role, management included, can read others' messages; nothing is edited or deleted from the app. The recipient gets an email "New message from …" without the text, once until they read (off-duty rule of StaffAlert applies). Sending is logged without the text. `StaffMessages`, `StaffMessagePolicy`.
+- **Staff dashboard**: the default welcome / Sign out card is replaced by **My day** (`App\Filament\Staff\Widgets\MyDay`): today's shift, clock-in, what they are doing, tasks today, unread messages, and big links to the screens they can open. Sign out stays in the menu under the person's name.
+- Tests: `StaffMessagesTest`.
+- **Fix (3 Dec)**: the admin copy of Messages used the address `/admin/messages`, which the guest message log already uses, so `/admin` failed to open ("Route [filament.admin.pages.messages] not defined"). It is now **People › Staff messages** at `/admin/staff-messages`. New test in `PanelAccessTest` opens both dashboards with their menus and checks every page has an address.
+- **Attachments (3 Dec, client request)**: a message can carry up to 5 attachments, **PDF files and pictures only** (JPG, PNG, WebP, GIF), 10 MB each, with or without text. The type is checked from the file's content, in the screen and again in `StaffMessages::send`; anything else (Word, Excel, programs) is refused. Files are kept in private storage (media library, collection `attachments`) and opened only through `/messages/{message}/attachments/{media}` (`StaffMessageAttachmentController`): the sender and the recipient only, management included in "nobody else"; PDFs open sandboxed. Pictures show in the conversation, PDFs as a link with name and size.
+
+## International phone numbers and WhatsApp links (PHONE-01, client request 3 Dec 2026)
+
+- Library: **giggsey/libphonenumber-for-php-lite** (PHP port of Google's libphonenumber), added at the client's request. `App\Support\PhoneNumbers` reads, checks and formats numbers: E.164 (`+27821234567`) for storage, `wa.me/27821234567` for links, flags and calling codes for the country list.
+- Reusable field `App\Filament\Forms\PhoneInput::make('phone', …)`: a searchable country list (🇿🇦 South Africa (+27) first; search by name or "+263") fused with the number box. It drops the leading 0, strips spaces, brackets and hyphens, never repeats the country code, switches the country when a number is typed with its code ("+263…", "00263…", "263…"), checks the number for the chosen country ("This is not a valid Zimbabwe (+263) number. Example: 071 234 5678."), and shows the WhatsApp link with **Copy link** and **Open WhatsApp** as the number is typed. Optional ready-to-send message.
+- Used in: WhatsApp price lists, invoice and quotation WhatsApp windows (their messages unchanged), guests, bookings, quotations (customer and "Book this quotation"), service bookings, company phone, employees (phone, next of kin), My profile, user accounts.
+- Stored data: new and changed numbers are saved in E.164. A number already on file is left exactly as stored until someone changes it (also when it does not check out), so nothing is rewritten and no staff profile change is flagged for approval. `Guest::normalisePhone` (used by lookups, bookings and the portal) uses libphonenumber for valid numbers and keeps the earlier digits-only form for anything else, so lookup hashes of numbers already on file still match.
+- `CreatePriceList::clickToChatUrl`, `InvoiceDelivery`/`QuotationDelivery::whatsAppUrl` and the website WhatsApp button build links through `PhoneNumbers::whatsAppUrl`.
+- Tests: `WhatsAppLinksTest` (PHONE-01): the five example numbers, cleaning, duplicate codes, detection, invalid numbers, country list, the price-list form (country choice, detection, error message, link shown) and guest edits (number kept / changed number stored in E.164).
+- **Clickable links (PHONE-02, client request 3 Dec)**: the link in a WhatsApp price-list, quotation or invoice message now sits on its own line, so WhatsApp always shows it as one tappable link. An https site writes every link with https (`URL::forceScheme` in `AppServiceProvider`, also behind Cloud's proxy). Links made on the laptop copy (`baseline-lodge.test`) cannot be tapped or opened by guests, because WhatsApp only links real internet addresses; staff now see a red warning there in the WhatsApp windows and on WhatsApp price lists (`GuestLinks`). Send guest links from the online site. Tests: `WhatsAppLinksTest` (PHONE-02).
+- **Fix (3 Dec, client report): "Please choose how you would like to pay" on a price-list booking.** With no bank details saved (PEND-04), the only choice, bank transfer, showed ticked but greyed out, and a browser never sends a greyed-out choice. The booking form now ticks only a choice that can be used. When none can (price-list booking without bank details) it says so above the choices and turns off the button, instead of failing after the guest fills everything in. Bank details are entered in Settings (`payments.bank_*`). Tests: `PriceListTest` (WA-02).
+
+## Email Centre step 1: receive and read (MAIL-01, client specification 3 Dec 2026)
+
+- **Package:** `directorytree/imapengine` (approved; pure PHP IMAP, brings `zbateson/mail-mime-parser`). HTML is cleaned with `symfony/html-sanitizer`, already installed through Filament.
+- **Tables** (`2026_12_19_100000_create_email_centre_tables`, new tables only): `mailboxes`, `mailbox_user`, `mail_folders`, `mail_conversations` (with a `channel` column for WhatsApp later), `mail_messages`, `mail_attachments`, `mail_sync_runs`.
+- **Sync** (`MailboxSync`, `mail:sync`, every 2 minutes, `withoutOverlapping`, `onOneServer`): folders found by special-use flags or usual names (`FolderDiscovery`), first check imports `import_days` (30), then only new UIDs; UIDVALIDITY reset, Message-ID de-duplication (and a stable id for mail without one), per-folder locks, backoff 2^n minutes up to 60, each run in `mail_sync_runs`. The raw message is downloaded once and stored encrypted; attachment files are extracted and scanned only when first opened (`AttachmentFiles`).
+- **Threading and guests** (`MessageStore`): In-Reply-To and References, also out of order; a conversation is linked to a guest only when exactly one guest has the sender's email hash.
+- **Reading** (`EmailCentre` page, Front desk menu, unread badge): folders, conversations (unread bold, 25 a page), the open conversation, one panel at a time on a phone, refreshes every 30 s, Check now, search. HTML through `MailCentreController::body` (cleaned, CSP sandbox, no scripts, internet pictures only after Show images, cid pictures embedded); attachments through `MailCentreController::attachment` (scanned, PDFs/pictures inline, everything else downloads, opening logged).
+- **Mailbox settings** (`MailboxResource`, Settings menu, Administrator only): address, display name, IMAP/SMTP host, port and security, username, password (encrypted, never shown, empty keeps it, never in the activity log), on/off, import days, save-sent-copy, who may open it, Test connection (IMAP and SMTP sign-in, nothing sent, password masked in errors), Choose folders, Recent checks.
+- **Permissions** (`MailboxAccess` and policies): Owner and Manager all mailboxes; Receptionist or Administrator only mailboxes they are given; housekeeping, maintenance, inspectors, kitchen and content editors never.
+- **Laptop:** the Gmail test mailbox (emaildethings@gmail.com) is set up from the SMTP details in `.env` and switched on; Test connection works for IMAP and SMTP; the first check imported 50 Inbox and 10 Sent messages. Cloud has no mailbox yet (needs its own settings entry and the scheduler, see the final report).
+- **Tests:** `MailSyncTest` (15) and `EmailCentrePageTest` (21) on an in-memory fake mail server (`MAIL_CENTRE_FAKE_SERVERS=true` in `phpunit.xml`).
+
+## Email Centre step 2: write and reply (MAIL-02, client specification 3 Dec 2026)
+
+- **Writing** (`EmailCentre` page, "New email" and Reply / Reply all / Forward on every message): To, Cc, Bcc, subject, editor with simple formatting, email templates, attachments (10 MB a file, 20 MB together), forwarding the original's attachments, Save draft. Replies quote the original and are threaded with In-Reply-To and References. The mailbox signature (Mailbox settings) is added at the start.
+- **Sending** (`SendEmail`): only from a mailbox the user may open and that is switched on; addresses checked (at most 50); HTML cleaned; sent through the mailbox's own SMTP (`MailTransports`); kept in the conversation in Sent at once (with who sent it and the Bcc list); logged in Emails (`SentEmail`, kind "Email Centre") and the activity log; the uploaded files and the draft are removed. Gmail keeps its own copy; other servers get one through IMAP APPEND when "save a copy" is on. When Gmail's copy arrives it is matched by Message-ID, not saved twice.
+- **Test safety:** `MAIL_CENTRE_ALLOWED_RECIPIENTS` (laptop: emaildethings@gmail.com) refuses any other address and says so; leave it empty on the live site.
+- **Drafts** (`mail_drafts`, encrypted): kept in the app for the person who wrote them, listed at the top of Drafts, opened again to finish or deleted.
+- **Email templates:** `MessageChannel::Email`; managers add them with "New email template" in Message wording (placeholders guest_first_name, guest_name, staff_name, booking_reference) and may delete them; automation wordings stay fixed. The SMS/WhatsApp spend summary ignores email.
+- **Archive, Delete, Move to Inbox / Not spam, Mark unread, Star** (`MailboxChanges`): shown at once; the server is updated at the start of the next check (every 2 minutes or Check now) and a failed change waits for the next one. Delete moves to Trash, Archive takes mail out of the Inbox (Gmail: All Mail). Nothing is deleted for good.
+- **Laptop:** the Administrator account has been given the test mailbox. One real email was sent from emaildethings@gmail.com to itself and matched to Gmail's Sent copy.
+- **Tests:** `EmailWritingTest` (11).
+
+## Email Centre step 3: guest panel and actions (MAIL-03, client specification 3 Dec 2026)
+
+- **Guest panel** above an open conversation (`ConversationLinks`): the linked guest (link to their page) or the sender's name and address; the linked booking; the guest's bookings, quotations and invoices with links (each shown only to roles that may see them).
+- **Actions:** Link to a guest (name, or the full email address because addresses are encrypted), New guest from this email (if exactly one guest already has the address, that guest is linked instead), Link to a booking (the guest's bookings, or search by reference), remove links. New booking and New quotation open the usual forms with the guest's name and address from the email (`StartsFromEmail`, `?email_conversation=`) and link the new booking or quotation to the conversation. Only for conversations the user may open.
+- **Sending documents:** Reply / Forward offer "Attach documents (PDF)" with the guest's invoices and quotations (`DocumentPdf`), each checked against the user's permission. Not kept in drafts.
+- **Table change:** nullable `mail_conversations.quotation_id`.
+- **Tests:** `GuestPanelTest` (6).
+
+## Email Centre step 4: teamwork (MAIL-04, client specification 3 Dec 2026)
+
+- **Who handles it:** Give to… (only people who may open the mailbox), Take it; shown in the list; search "Handled by: Me / Nobody yet".
+- **Status:** Open (no status), Waiting for guest, Done; search by status. A new email from the guest opens a conversation again.
+- **Internal notes** (`mail_notes`, encrypted): for staff only, never emailed; shown with the conversation's history (activity log: links, moves, status, sent emails, tasks).
+- **Tasks from an email:** Make a task (type, title, due, notes) through `TaskManager::create` with source `email` and `tasks.mail_conversation_id`; the usual task permissions apply; listed under the conversation.
+- **"Someone else is writing a reply":** opening Reply marks the user as writing for 90 seconds, kept alive by the page's 30-second refresh while the window is open, cleared on sending (`Teamwork`, cache). Other users see a warning on the conversation.
+- **No notifications** to the person given a conversation yet: the admin panel has no in-app notifications switched on.
+- **Table changes:** nullable `mail_conversations.assigned_to`, `status`, `status_changed_at`; new `mail_notes`; nullable `tasks.mail_conversation_id`.
+- **Tests:** `TeamworkTest` (5).
+
+## Email Centre step 5: instant delivery (MAIL-05, client specification 3 Dec 2026)
+
+- **Package:** `laravel/reverb` (approved). No npm packages were needed: Filament's panels already include an Echo client, switched on through `config/filament.php` only when `BROADCAST_CONNECTION=reverb`. The broadcasting installer's `resources/js/echo.js` and its import in the public site's `app.js` were removed again.
+- **`php artisan mail:listen [--mailbox=ID] [--max-time=SECONDS]`** (`MailListener`): one long process per mailbox. Checks the Inbox once on start, then waits with IMAP IDLE (renewed every 60 s, connection renewed every 25 min) and checks the Inbox the moment the server announces mail. Lost connections are retried after 10, 20, 40 … seconds, at most 5 minutes. A server without IDLE is left to the 2-minute scheduled check, which always stays on as the safety net. Per-folder locks stop it and the scheduler saving the same mail twice.
+- **Live refresh:** after a check saves new mail, `AnnounceNewMail` broadcasts `MailboxUpdated` (mailbox ID and count only) on `private-mail-centre.mailbox.{id}`; only people who may open the mailbox can join (`routes/channels.php`). The Email Centre page refreshes on it. If Reverb is off or down, nothing breaks: pages still refresh every 30 seconds.
+- **Laptop:** Reverb keys added to `.env`; `BROADCAST_CONNECTION` stays `log` until Reverb runs. To try it: set `BROADCAST_CONNECTION=reverb`, then run `php artisan reverb:start` and `php artisan mail:listen` in two terminals. A 30-second real run of `mail:listen` against the Gmail test mailbox connected, checked the Inbox and waited with IDLE.
+- **Cloud (client approved, 3 Dec 2026):** task scheduler switched on for the App instance (Flex 512 MiB), Reverb cluster `lodge-reverb` (100 connections) with WebSocket app `baseline-production` attached, `BROADCAST_CONNECTION=reverb` set, and background process `php artisan mail:listen` added. They take effect on the next deploy. `mail:listen` now waits (checking every minute) when no mailbox is switched on, instead of exiting, so the Cloud process does not restart over and over before a mailbox is set up.
+- **Tests:** `InstantDeliveryTest` (9).
+
+## Email Centre step 6: AI assistant, off by default (MAIL-06, client specification 3 Dec 2026)
+
+- **No package added.** `AnthropicAssistant` calls Claude's Messages API with Laravel's HTTP client (key in the `x-api-key` header, never logged; no tools, so the model can only return text). `FakeAssistant` gives canned replies in tests (`AI_DRIVER=fake`); `NullAssistant` when off.
+- **Settings → AI assistant** (Administrator only): on/off switch, API key (stored encrypted, never shown, kept out of the settings history; "Remove API key"), model for summaries/sorting/details (default Claude Haiku 5.5) and for drafts/wording (default Claude Sonnet 5.5), monthly spending limit in US cents, "sort new emails as they arrive". Shows this month's spend and the POPIA note. The `ai` settings are hidden from System settings. The assistant only works with the switch on, a key and a limit.
+- **Email Centre buttons** (`MailAssistant`): Summarise; Sort (enquiry / booking change / payment / complaint / other, urgent, suggested template; staff can change the label and urgency; badges in the list); Pick out details (dates, guests, room wishes, booking reference, invoice number; "New booking/quotation with these details" pre-fills the form for staff to check); Draft a reply (opens in the normal reply editor above the signature and quoted email; staff edit and press Send); Improve wording (button above the editor; formatting is not kept).
+- **Facts from the app:** a draft gets the guesthouse details from Settings ("not set" where empty), the guest's bookings, and availability and prices from `AvailabilityService` for the dates picked out; never bank details. The AI is told to write [please check: …] for anything missing.
+- **Safety:** email text goes in a marked `<email_data>` section that the AI is told never to obey; the last 10 messages, quoted text and attachments left out, numbers of 9+ digits removed (ID, card, bank, also phone numbers). Replies are checked (JSON validated, unknown labels/templates dropped, draft text escaped) before use. Only people who may open the mailbox can use it.
+- **Cost:** every call is recorded in `ai_calls` (feature, model, tokens, cost in millionths of a US dollar, no email text). `SpendGuard` refuses a call that could pass the monthly limit (worst case worked out first) and emails the owner once a month at 80%.
+- **Not done:** suggesting a template is part of Sort rather than its own button; Improve wording returns plain paragraphs.
+- **Tests:** `AiAssistantTest` (14).
+- **Later the same day (client request):** "Draft a reply" now picks out the dates and booking reference itself first (one cheap extra call), so one click is enough. The draft gets the rooms free for those dates with prices and a link to the website's availability page for those dates (made clickable; other addresses stay plain text), or is told nothing is free. A booking reference the guest mentions is used only if it is the sender's own booking. Tests: `AiAssistantTest` now 16; full suite 765.
+
+## Email Centre: less clutter (owner request, 3 Dec 2026)
+
+- On wide screens the main menu on the left is hidden on the Email Centre only (body class `lodge-focus-page`, rule in the panel theme); a menu button in the page's title bar shows it over the page (Esc hides it). The page uses the full screen width and a compact title bar instead of Filament's large heading.
+- Title bar: mailbox, last-checked time, Check now and Search as icon buttons, New email. Folders, list and conversation keep their places; on a phone it is still one panel at a time.
+- List items: sender, subject, snippet, and only Urgent, status and the handler's initials (guest and label badges removed from the list; the label shows in the conversation).
+- Conversation: subject with Archive, Delete, Mark unread as icons and the rest (Give to, Add note, Make a task, link guest/booking, new guest) under "More"; handler and status on one line; guest on one line with bookings, quotations and invoices folded away and New booking/quotation under "New…"; AI shows "Draft a reply" and "AI tools", results only once there are some; older messages fold to one line (click to open), the latest is open with Reply, Reply all, Forward; tasks and history folded at the end.
+- **Tick boxes (owner request, 3 Dec 2026):** each conversation in the list has a tick box, and a box at the top ticks the whole page. With anything ticked, a bar offers Archive (Inbox, Starred), Move to Inbox / Not spam (Archive, Trash, Spam), Delete to Trash (not in Trash), Mark read, Mark unread and Untick all. Only conversations in the open mailbox that the user may change are touched (`EmailCentre::moveSelected`, `markSelected`); changes reach the mail server at the next check, as for one conversation.
+

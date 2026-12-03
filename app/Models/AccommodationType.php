@@ -22,7 +22,7 @@ use Spatie\MediaLibrary\HasMedia;
  */
 #[Fillable([
     'name', 'slug', 'summary', 'description', 'base_occupancy', 'max_occupancy',
-    'base_nightly_rate_cents', 'extra_guest_nightly_cents', 'sort_order', 'is_active', 'is_demo',
+    'base_nightly_rate_cents', 'extra_guest_nightly_cents', 'sort_order', 'is_active', 'is_demo', 'features',
 ])]
 class AccommodationType extends Model implements HasMedia
 {
@@ -59,6 +59,7 @@ class AccommodationType extends Model implements HasMedia
             'base_occupancy' => 'integer',
             'max_occupancy' => 'integer',
             'is_active' => 'boolean',
+            'features' => 'array',
             'is_demo' => 'boolean',
         ];
     }

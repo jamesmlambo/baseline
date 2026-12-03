@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Enquiries;
 
 use App\Enums\EnquiryStatus;
 use App\Enums\EnquiryType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Enquiries\Pages\ListEnquiries;
 use App\Filament\Resources\Enquiries\Pages\ViewEnquiry;
 use App\Models\Enquiry;
@@ -106,7 +107,8 @@ class EnquiryResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 self::changeStatusAction(),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function changeStatusAction(): Action

@@ -65,6 +65,10 @@ it('LSR-02 never lets a slot go over its capacity in people', function (): void 
         ->and(walkIn($service, '2027-06-10 10:00', 1)->status)->toBe(ServiceBookingStatus::Confirmed);
 });
 
+it('LSR-02 gives leisure bookings an LN-LS reference', function (): void {
+    expect(walkIn(leisureService(), '2027-06-10 10:00', 2)->reference)->toMatch('/^LN-LS-[A-Z0-9]{6}$/');
+});
+
 it('LSR-02 allows one group at a time in a VIP area', function (): void {
     $vip = leisureService(['category' => ServiceCategory::Vip, 'capacity_unit' => Service::CAPACITY_BOOKINGS, 'capacity' => 1, 'duration_minutes' => 180]);
     walkIn($vip, '2027-06-10 10:00');

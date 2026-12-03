@@ -65,7 +65,7 @@ class AssetResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('room')->withCount(['tasks as open_tasks_count' => fn ($tasks) => $tasks->whereIn('status', [TaskStatus::Open, TaskStatus::InProgress])]))
+            ->modifyQueryUsing(fn ($query) => $query->with('room')->withCount(['tasks as open_tasks_count' => fn ($tasks) => $tasks->whereIn('status', TaskStatus::openCases())]))
             ->defaultSort('name')
             ->columns([
                 TextColumn::make('name')->searchable()->description(fn (Asset $record): ?string => $record->category),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\MessageChannel;
 use App\Enums\StaffRole;
 use App\Models\MessageTemplate;
 use App\Models\User;
@@ -27,9 +28,12 @@ class MessageTemplatePolicy
         return $this->manages($user);
     }
 
+    /**
+     * MAIL-02: managers add email templates for the Email Centre; message wordings for automations are fixed.
+     */
     public function create(User $user): bool
     {
-        return false;
+        return $this->manages($user);
     }
 
     public function update(User $user, MessageTemplate $template): bool
@@ -39,7 +43,7 @@ class MessageTemplatePolicy
 
     public function delete(User $user, MessageTemplate $template): bool
     {
-        return false;
+        return $template->channel === MessageChannel::Email && $this->manages($user);
     }
 
     public function deleteAny(User $user): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\TaskChecklistTemplates;
 
 use App\Enums\TaskType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\TaskChecklistTemplates\Pages\ManageTaskChecklistTemplates;
 use App\Models\TaskChecklistTemplate;
 use BackedEnum;
@@ -51,7 +52,8 @@ class TaskChecklistTemplateResource extends Resource
                 TextColumn::make('items')->label('Items')->state(fn (TaskChecklistTemplate $record): string => count($record->items ?? []).' items')
                     ->description(fn (TaskChecklistTemplate $record): string => mb_strimwidth(implode(', ', $record->items ?? []), 0, 120, '…')),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

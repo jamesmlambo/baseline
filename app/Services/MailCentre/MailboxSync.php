@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\MailCentre;
+
+use App\Enums\MailFolderRole;
+use App\Events\MailCentre\NewMailSaved;
+use App\Models\Mailbox;
+use App\Models\MailFolder;
+use App\Models\MailSyncRun;
+use App\Services\MailCentre\Server\MailServer;
+use App\Services\MailCentre\Server\MailServerFactory;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * MAIL-01: brings new mail in. One connection per run; for each folder only messages above the last UID saved
+ * (the first run imports the last N days). A new UIDVALIDITY means the server renumbered the folder, so it is
+ * read again and already-saved messages are recognised by their Message-ID. Each folder is locked while it is
+ * read, so the scheduled sync and instant delivery never save the same message twice. Failures back off
+ * (2, 4, 8 … minutes) and every run is logged in mail_sync_runs.
+ */
+class MailboxSync
+{
+    public const TRIGGER_SCHEDULE = 'schedule';
+
+    public const TRIGGER_MANUAL = 'manual';
+
+    public const TRIGGER_INSTANT = 'instant';
+
+    public function __construct(
+        private readonly MailServerFactory $servers,
+        private readonly FolderDiscovery $discovery,
+        private readonly MessageStore $store,
+        private readonly MailboxChanges $changes,
+    ) {}
+
+    /**
+     * Mailboxes whose turn it is (active and not backing off after errors).
+     *
+     * @return list<Mailbox>
+     */
+    public function due(): array
+    {
+        return Mailbox::query()->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('next_sync_at')->orWhere('next_sync_at', '<=', now()))
+            ->get()->all();
+    }
+
+    public function run(Mailbox $mailbox, string $trigger = self::TRIGGER_SCHEDULE, ?MailFolderRole $only = null, ?MailServer $server = null): MailSyncRun
+    {
+        $run = $mailbox->syncRuns()->create(['trigger' => $trigger, 'status' => 'running', 'started_at' => now()]);
+        $mailbox->forceFill(['last_sync_attempt_at' => now()])->save();
+
+        $ownConnection = $server === null;
+        $server ??= $this->servers->for($mailbox);
+        $saved = 0;
+
+        try {
+            if ($ownConnection) {
+                $server->connect();
+            }
+
+            $this->discovery->discover($mailbox, $server);
+
+            // MAIL-02: read/unread, stars and moves made in the Email Centre go to the server first.
+            $this->changes->push($mailbox, $server);
+
+            foreach (FolderDiscovery::syncedFolders($mailbox, $only) as $folder) {
+                $saved += $this->syncFolder($mailbox, $folder, $server);
+            }
+
+            $mailbox->forceFill(['last_synced_at' => now(), 'sync_failures' => 0, 'next_sync_at' => null, 'last_sync_error' => null])->save();
+            $run->forceFill(['status' => 'ok', 'new_messages' => $saved, 'finished_at' => now()])->save();
+        } catch (Throwable $exception) {
+            $failures = $mailbox->sync_failures + 1;
+            $reason = mb_substr(trim($exception->getMessage()) ?: class_basename($exception), 0, 500);
+
+            $mailbox->forceFill([
+                'sync_failures' => $failures,
+                'next_sync_at' => now()->addMinutes(min(2 ** $failures, (int) config('mail_centre.max_backoff_minutes', 60))),
+                'last_sync_error' => $reason,
+            ])->save();
+            $run->forceFill(['status' => 'failed', 'new_messages' => $saved, 'error' => $reason, 'finished_at' => now()])->save();
+
+            Log::warning('Email Centre sync failed', ['mailbox_id' => $mailbox->id, 'trigger' => $trigger, 'failures' => $failures, 'reason' => $reason]);
+        } finally {
+            if ($ownConnection) {
+                $server->disconnect();
+            }
+        }
+
+        if ($saved > 0) {
+            NewMailSaved::dispatch($mailbox->id, $saved);
+        }
+
+        return $run;
+    }
+
+    private function syncFolder(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
+    {
+        $lock = Cache::lock('mail-centre:sync-folder:'.$folder->id, 300);
+
+        if (! $lock->get()) {
+            // Another run is reading this folder right now.
+            return 0;
+        }
+
+        try {
+            $folder->refresh();
+            $validity = $server->uidValidity($folder->path);
+
+            if ($folder->uid_validity !== null && $folder->uid_validity !== $validity) {
+                $folder->last_uid = 0;
+            }
+
+            $folder->uid_validity = $validity;
+
+            $uids = $folder->last_uid === 0
+                ? $server->uidsSince($folder->path, CarbonImmutable::now('Africa/Johannesburg')->subDays(max(1, $mailbox->import_days)))
+                : $server->uidsAfter($folder->path, $folder->last_uid);
+
+            sort($uids);
+            $saved = 0;
+
+            foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
+                $remote = $server->fetch($folder->path, $uid);
+
+                if ($remote !== null && $this->store->save($mailbox, $folder, $folder->role, $uid, $remote->raw, $remote->flags) !== null) {
+                    $saved++;
+                }
+
+                $folder->last_uid = max($folder->last_uid, $uid);
+                $folder->save();
+            }
+
+            $folder->forceFill(['last_synced_at' => now()])->save();
+
+            return $saved;
+        } finally {
+            $lock->release();
+        }
+    }
+}

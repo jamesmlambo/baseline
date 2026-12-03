@@ -12,8 +12,10 @@ use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * The weekly roster: an employee works this shift on this weekday (1 = Monday … 7 = Sunday) (EMP-02).
+ * No shift means a day off (written by published work schedules, WFM-04). The optional break is
+ * the day's scheduled lunch or rest break (WFM-05); it is never deducted automatically.
  */
-#[Fillable(['employee_id', 'shift_id', 'weekday', 'effective_from', 'effective_until', 'works_public_holidays'])]
+#[Fillable(['employee_id', 'work_schedule_id', 'shift_id', 'weekday', 'effective_from', 'effective_until', 'works_public_holidays', 'break_starts_at', 'break_minutes'])]
 class RosterPattern extends Model
 {
     use LogsActivity;
@@ -32,6 +34,7 @@ class RosterPattern extends Model
             'effective_from' => 'date',
             'effective_until' => 'date',
             'works_public_holidays' => 'boolean',
+            'break_minutes' => 'integer',
         ];
     }
 

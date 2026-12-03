@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Reviews;
 
 use App\Actions\Portal\ModerateReview;
 use App\Enums\ReviewStatus;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Resources\Reviews\Pages\ListReviews;
 use App\Models\Review;
@@ -77,7 +78,8 @@ class ReviewResource extends Resource
                     ->authorize(fn (Review $record): bool => auth()->user()->can('moderate', $record))
                     ->requiresConfirmation()
                     ->action(fn (Review $record) => PaymentActions::run(fn () => app(ModerateReview::class)->handle($record, ReviewStatus::Rejected, auth()->user()), 'Review not published')),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

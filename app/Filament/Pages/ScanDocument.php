@@ -7,6 +7,13 @@ namespace App\Filament\Pages;
 use App\Actions\Reception\ResolveReceptionCode;
 use App\Enums\StaffRole;
 use App\Filament\Resources\Bookings\BookingResource;
+use App\Filament\Resources\Invoices\InvoiceResource;
+use App\Filament\Resources\Quotations\QuotationResource;
+use App\Models\Booking;
+use App\Models\CreditNote;
+use App\Models\Invoice;
+use App\Models\Quotation;
+use App\Models\Receipt;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -15,8 +22,8 @@ use UnitEnum;
 
 /**
  * Reception document scanner (REC-06). Works with the device camera, a USB/Bluetooth scanner
- * (which types the QR content and presses Enter), or a typed code. QR codes printed on invoices
- * open this page directly with ?code=…
+ * (which types the QR content and presses Enter), or a typed code. The office QR printed on every
+ * invoice, quotation, receipt and credit note opens this page directly with ?code=… and goes on to that document.
  */
 class ScanDocument extends Page
 {
@@ -26,7 +33,7 @@ class ScanDocument extends Page
 
     protected static ?string $navigationLabel = 'Scan document';
 
-    protected static ?string $title = 'Scan a booking document';
+    protected static ?string $title = 'Scan a document';
 
     protected static ?string $slug = 'scan';
 
@@ -55,12 +62,12 @@ class ScanDocument extends Page
     public function lookup(?string $value = null): void
     {
         $value ??= $this->scanned;
-        $booking = app(ResolveReceptionCode::class)->handle($value, auth()->user());
+        $found = app(ResolveReceptionCode::class)->handle($value, auth()->user());
 
-        if ($booking === null) {
+        if ($found === null) {
             $this->scanned = '';
             Notification::make()
-                ->title('No booking found')
+                ->title('No document found')
                 ->body('That code is not recognised. It may be old (revoked) or not from Lodge@Nyala.')
                 ->danger()
                 ->send();
@@ -68,6 +75,23 @@ class ScanDocument extends Page
             return;
         }
 
-        $this->redirect(BookingResource::getUrl('view', ['record' => $booking]));
+        $this->redirect($this->urlFor($found));
+    }
+
+    /**
+     * Where a scanned code leads: the document's own page in the admin. Receipts and credit notes have no
+     * page of their own, so a receipt opens the original receipt PDF and a credit note its invoice.
+     */
+    private function urlFor(Booking|Invoice|Quotation|Receipt|CreditNote $found): string
+    {
+        return match (true) {
+            $found instanceof Invoice => InvoiceResource::getUrl('view', ['record' => $found]),
+            $found instanceof Quotation => QuotationResource::getUrl('view', ['record' => $found]),
+            $found instanceof Receipt => route('documents.show', ['receipt', $found->public_token]),
+            $found instanceof CreditNote => $found->invoice_id !== null
+                ? InvoiceResource::getUrl('view', ['record' => $found->invoice_id])
+                : BookingResource::getUrl('view', ['record' => $found->booking_id]),
+            default => BookingResource::getUrl('view', ['record' => $found]),
+        };
     }
 }

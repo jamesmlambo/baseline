@@ -121,6 +121,7 @@ class BookingController extends Controller
                 specialRequests: $request->validated('special_requests'),
                 termsAccepted: true,
                 marketingConsent: $request->boolean('marketing_consent'),
+                details: $request->guestDetails(),
             ));
         } catch (RoomUnavailableException $exception) {
             return redirect()

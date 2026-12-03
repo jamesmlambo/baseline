@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PriceLists;
 
 use App\Actions\Messaging\CreatePriceList;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\PaymentActions;
+use App\Filament\Forms\PhoneInput;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\PriceLists\Pages\CreatePriceListPage;
 use App\Filament\Resources\PriceLists\Pages\ListPriceLists;
 use App\Models\PriceList;
+use App\Support\GuestLinks;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -53,10 +56,10 @@ class PriceListResource extends Resource
                 ]),
             Section::make('Customer (optional)')
                 ->columns(2)
-                ->description('Add the WhatsApp number to send the link automatically. You can also send it yourself from WhatsApp afterwards.')
+                ->description(fn (): string => trim('Add the WhatsApp number to send the link automatically. You can also send it yourself from WhatsApp afterwards. '.GuestLinks::warning()))
                 ->schema([
                     TextInput::make('customer_name')->label('First name')->maxLength(80),
-                    TextInput::make('customer_phone')->label('WhatsApp number')->tel()->maxLength(32),
+                    PhoneInput::make('customer_phone', 'WhatsApp number')->columnSpanFull(),
                     Toggle::make('send')->label('Send the link now')->default(true),
                 ]),
         ]);
@@ -104,6 +107,7 @@ class PriceListResource extends Resource
                     ->icon('heroicon-o-chat-bubble-oval-left')
                     ->color('success')
                     ->url(fn (PriceList $record): ?string => CreatePriceList::clickToChatUrl($record), shouldOpenInNewTab: true)
+                    ->tooltip(fn (): ?string => GuestLinks::warning())
                     ->visible(fn (PriceList $record): bool => $record->isUsable()),
                 Action::make('revoke')
                     ->label('Cancel link')
@@ -113,7 +117,8 @@ class PriceListResource extends Resource
                     ->visible(fn (PriceList $record): bool => $record->isUsable())
                     ->requiresConfirmation()
                     ->action(fn (PriceList $record) => PaymentActions::run(fn () => $record->forceFill(['revoked_at' => now()])->save(), 'Link cancelled')),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

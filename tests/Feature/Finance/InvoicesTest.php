@@ -18,6 +18,7 @@ use App\Mail\InvoiceMail;
 use App\Models\DocumentDelivery;
 use App\Models\Invoice;
 use App\Models\Message;
+use App\Notifications\NewConfirmedBooking;
 use App\Services\Finance\DocumentPdf;
 use App\Services\Finance\InvoiceDelivery;
 use App\Services\Payments\GatewayEvent;
@@ -27,6 +28,7 @@ use Database\Seeders\MessageTemplateSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -57,18 +59,19 @@ it('PAY-02 emails the invoice stamped PAID and sends an SMS when an online payme
     expect($sms->channel)->toBe(MessageChannel::Sms);
 });
 
-it('PAY-02 prints a QR code to the invoice on every invoice, with PAID in green or UNPAID in red', function (): void {
+it('PAY-02 stamps invoices PAID in green or UNPAID in red, with only the reception QR code', function (): void {
     $booking = reserve();
     $invoice = $booking->currentInvoice();
     $pdf = app(DocumentPdf::class);
 
     $unpaid = $pdf->html($invoice);
-    expect($unpaid)->toContain('#b91c1c;font-size:20px;font-weight:bold;letter-spacing:2px;">UNPAID')
-        ->toContain('alt="QR code for invoice '.$invoice->number.'"');
+    expect($unpaid)->toContain('class="stamp stamp-unpaid">UNPAID')
+        ->toContain('alt="Reception code"')
+        ->not->toContain('QR code for invoice');
 
     app(PaymentLedger::class)->recordAtReception($booking, PaymentMethod::Cash, $booking->total_cents, staffUser(StaffRole::Receptionist));
 
-    expect($pdf->html($invoice->fresh()))->toContain('#15803d;font-size:20px;font-weight:bold;letter-spacing:2px;">PAID')
+    expect($pdf->html($invoice->fresh()))->toContain('class="stamp stamp-paid">PAID')
         ->and($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
 });
 
@@ -176,6 +179,35 @@ it('PAY-02 records the invoice and receipt as emailed when the booking confirmat
     expect($invoice->emailStatus())->toBe('Sent 1× to guest@example.test')
         ->and($invoice->deliveries()->sole()->reason)->toBe(DocumentDelivery::REASON_BOOKING_CONFIRMED)
         ->and($receipt->emailStatus())->toBe('Sent 1× to guest@example.test');
+});
+
+it('MSG-03 emails reception who booked, the stay and what was paid when an online payment confirms a booking', function (): void {
+    Notification::fake();
+    $booking = reserve();
+
+    sendFakeWebhook(GatewayEvent::SUCCEEDED, startFakePayment($booking))->assertOk();
+
+    Notification::assertSentOnDemand(NewConfirmedBooking::class, function (NewConfirmedBooking $notification, array $channels, object $notifiable) use ($booking): bool {
+        $mail = $notification->toMail($notifiable);
+        $text = implode("\n", $mail->introLines);
+
+        return $notifiable->routeNotificationFor('mail') === 'booking@nyalalodge.co.za'
+            && $mail->subject === "New confirmed booking: Lerato Demo ({$booking->reference})"
+            && str_contains($text, 'Lerato Demo** has made a booking, and it is confirmed')
+            && str_contains($text, 'Thu 10 Jun 2027 to Sat 12 Jun 2027 (2 nights)')
+            && str_contains($text, $booking->fresh()->paidTotal()->format().' of '.$booking->total_cents->format())
+            && ! str_contains($text, 'guest@example.test');
+    });
+});
+
+it('MSG-03 sends no reception email while the reception address is empty', function (): void {
+    seedFinanceSettings(['booking.reception_email' => null]);
+    Notification::fake();
+
+    sendFakeWebhook(GatewayEvent::SUCCEEDED, startFakePayment(reserve()))->assertOk();
+
+    Notification::assertNothingSent();
+    Mail::assertSent(BookingConfirmedMail::class);
 });
 
 it('PAY-02 shows where an invoice was emailed and how many times to each address', function (): void {

@@ -15,7 +15,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * Attendance for one employee on one work date, derived from the roster and punches (ATT-03).
  * A corrected day is never recalculated automatically (ATT-04).
  */
-#[Fillable(['employee_id', 'work_date', 'shift_id', 'scheduled_start', 'scheduled_end', 'first_in', 'last_out', 'status', 'minutes_worked', 'late_minutes'])]
+#[Fillable(['employee_id', 'work_date', 'shift_id', 'scheduled_start', 'scheduled_end', 'first_in', 'last_out', 'status', 'minutes_worked', 'late_minutes', 'early_leave_minutes'])]
 class AttendanceDay extends Model
 {
     use LogsActivity;

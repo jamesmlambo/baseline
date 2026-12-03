@@ -7,14 +7,20 @@ use App\Actions\Housekeeping\GenerateDeepCleans;
 use App\Actions\Housekeeping\RunMaintenanceSchedules;
 use App\Actions\Messaging\RunMessageAutomations;
 use App\Actions\Portal\EscalateGuestRequests;
+use App\Models\Mailbox;
 use App\Services\Channels\ChannelSync;
+use App\Services\MailCentre\MailboxSync;
+use App\Services\MailCentre\MailListener;
 use App\Services\Operations\ProductionReadiness;
 use App\Services\Privacy\RetentionReview;
 use App\Services\Reports\DailyReports;
 use App\Services\Staff\Attendance\AttendanceCalculator;
+use App\Services\Workforce\DutyScheduler;
+use App\Services\Workforce\WorkActivities;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Sleep;
 
 Artisan::command('bookings:release-expired-holds', function (ReleaseExpiredHolds $action): void {
     $count = $action->handle();
@@ -155,4 +161,89 @@ Schedule::command('maintenance:run-schedules')
     ->dailyAt('06:05')
     ->timezone('Africa/Johannesburg')
     ->withoutOverlapping()
+    ->onOneServer();
+
+Artisan::command('workforce:generate-duties {--date= : Date (YYYY-MM-DD); default today}', function (DutyScheduler $scheduler): void {
+    $date = CarbonImmutable::parse((string) ($this->option('date') ?: 'today'), 'Africa/Johannesburg');
+    $this->info('Created '.count($scheduler->generateFor($date))." duty task(s) for {$date->toDateString()}.");
+})->purpose('Turn recurring duties into the day\'s tasks (WFM-11); safe to run more than once');
+
+Schedule::command('workforce:generate-duties')
+    ->dailyAt('05:00')
+    ->timezone('Africa/Johannesburg')
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Artisan::command('workforce:flag-long-activities', function (WorkActivities $activities): void {
+    $this->info("Flagged {$activities->flagLongRunning()} long-running activit(ies) for review.");
+})->purpose('Tell managers about What I Am Doing activities left running too long (WFM-15)');
+
+Schedule::command('workforce:flag-long-activities')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Artisan::command('mail:sync {--mailbox= : Only this mailbox (ID)}', function (MailboxSync $sync): void {
+    $mailboxes = $this->option('mailbox') !== null
+        ? Mailbox::query()->whereKey((int) $this->option('mailbox'))->where('is_active', true)->get()->all()
+        : $sync->due();
+
+    foreach ($mailboxes as $mailbox) {
+        $run = $sync->run($mailbox, MailboxSync::TRIGGER_SCHEDULE);
+        $this->line("{$mailbox->address}: {$run->status}, {$run->new_messages} new".($run->error !== null ? " ({$run->error})" : ''));
+    }
+})->purpose('Bring new email into the Email Centre (MAIL-01)');
+
+Artisan::command('mail:listen {--mailbox= : The mailbox (ID); needed when more than one is switched on} {--max-time=0 : Stop after this many seconds (0 = keep running)}', function (MailListener $listener): int {
+    $stopAt = (int) $this->option('max-time') > 0 ? now()->addSeconds((int) $this->option('max-time')) : null;
+    $stop = false;
+
+    if (extension_loaded('pcntl')) {
+        pcntl_async_signals(true);
+        pcntl_signal(SIGTERM, function () use (&$stop): void {
+            $stop = true;
+        });
+        pcntl_signal(SIGINT, function () use (&$stop): void {
+            $stop = true;
+        });
+    }
+
+    $shouldStop = fn (): bool => $stop || ($stopAt !== null && now()->greaterThanOrEqualTo($stopAt));
+    $find = fn () => Mailbox::query()->where('is_active', true)
+        ->when($this->option('mailbox') !== null, fn ($query) => $query->whereKey((int) $this->option('mailbox')))
+        ->get();
+
+    // As a Cloud background process it may start before any mailbox is set up: wait for one instead of exiting.
+    $waiting = false;
+
+    while (($active = $find())->isEmpty()) {
+        if ($shouldStop()) {
+            return 0;
+        }
+
+        if (! $waiting) {
+            $this->line('No switched-on mailbox yet; checking again every minute.');
+            $waiting = true;
+        }
+
+        Sleep::for(60)->seconds();
+    }
+
+    if ($active->count() > 1) {
+        $this->error('More than one mailbox is switched on: run one mail:listen per mailbox with --mailbox=ID.');
+
+        return 1;
+    }
+
+    $mailbox = $active->first();
+
+    $this->info("Listening for new email in {$mailbox->address} (Ctrl+C to stop).");
+    $listener->listen($mailbox, $shouldStop, fn (string $line) => $this->line(now('Africa/Johannesburg')->format('H:i:s').' '.$line));
+
+    return 0;
+})->purpose('Deliver new email to the Email Centre the moment it arrives (MAIL-05, IMAP IDLE)');
+
+Schedule::command('mail:sync')
+    ->everyTwoMinutes()
+    ->withoutOverlapping(10)
     ->onOneServer();

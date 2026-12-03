@@ -8,6 +8,7 @@ use App\Enums\RepeatUnit;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\HousekeepingActions;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Resources\Tasks\Pages\ListTasks;
@@ -17,6 +18,7 @@ use App\Models\RosterPattern;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\Housekeeping\TaskManager;
+use App\Services\Staff\Roster;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -88,7 +90,12 @@ class TaskResource extends Resource
             Select::make('assigned_to')
                 ->label('Give to')
                 ->options(fn (Get $get): array => HousekeepingActions::assigneeOptions(filled($get('type')) ? TaskType::from($get('type')) : null))
-                ->searchable(),
+                ->searchable()
+                ->live()
+                ->helperText(fn (Get $get): ?string => app(Roster::class)->availabilityNote(
+                    filled($get('assigned_to')) ? (int) $get('assigned_to') : null,
+                    filled($get('due_at')) ? CarbonImmutable::parse($get('due_at'), 'Africa/Johannesburg') : CarbonImmutable::today('Africa/Johannesburg'),
+                )),
             Select::make('priority')->options(TaskPriority::options())->default(TaskPriority::Normal->value)->required(),
             Section::make('When')
                 ->columnSpanFull()
@@ -170,6 +177,9 @@ class TaskResource extends Resource
             TextEntry::make('checklist')->label('Checklist')->columnSpanFull()->listWithLineBreaks()
                 ->state(fn (Task $record): array => array_map(fn (array $item): string => ($item['done'] ? '☑ ' : '☐ ').$item['label'], $record->checklistItems()))
                 ->placeholder('No checklist'),
+            TextEntry::make('checklist_results')->label('Problems found')->columnSpanFull()->listWithLineBreaks()->color('danger')
+                ->state(fn (Task $record): array => collect($record->checklist_results ?? [])->where('result', 'problem')->pluck('label')->all())
+                ->visible(fn (Task $record): bool => collect($record->checklist_results ?? [])->contains('result', 'problem')),
             TextEntry::make('notes')->columnSpanFull()->placeholder('—'),
             TextEntry::make('completion_notes')->label('Worker\'s notes')->columnSpanFull()->placeholder('—'),
             TextEntry::make('completer.name')->label('Completed by')->placeholder('—'),
@@ -187,7 +197,7 @@ class TaskResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('title')->searchable()->wrap()
-                    ->description(fn (Task $record): string => $record->type->label().($record->source !== Task::SOURCE_MANUAL ? ' · '.str_replace('_', ' ', $record->source) : '')),
+                    ->description(fn (Task $record): string => $record->type->label().($record->source !== Task::SOURCE_MANUAL ? ' · '.str_replace('_', ' ', $record->source) : '').($record->already_done ? ' · Found already done' : '')),
                 TextColumn::make('where')->label('Where')->state(fn (Task $record): string => $record->locationLabel()),
                 TextColumn::make('assignee.name')->label('Given to')->placeholder('Nobody yet')->color(fn (Task $record): ?string => $record->assigned_to === null && $record->status->isOpen() ? 'danger' : null),
                 TextColumn::make('priority')->badge()->formatStateUsing(fn (TaskPriority $state): string => $state->label())->color(fn (TaskPriority $state): string => $state->color()),
@@ -197,7 +207,7 @@ class TaskResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->multiple()->options(TaskStatus::options())
-                    ->default([TaskStatus::Open->value, TaskStatus::InProgress->value]),
+                    ->default(array_map(fn (TaskStatus $status): string => $status->value, TaskStatus::openCases())),
                 SelectFilter::make('type')->multiple()->options(TaskType::options()),
                 SelectFilter::make('assigned_to')->label('Given to')->options(fn (): array => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
             ])
@@ -207,7 +217,12 @@ class TaskResource extends Resource
                     ->icon('heroicon-o-user-plus')
                     ->authorize(fn (Task $record): bool => auth()->user()->can('assign', $record))
                     ->schema(fn (Task $record): array => [
-                        Select::make('assigned_to')->label('Give to')->options(HousekeepingActions::assigneeOptions($record->type))->searchable()->placeholder('Nobody (unassign)'),
+                        Select::make('assigned_to')->label('Give to')->options(HousekeepingActions::assigneeOptions($record->type))->searchable()->placeholder('Nobody (unassign)')
+                            ->live()
+                            ->helperText(fn (Get $get): ?string => app(Roster::class)->availabilityNote(
+                                filled($get('assigned_to')) ? (int) $get('assigned_to') : null,
+                                $record->due_at !== null ? CarbonImmutable::parse($record->due_at)->setTimezone('Africa/Johannesburg') : CarbonImmutable::today('Africa/Johannesburg'),
+                            )),
                     ])
                     ->fillForm(fn (Task $record): array => ['assigned_to' => $record->assigned_to])
                     ->action(fn (Task $record, array $data) => PaymentActions::run(
@@ -228,7 +243,8 @@ class TaskResource extends Resource
                     ->authorize(fn (Task $record): bool => auth()->user()->can('cancel', $record))
                     ->schema([Textarea::make('reason')->required()->rows(2)])
                     ->action(fn (Task $record, array $data) => PaymentActions::run(fn () => app(TaskManager::class)->cancel($record, auth()->user(), $data['reason']), 'Task cancelled')),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

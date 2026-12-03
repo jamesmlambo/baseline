@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\ActivityType;
 use App\Models\Amenity;
 use App\Models\Asset;
 use App\Models\AttendanceDay;
@@ -11,6 +12,8 @@ use App\Models\AttendanceImport;
 use App\Models\AttendancePunch;
 use App\Models\CleaningEstimate;
 use App\Models\Department;
+use App\Models\DutyAssignment;
+use App\Models\DutyTransfer;
 use App\Models\Employee;
 use App\Models\Faq;
 use App\Models\GuestMessage;
@@ -24,8 +27,13 @@ use App\Models\RosterPattern;
 use App\Models\Service;
 use App\Models\ServiceResource;
 use App\Models\Shift;
+use App\Models\TaskCategory;
 use App\Models\TaskChecklistTemplate;
+use App\Models\TaskDefinition;
 use App\Models\User;
+use App\Models\WorkActivity;
+use App\Models\WorkSchedule;
+use App\Policies\DutyAssignmentPolicy;
 use App\Policies\FrontDeskRecordPolicy;
 use App\Policies\LeisureCatalogPolicy;
 use App\Policies\OperationsRecordPolicy;
@@ -35,6 +43,7 @@ use App\Services\Notifications\LogPushNotifier;
 use App\Services\Notifications\PushNotifier;
 use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
+use App\Support\TableColumnDefaults;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +51,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\Events\RoleAttachedEvent;
 use Spatie\Permission\Events\RoleDetachedEvent;
@@ -68,6 +78,15 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! $this->app->isProduction());
 
+        // PHONE-02: an https site writes https links everywhere (also behind a proxy), so guest links sent by
+        // WhatsApp, SMS and email are full secure addresses that open with one tap.
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
+        // Every list: sort and search by real (unencrypted) database fields.
+        TableColumnDefaults::register();
+
         RateLimiter::for('enquiries', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
 
         // Guest portal (GST-02): per-device limits on top of the per-stay limits in PortalAccess.
@@ -91,9 +110,16 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($leisureModel, LeisureCatalogPolicy::class);
         }
 
-        foreach ([Employee::class, Department::class, Shift::class, RosterPattern::class, RosterChange::class, PublicHoliday::class, LeaveRequest::class, AttendanceDay::class, AttendancePunch::class, AttendanceImport::class] as $peopleModel) {
+        foreach ([Employee::class, Department::class, Shift::class, RosterPattern::class, WorkSchedule::class, RosterChange::class, PublicHoliday::class, LeaveRequest::class, AttendanceDay::class, AttendancePunch::class, AttendanceImport::class] as $peopleModel) {
             Gate::policy($peopleModel, PeopleRecordPolicy::class);
         }
+
+        // WFM-08..15: the task catalogue, duties and activity records are run by management only.
+        foreach ([TaskCategory::class, TaskDefinition::class, DutyTransfer::class, ActivityType::class, WorkActivity::class] as $workforceModel) {
+            Gate::policy($workforceModel, PeopleRecordPolicy::class);
+        }
+
+        Gate::policy(DutyAssignment::class, DutyAssignmentPolicy::class);
 
         Event::listen(RoleAttachedEvent::class, function (RoleAttachedEvent $event): void {
             $this->logRoleChange($event->model, $event->rolesOrIds, 'role_attached');

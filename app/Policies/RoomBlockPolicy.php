@@ -42,11 +42,11 @@ class RoomBlockPolicy
 
     public function delete(User $user, RoomBlock $block): bool
     {
-        return false;
+        return ! $block->isActive() && $this->managesInventory($user);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->managesInventory($user);
     }
 }

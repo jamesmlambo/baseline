@@ -1,7 +1,7 @@
 <x-layouts.portal title="Enter your code">
     <section class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-sand-200">
         <h1 class="font-display text-2xl font-semibold text-lodge-900">Enter your code</h1>
-        <p class="mt-2 text-ink-900/75">If that number is linked to this room's booking, we've sent it a 6-digit code. It works for 5 minutes.</p>
+        <p class="mt-2 text-ink-900/75">If that number is linked to this room's booking, we've sent a 6-digit code by SMS and to the email address on the booking. It works for 5 minutes.</p>
 
         <form method="POST" action="{{ route('portal.room.verify.submit', $token) }}" class="mt-6 space-y-4" novalidate>
             @csrf

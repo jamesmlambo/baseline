@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AccommodationTypes\Schemas;
 
 use App\Actions\Inventory\SetRoomCount;
+use App\Enums\RoomFeature;
 use App\Filament\Forms\MoneyInput;
 use App\Models\Amenity;
 use App\Support\Money;
@@ -116,6 +117,13 @@ class AccommodationTypeForm
                             ->label('Extra guest per night')
                             ->default('0.00')
                             ->required(),
+                    ]),
+                // WFM-14: decides which maintenance checks apply to these rooms. Nothing ticked = every check.
+                Section::make('Room features (for maintenance checks)')
+                    ->description('Tick what these rooms have. Maintenance checks that need something the rooms do not have are left out. Leave all empty to get every check.')
+                    ->collapsible()
+                    ->schema([
+                        CheckboxList::make('features')->hiddenLabel()->options(RoomFeature::options())->columns(2),
                     ]),
                 Section::make('Visibility')
                     ->columns(3)

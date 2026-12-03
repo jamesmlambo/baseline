@@ -26,11 +26,20 @@ trait ChecksStaffRoles
     }
 
     /**
-     * EMP-03: the owner and managers see and manage everyone's HR records.
+     * EMP-03: the owner and managers see and manage everyone's HR records. Client decision (WFM, 2 Dec 2026):
+     * administrators also control employee accounts, schedules, task allocation and attendance.
      */
     protected function managesPeople(User $user): bool
     {
-        return $this->hasRole($user, StaffRole::Owner, StaffRole::Manager);
+        return $this->hasRole($user, StaffRole::Owner, StaffRole::Manager, StaffRole::Administrator);
+    }
+
+    /**
+     * Owner, Manager and Administrator: may delete the records that are safe to delete (tick-box delete).
+     */
+    protected function isManagement(User $user): bool
+    {
+        return $this->hasRole($user, StaffRole::Owner, StaffRole::Manager, StaffRole::Administrator);
     }
 
     /**

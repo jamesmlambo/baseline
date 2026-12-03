@@ -8,6 +8,8 @@ use App\Actions\Bookings\ReassignRoom;
 use App\Actions\Reception\CheckOut;
 use App\Enums\GuestRequestType;
 use App\Enums\StaffRole;
+use App\Mail\PortalCodeMail;
+use App\Mail\PortalWelcomeMail;
 use App\Models\Message;
 use App\Models\PortalCode;
 use App\Models\Room;
@@ -34,6 +36,32 @@ it('GST-02 signs the booker in with the code sent to the booking phone', functio
     $this->get(route('portal.home'))->assertOk()->assertSee('Lerato');
 });
 
+it('GST-05 emails the guest the portal link when they check in', function (): void {
+    $booking = portalStay();
+
+    Mail::assertSent(PortalWelcomeMail::class, fn (PortalWelcomeMail $mail): bool => $mail->hasTo('guest@example.test')
+        && $mail->booking->is($booking)
+        && str_contains($mail->portalLink, '/stay/link/'.$booking->id));
+});
+
+it('GST-02 also emails the code to the booking email, and that code signs the guest in', function (): void {
+    $booking = portalStay();
+    captureSms();
+    $token = portalRoom($booking)->ensurePortalToken();
+
+    $this->post(route('portal.room.code', $token), ['phone' => PORTAL_BOOKER_PHONE])->assertRedirect(route('portal.room.verify', $token));
+
+    $emailed = null;
+    Mail::assertSent(PortalCodeMail::class, function (PortalCodeMail $mail) use (&$emailed): bool {
+        $emailed = $mail->code;
+
+        return $mail->hasTo('guest@example.test');
+    });
+
+    $this->post(route('portal.room.verify.submit', $token), ['phone' => PORTAL_BOOKER_PHONE, 'code' => $emailed])
+        ->assertRedirect(route('portal.home'));
+});
+
 it('GST-02 gives the same reply and sends nothing for a number that is not on the stay', function (): void {
     $booking = portalStay();
     $sent = captureSms();
@@ -43,6 +71,7 @@ it('GST-02 gives the same reply and sends nothing for a number that is not on th
         ->assertRedirect(route('portal.room.verify', $token));
 
     expect($sent)->toHaveCount(0)->and(PortalCode::query()->count())->toBe(0);
+    Mail::assertNotSent(PortalCodeMail::class);
 });
 
 it('GST-02 gives the same reply and sends nothing for an empty room', function (): void {

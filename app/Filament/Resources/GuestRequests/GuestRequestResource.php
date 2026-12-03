@@ -6,6 +6,7 @@ namespace App\Filament\Resources\GuestRequests;
 
 use App\Enums\GuestRequestStatus;
 use App\Enums\GuestRequestType;
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\GuestRequests\Pages\ListGuestRequests;
@@ -113,7 +114,8 @@ class GuestRequestResource extends Resource
                     ->authorize(fn (GuestRequest $record): bool => auth()->user()->can('update', $record))
                     ->requiresConfirmation()
                     ->action(fn (GuestRequest $record) => PaymentActions::run(fn () => app(GuestRequests::class)->cancel($record, auth()->user()), 'Cancelled')),
-            ]);
+            ])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

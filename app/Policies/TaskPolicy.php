@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\StaffRole;
+use App\Enums\TaskStatus;
 use App\Enums\TaskType;
 use App\Models\Task;
 use App\Models\User;
@@ -76,11 +77,12 @@ class TaskPolicy
 
     public function delete(User $user, Task $task): bool
     {
-        return false;
+        return $this->isManagement($user)
+            && ($task->status === TaskStatus::Cancelled || ($task->status === TaskStatus::Open && $task->started_at === null));
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 }

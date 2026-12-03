@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\MessageChannel;
+use App\Support\PhoneNumbers;
 use Database\Factories\GuestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -16,11 +17,12 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * Guest profile reused across bookings (BOOK-06). Email and phone are encrypted at rest and
+ * Guest profile reused across bookings (BOOK-06). Email, phone and the ID or passport number are
+ * encrypted at rest (the ID number is never written to the audit log); email and phone are
  * found through keyed lookup hashes of their normalised values (SEC-07).
  */
-#[Fillable(['first_name', 'last_name', 'email', 'phone', 'notes', 'marketing_consent', 'marketing_consent_at', 'channel_opt_outs'])]
-#[Hidden(['email_hash', 'phone_hash'])]
+#[Fillable(['first_name', 'last_name', 'email', 'phone', 'id_number', 'country_code', 'tax_number', 'vat_number', 'is_company', 'company_name', 'company_address', 'company_contact_person', 'company_phone', 'notes', 'marketing_consent', 'marketing_consent_at', 'channel_opt_outs'])]
+#[Hidden(['email_hash', 'phone_hash', 'id_number'])]
 class Guest extends Model
 {
     /** @use HasFactory<GuestFactory> */
@@ -31,6 +33,8 @@ class Guest extends Model
         return [
             'email' => 'encrypted',
             'phone' => 'encrypted',
+            'id_number' => 'encrypted',
+            'is_company' => 'boolean',
             'legal_hold_at' => 'datetime',
             'anonymised_at' => 'datetime',
             'marketing_consent' => 'boolean',
@@ -60,7 +64,7 @@ class Guest extends Model
         // Encrypted contact details are deliberately not copied into the audit log in clear text.
         return LogOptions::defaults()
             ->useLogName('guests')
-            ->logOnly(['first_name', 'last_name', 'email_hash', 'phone_hash', 'marketing_consent'])
+            ->logOnly(['first_name', 'last_name', 'email_hash', 'phone_hash', 'country_code', 'is_company', 'company_name', 'marketing_consent'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }
@@ -73,12 +77,20 @@ class Guest extends Model
     }
 
     /**
-     * South African numbers are stored in international form: 082 123 4567 → +27821234567.
+     * Phone numbers are stored in international (E.164) form: 082 123 4567 → +27821234567 (PHONE-01).
+     * A number libphonenumber cannot confirm keeps the earlier digits-only form, so lookups of numbers
+     * already on file still match.
      */
-    public static function normalisePhone(?string $phone): ?string
+    public static function normalisePhone(?string $phone, ?string $region = PhoneNumbers::DEFAULT_REGION): ?string
     {
         if ($phone === null) {
             return null;
+        }
+
+        $valid = PhoneNumbers::normalise($phone, $region);
+
+        if ($valid !== null) {
+            return $valid;
         }
 
         $digits = preg_replace('/\D+/', '', $phone) ?? '';

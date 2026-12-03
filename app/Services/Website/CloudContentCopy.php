@@ -42,7 +42,7 @@ final class CloudContentCopy
     private const SETTING_GROUP = 'contact';
 
     /** Other settings shown to guests on the website. */
-    private const SETTING_KEYS = ['booking.check_in_time', 'booking.check_out_time', 'general.site_name', 'website.intro', 'website.tagline'];
+    private const SETTING_KEYS = ['booking.check_in_time', 'booking.check_out_time', 'booking.reception_email', 'general.site_name', 'payments.document_terms', 'website.intro', 'website.tagline'];
 
     private const FAQ_COLUMNS = ['category', 'answer', 'sort_order', 'is_published', 'is_demo'];
 

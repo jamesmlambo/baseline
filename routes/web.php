@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Dev\FakeGatewayController;
+use App\Http\Controllers\EmployeePhotoController;
 use App\Http\Controllers\IcalExportController;
+use App\Http\Controllers\MailCentreController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Site\AvailabilityController;
 use App\Http\Controllers\Site\BookingController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\Site\PriceListController;
 use App\Http\Controllers\Site\RedirectController;
 use App\Http\Controllers\Site\RoomController;
 use App\Http\Controllers\Site\SitemapController;
+use App\Http\Controllers\StaffMessageAttachmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -53,6 +56,24 @@ Route::get('/p/{token}', [PriceListController::class, 'show'])
 Route::get('/documents/{type}/{token}', DocumentController::class)
     ->where(['type' => 'invoice|receipt|quotation', 'token' => '[A-Za-z0-9]{48}'])
     ->name('documents.show');
+
+// WFM-01: private employee photos (the employee themselves or management only).
+Route::get('/people/photo/{employee}', EmployeePhotoController::class)
+    ->middleware('web')
+    ->whereNumber('employee')
+    ->name('staff.photo');
+
+// MSG-07: private message attachments (the sender and the recipient only).
+Route::get('/messages/{message}/attachments/{media}', StaffMessageAttachmentController::class)
+    ->middleware('web')
+    ->whereNumber(['message', 'media'])
+    ->name('staff-messages.attachment');
+
+// MAIL-01: Email Centre message HTML (cleaned, sandboxed) and attachments, for those who may open the mailbox.
+Route::middleware('web')->prefix('email-centre')->whereNumber(['message', 'attachment'])->group(function (): void {
+    Route::get('/messages/{message}/body', [MailCentreController::class, 'body'])->name('email-centre.body');
+    Route::get('/attachments/{attachment}', [MailCentreController::class, 'attachment'])->name('email-centre.attachment');
+});
 
 Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')

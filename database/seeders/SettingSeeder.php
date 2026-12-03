@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Setting;
+use App\Support\DocumentTerms;
 use Illuminate\Database\Seeder;
 
 /**
@@ -37,6 +38,7 @@ class SettingSeeder extends Seeder
             $this->setting('contact', 'contact.website', 'Website address', null, 'string', 'PEND-04', 'Shown in the footer and on the Contact page, e.g. www.example.co.za.'),
             $this->setting('booking', 'booking.hold_minutes_online', 'Online / WhatsApp hold duration (minutes)', 30, 'integer', 'PEND-01', 'Development default only. Reviewers proposed 2 hours; the client has not decided.'),
             $this->setting('booking', 'booking.hold_hours_manual_eft', 'Manual EFT hold duration (hours)', null, 'integer', 'PEND-01', 'Staff choose an expiry for each manual hold until this is decided. Reviewers proposed 12–24 hours.'),
+            $this->setting('booking', 'booking.reception_email', 'Reception email for new confirmed bookings', 'booking@nyalalodge.co.za', 'string', null, 'Gets an email each time a booking is confirmed (for example after a successful online payment). Leave empty to switch it off.'),
             $this->setting('booking', 'booking.check_in_time', 'Check-in time', null, 'time', 'PEND-05'),
             $this->setting('booking', 'register.required_fields', 'Guest register: required fields', ['full_name'], 'list', 'VERIFY', 'Which fields the law requires (e.g. ID number, nationality) must be confirmed by a legal adviser. Options: full_name, id_type, id_number, nationality, home_address, vehicle_registration, number_of_guests.'),
             $this->setting('booking', 'booking.check_out_time', 'Check-out time', null, 'time', 'PEND-05'),
@@ -49,6 +51,7 @@ class SettingSeeder extends Seeder
             $this->setting('payments', 'payments.vat_number', 'VAT number', null, 'string', 'VERIFY', 'Only if the business is VAT-registered. Leave empty otherwise.'),
             $this->setting('payments', 'payments.vat_rate_percent', 'VAT rate added to invoices (%)', null, 'integer', 'VERIFY', 'Leave empty unless a tax adviser confirms VAT applies (COMPLIANCE_TODO).'),
             $this->setting('payments', 'payments.invoice_due_days', 'Invoice due after (days)', 0, 'integer', 'PEND-05', 'Development default: due immediately.'),
+            $this->setting('payments', DocumentTerms::SETTING_KEY, 'Terms and conditions on invoices, quotes and receipts', DocumentTerms::CLIENT_WORDING, 'text', null, 'Printed at the bottom of every document, made smaller when needed so the document stays on one page. One section per paragraph, each starting with its heading in capitals and a colon.'),
             $this->setting('messaging', 'messaging.preferred_channel', 'Send automatic messages by (whatsapp or sms)', 'whatsapp', 'string', 'PEND-07', 'Development default. Depends on the providers chosen.'),
             $this->setting('messaging', 'messaging.feedback_request_enabled', 'Send a feedback request the day after checkout (yes/no)', 'no', 'string', 'PEND-14', 'Optional automation; off until the client approves it.'),
             $this->setting('messaging', 'price_lists.valid_hours', 'WhatsApp price-list links work for (hours)', 24, 'integer', 'PEND-01', 'Development default. A link never holds a room.'),
@@ -69,6 +72,8 @@ class SettingSeeder extends Seeder
             $this->setting('privacy', 'retention.portal_code_months', 'Delete guest-portal sign-in codes after (months)', null, 'integer', 'PEND-11', 'Empty = keep. Codes are stored as hashes only.'),
             $this->setting('privacy', 'retention.enforcement_enabled', 'Apply the retention periods automatically (yes/no)', 'no', 'string', 'PEND-11', 'Off: nothing is changed or deleted until the client approves the periods. Run "php artisan privacy:retention" to see the effect first.'),
             $this->setting('reports', 'reports.daily_time', 'Daily owner report time', '17:00', 'time'),
+            $this->setting('attendance', 'attendance.single_punch_counts_as_present', 'One clocking a day counts as present (yes/no)', 'yes', 'string', null, 'Presence-only attendance (WFM-06): one face/fingerprint clocking on a working day marks the person present. No finishing time or hours are invented; hours are only counted from a real clock-in and clock-out. Say no to require both.'),
+            $this->setting('attendance', 'activities.open_alert_hours', 'Warn managers when an activity is still running after (hours)', 10, 'integer', null, 'What I Am Doing (WFM-15): an activity left running longer than this is flagged for review.'),
             $this->setting('portal', 'portal.welcome', 'Guest portal: welcome message', null, 'text', 'PEND-04', 'Shown at the top of the guest portal.'),
             $this->setting('portal', 'portal.wifi_name', 'Guest portal: Wi-Fi network name', null, 'string', 'PEND-04'),
             $this->setting('portal', 'portal.wifi_password', 'Guest portal: Wi-Fi password', null, 'string', 'PEND-04', 'Only shown to signed-in guests.'),

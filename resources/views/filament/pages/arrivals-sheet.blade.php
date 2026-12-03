@@ -21,8 +21,11 @@
     </div>
 
     <div style="background:#fff;color:#1c1917;border-radius:.75rem;padding:1.25rem;font-size:.8rem;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #0f514b;padding-bottom:.5rem;margin-bottom:1rem;">
-            <strong style="font-size:1.1rem;color:#0f514b;">Lodge@Nyala — reception sheet</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #31473a;padding-bottom:.5rem;margin-bottom:1rem;">
+            <span style="display:flex;align-items:center;gap:.75rem;">
+                <img src="{{ asset('images/logo-document.png') }}" alt="Lodge@Nyala" style="height:3.25rem;width:auto;">
+                <strong style="font-size:1.1rem;color:#31473a;">Lodge@Nyala — reception sheet</strong>
+            </span>
             <span>Printed {{ $generatedAt->format('j M Y H:i') }} · valid for today only · CONFIDENTIAL</span>
         </div>
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Faqs;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Faqs\Pages\CreateFaq;
 use App\Filament\Resources\Faqs\Pages\EditFaq;
 use App\Filament\Resources\Faqs\Pages\ListFaqs;
@@ -59,7 +60,8 @@ class FaqResource extends Resource
                 IconColumn::make('is_published')->label('Published')->boolean(),
                 IconColumn::make('is_demo')->label('Demo')->boolean()->trueColor('warning')->falseColor('success'),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

@@ -38,12 +38,12 @@ class EnquiryPolicy
 
     public function delete(User $user, Enquiry $enquiry): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return $this->isManagement($user);
     }
 
     private function handlesEnquiries(User $user): bool

@@ -35,6 +35,8 @@ function bookingForm(int $typeId, array $overrides = []): array
         'last_name' => 'Demo',
         'email' => 'Lerato@Example.test',
         'phone' => '082 555 0101',
+        'id_number' => '8001015009087',
+        'country' => 'ZA',
         'payment_method' => 'instant_eft',
         'accept_terms' => '1',
         ...$overrides,
@@ -69,7 +71,7 @@ it('creates a held booking with guest profile, extras and invoice, and emails th
         ->and($booking->guest->fullName())->toBe('Lerato Demo')
         ->and($booking->currentInvoice()->total_cents->cents)->toBe(260_000)
         ->and($booking->currentInvoice()->lines)->toHaveCount(2)
-        ->and($booking->currentInvoice()->number)->toBe('INV-000001');
+        ->and($booking->currentInvoice()->number)->toBe('LN-INV-000001');
 
     Mail::assertSent(BookingReceived::class, fn (BookingReceived $mail): bool => $mail->hasTo('lerato@example.test'));
 });

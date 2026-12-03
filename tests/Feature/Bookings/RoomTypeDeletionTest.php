@@ -66,3 +66,17 @@ it('INV-08 does not let reception delete room types', function (): void {
 
     expect(AccommodationType::query()->whereKey($type->id)->exists())->toBeTrue();
 });
+
+it('INV-08 deletes a never-booked room type from the command line, and keeps a booked one', function (): void {
+    staffUser(StaffRole::Owner);
+    AccommodationType::factory()->withRooms(2)->create(['slug' => 'old-duplicate']);
+    $booked = AccommodationType::factory()->withRooms(1)->create(['slug' => 'garden-room']);
+    bookType($booked, stay('2027-05-01', '2027-05-03'));
+
+    $this->artisan('app:delete-room-type', ['slug' => 'old-duplicate', '--force' => true])->expectsOutputToContain('Deleted')->assertSuccessful();
+    $this->artisan('app:delete-room-type', ['slug' => 'garden-room', '--force' => true])->expectsOutputToContain('has been booked before')->assertFailed();
+    $this->artisan('app:delete-room-type', ['slug' => 'no-such-room', '--force' => true])->expectsOutputToContain('nothing to delete')->assertSuccessful();
+
+    expect(AccommodationType::query()->where('slug', 'old-duplicate')->exists())->toBeFalse()
+        ->and(AccommodationType::query()->where('slug', 'garden-room')->exists())->toBeTrue();
+});

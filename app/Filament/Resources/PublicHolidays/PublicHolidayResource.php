@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PublicHolidays;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\PublicHolidays\Pages\ManagePublicHolidays;
 use App\Models\PublicHoliday;
 use BackedEnum;
@@ -47,7 +48,8 @@ class PublicHolidayResource extends Resource
                 TextColumn::make('date')->date('D j M Y'),
                 TextColumn::make('name'),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

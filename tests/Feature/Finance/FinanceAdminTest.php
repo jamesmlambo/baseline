@@ -48,6 +48,9 @@ it('REC-03 lets reception create a booking that holds a specific room until a ch
             'first_name' => 'Walk',
             'last_name' => 'In',
             'phone' => '082 111 2222',
+            'email' => 'reception-2222@example.test',
+            'id_number' => '8001015009087',
+            'country' => 'ZA',
             'source' => 'walk_in',
             'hold_expires_at' => now()->addHours(5)->format('Y-m-d H:i:s'),
         ])
@@ -76,6 +79,9 @@ it('explains when reception tries to book a room that is taken', function (): vo
             'first_name' => 'Late',
             'last_name' => 'Comer',
             'phone' => '082 111 3333',
+            'email' => 'reception-3333@example.test',
+            'id_number' => '8001015009087',
+            'country' => 'ZA',
             'source' => 'phone',
             'hold_expires_at' => now()->addHours(5)->format('Y-m-d H:i:s'),
         ])

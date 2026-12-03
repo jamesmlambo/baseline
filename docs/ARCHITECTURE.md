@@ -91,3 +91,8 @@ Record every compatibility or design decision here (MASTER_PROMPT §0).
 | 2026-11-21 | No Content-Security-Policy yet | Filament and Livewire rely on inline scripts; a strict CSP needs nonce support and testing at go-live. |
 | 2026-11-21 | Final verification: bookings and enquiries encrypt their contact copies; booking audit entries no longer copy email/phone | SEC-07 applied consistently; no search depends on these columns. |
 | 2026-11-21 | Role changes go through `SyncStaffRoles`; only an Owner grants/removes Owner | Stops an Administrator escalating to Owner (financial overrides, anonymisation). |
+| 2026-12-02 | Workforce: the roster engine (`roster_patterns`) stays the only scheduling engine; a published work schedule writes dated patterns, never edits the past | One source of truth for who works when; attendance, duties and warnings all read `Roster::dayFor`. |
+| 2026-12-02 | Attendance figures come only from `AttendanceSummary` (register screen, CSV, staff home) | Same numbers everywhere; clock punches stay the only evidence of attendance. |
+| 2026-12-02 | "What I Am Doing" activities are a separate record (`work_activities`) and never create attendance or pay | Self-reported work must not be mistaken for verified presence; the board shows both side by side. |
+| 2026-12-02 | Duties generate tasks daily with idempotency key `duty:{id}:{date}`; room responsibilities route cleans instead of making daily tasks | Safe to rerun; rooms are only cleaned when check-outs, stay-overs or management call for it. |
+

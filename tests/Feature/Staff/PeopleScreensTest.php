@@ -116,5 +116,5 @@ it('EMP-03 shows staff their shifts and lets them ask for leave and update detai
         ->assertNotified('Sent for approval');
 
     expect(LeaveRequest::query()->sole()->status)->toBe(LeaveStatus::Pending)
-        ->and($employee->fresh()->pending_changes)->toBe(['phone' => '082 555 0000']);
+        ->and($employee->fresh()->pending_changes)->toBe(['phone' => '+27825550000']);
 });

@@ -9,6 +9,6 @@ it('shows the public homepage with the Lodge@Nyala name', function (): void {
         ->assertSee('We will never ask for your card details by WhatsApp, SMS or chat.');
 });
 
-it('shows the demo-content banner outside production', function (): void {
-    $this->get('/')->assertSee('DEMO');
+it('shows no demo-content banner (client asked for all demo references to go)', function (): void {
+    $this->get('/')->assertDontSee('placeholders. Replace before launch');
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Users\Schemas;
 
 use App\Enums\StaffRole;
+use App\Filament\Forms\PhoneInput;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -29,9 +30,7 @@ class UserForm
                             ->required()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),
-                        TextInput::make('phone')
-                            ->tel()
-                            ->maxLength(32),
+                        PhoneInput::make('phone', 'Phone'),
                         Toggle::make('is_active')
                             ->label('Active')
                             ->helperText('Inactive accounts cannot sign in to any panel.')

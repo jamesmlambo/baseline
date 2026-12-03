@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\PriceList;
 use App\Services\Availability\AvailabilityService;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -32,6 +33,9 @@ class PriceListController extends Controller
         $results = collect($availability->search($priceList->stay(), $priceList->adults, $priceList->children))
             ->filter->isAvailable()
             ->values();
+
+        // Room photos, so guests can see a room before choosing it.
+        EloquentCollection::make($results->pluck('type'))->load('media');
 
         return view('site.price-list', ['priceList' => $priceList, 'results' => $results]);
     }

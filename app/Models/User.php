@@ -13,6 +13,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -59,6 +60,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             ->logOnly(['name', 'email', 'phone', 'is_active'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * MAIL-01: shared mailboxes this login has been given in the Email Centre (owners and managers see all).
+     *
+     * @return BelongsToMany<Mailbox, $this>
+     */
+    public function mailboxes(): BelongsToMany
+    {
+        return $this->belongsToMany(Mailbox::class);
     }
 
     /**

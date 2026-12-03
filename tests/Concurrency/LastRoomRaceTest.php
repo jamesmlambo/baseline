@@ -46,7 +46,7 @@ it('INV-03 makes a rival connection wait, then fail, while another booking holds
     // A rival process has created its own booking row and is about to claim the same nights.
     $rivalBookingRoomId = DB::connection('pgsql_rival')->transaction(function () use ($type, $room): int {
         $bookingId = DB::connection('pgsql_rival')->table('bookings')->insertGetId([
-            'reference' => 'BL-RIVAL1',
+            'reference' => 'LN-RIVAL1',
             'status' => 'pending',
             'payment_status' => 'unpaid',
             'source' => 'phone',

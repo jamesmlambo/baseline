@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Livewire\GuestPortalAlert;
+use App\Support\PanelTheme;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -23,6 +24,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Illuminate\View\View;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -32,8 +34,13 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('Lodge@Nyala')
             ->favicon(asset('images/favicon-32.png'))
+            ->brandLogo(fn (): View => view('filament.brand-logo'))
+            ->brandLogoHeight('2.5rem')
+            ->font('Nunito')
+            ->serifFont('Cardo')
             ->login()
             ->passwordReset()
             ->profile(isSimple: false)
@@ -42,7 +49,7 @@ class AdminPanelProvider extends PanelProvider
                 isRequired: true,
             )
             ->colors([
-                'primary' => Color::Teal,
+                'primary' => PanelTheme::primary(),
                 'gray' => Color::Stone,
             ])
             ->navigationGroups([

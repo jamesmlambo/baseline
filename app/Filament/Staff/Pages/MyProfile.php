@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Filament\Forms\PhoneInput;
 use App\Models\Employee;
 use App\Services\Staff\EmployeeProfiles;
 use BackedEnum;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -68,11 +72,29 @@ class MyProfile extends Page
                 Text::make(fn (): string => $this->employee()->changes_submitted_at !== null
                     ? 'Your last changes are waiting for a manager to approve them.'
                     : 'Changes are checked by a manager before they take effect.'),
+                Text::make(function (): string {
+                    $missing = $this->employee()->missingProfileDetails();
+
+                    return $missing === [] ? 'Your profile is complete.' : 'Still needed: '.implode(', ', $missing).'.';
+                }),
+                TextInput::make('first_name')->label('First name')->maxLength(80),
+                TextInput::make('middle_names')->label('Middle names (if any)')->maxLength(120),
+                TextInput::make('surname')->label('Surname')->maxLength(80),
                 TextInput::make('preferred_name')->label('Name you go by')->maxLength(255),
-                TextInput::make('phone')->label('Mobile number')->tel()->maxLength(32),
-                TextInput::make('emergency_contact_name')->label('Emergency contact')->maxLength(255),
-                TextInput::make('emergency_contact_phone')->label('Emergency contact number')->tel()->maxLength(32),
-                FileUpload::make('photo')->label('Photo (optional)')->image()->maxSize(4096)->disk('local')->directory('profile-uploads')->visibility('private'),
+                DatePicker::make('date_of_birth')->label('Date of birth')->native(false)->maxDate(today()->subYears(15))->displayFormat('j F Y'),
+                TextInput::make('id_number')->label('ID or passport number')->maxLength(32),
+                Textarea::make('residential_address')->label('Physical address')->rows(2)->maxLength(500),
+                TextInput::make('email')->label('Email address')->email()->maxLength(190),
+                PhoneInput::make('phone', whatsApp: false)->columnSpanFull(),
+                Section::make('Next of kin')->columns(3)->schema([
+                    TextInput::make('emergency_contact_name')->label('Name')->maxLength(255),
+                    TextInput::make('next_of_kin_relationship')->label('Relationship')->placeholder('e.g. Mother, Husband')->maxLength(60),
+                    PhoneInput::make('emergency_contact_phone', whatsApp: false)->columnSpanFull(),
+                ]),
+                // Taken with the phone's camera or chosen from its gallery; kept private and seen only by managers.
+                FileUpload::make('photo')->label('Profile photo')->image()->imageEditor(false)
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(4096)
+                    ->disk('local')->directory('profile-uploads')->visibility('private'),
             ]);
     }
 

@@ -23,4 +23,5 @@ Seeded from `FINAL_SPECIFICATION.md` §3.2. Items with a setting show up in **Ad
 | PEND-15 | Inspection scoring scale and pass mark | `inspections.scale_max` (5), `inspections.pass_mark` (4) | Development defaults: every checklist item scored 0–5; below 4 fails and creates rework. |
 | PEND-07b | Fetch channel calendars automatically | `channels.ical_fetch_enabled` (no) | Calendars are uploaded or pasted by staff until the server may download them. |
 | PEND-13 | Non-functional targets | — | FINAL_SPECIFICATION §20 values used as design targets. |
+| PEND-16 | Email Centre AI assistant (MAIL-06) | `ai.enabled` (off), no API key, no `ai.monthly_cap_usd_cents` | Paid calls only after the client approves: provider account and key, monthly limit, whether new emails are sorted automatically, privacy notice wording. |
 | PEND-14 | Optional extras | `features.indemnity`, `features.vouchers`, `features.packages`, `features.event_hire` (all "no") | Off by default. Only the indemnity acknowledgement is built; its wording needs legal review. |

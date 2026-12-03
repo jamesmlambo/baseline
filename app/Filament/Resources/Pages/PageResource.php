@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Pages;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Pages\Pages\CreatePage;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
@@ -38,7 +39,8 @@ class PageResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return PagesTable::configure($table);
+        return PagesTable::configure($table)
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

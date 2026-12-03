@@ -146,7 +146,7 @@ class PlaceBooking
         $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
         do {
-            $reference = 'BL-'.collect(range(1, 6))
+            $reference = 'LN-'.collect(range(1, 6))
                 ->map(fn (): string => $alphabet[random_int(0, strlen($alphabet) - 1)])
                 ->implode('');
         } while (Booking::query()->where('reference', $reference)->exists());

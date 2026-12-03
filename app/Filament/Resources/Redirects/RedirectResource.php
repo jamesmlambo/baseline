@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Redirects;
 
+use App\Filament\Actions\BulkDelete;
 use App\Filament\Resources\Redirects\Pages\CreateRedirect;
 use App\Filament\Resources\Redirects\Pages\EditRedirect;
 use App\Filament\Resources\Redirects\Pages\ListRedirects;
@@ -76,7 +77,8 @@ class RedirectResource extends Resource
                 TextColumn::make('last_hit_at')->label('Last used')->since()->placeholder('Never'),
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkDelete::group()]);
     }
 
     public static function getPages(): array

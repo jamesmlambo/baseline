@@ -47,6 +47,7 @@ final readonly class ReservationRequest
         public array $additionalRooms = [],
         public array $chargeLines = [],
         public ?Discount $discount = null,
+        public ?GuestDetails $details = null,
     ) {}
 
     /**

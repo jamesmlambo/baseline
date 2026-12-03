@@ -1,0 +1,200 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+/*
+ * Lodge@Nyala theme for the admin and staff panels (WEB-01): the public website's forest green,
+ * antique gold and cream, with Cardo serif headings and Nunito text (fonts set in the panel
+ * providers). Shared by both panels. Dark mode keeps Filament's dark greys with the same accents.
+ */
+:root {
+    --lodge-green-950: #1e2a22;
+    --lodge-green-900: #26352b;
+    --lodge-green-800: #31473a;
+    --lodge-gold-300: #dcc391;
+    --lodge-gold-400: #c7a668;
+    --lodge-gold-600: #8a6b36;
+    --lodge-cream: #f7f3ea;
+}
+
+/* Page background: warm cream instead of grey. */
+.fi-body:not(.dark *) {
+    background-color: var(--lodge-cream);
+}
+
+/* Headings in the serif font, as on the website. */
+.fi-header-heading,
+.fi-simple-header-heading,
+.fi-section-header-heading,
+.fi-modal-heading,
+.fi-wi-stats-overview-stat-value,
+.fi-ta-header-heading,
+.lodge-brand-name {
+    font-family: var(--font-serif);
+    letter-spacing: 0.01em;
+}
+
+/* Brand logo: the emblem on a cream tile, then the name. */
+.lodge-brand {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.lodge-brand-emblem {
+    height: 100%;
+    width: auto;
+    border-radius: 0.6rem;
+    background-color: #faf7f0;
+    padding: 0.15rem 0.3rem;
+    box-shadow: inset 0 0 0 1px rgb(168 132 72 / 0.35);
+}
+
+.lodge-brand-name {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--lodge-green-800);
+    white-space: nowrap;
+}
+
+.lodge-brand-tag {
+    border-radius: 9999px;
+    background-color: var(--lodge-gold-400);
+    padding: 0.1rem 0.55rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lodge-green-950);
+}
+
+.dark .lodge-brand-name {
+    color: #fff;
+}
+
+/* Top bar: white with a thin gold line underneath. */
+.fi-topbar {
+    box-shadow: inset 0 -2px 0 0 var(--lodge-gold-400);
+}
+
+/* Side menu: deep green with cream labels and gold for the current page. */
+.fi-sidebar {
+    background-color: var(--lodge-green-900);
+}
+
+.fi-sidebar .fi-sidebar-nav {
+    scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
+.fi-sidebar .fi-sidebar-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lodge-gold-300);
+    opacity: 0.85;
+}
+
+.fi-sidebar .fi-sidebar-group-btn .fi-icon,
+.fi-sidebar .fi-sidebar-group-dropdown-trigger-btn .fi-icon,
+.fi-sidebar .fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar .fi-sidebar-database-notifications-btn > .fi-icon {
+    color: rgb(220 195 145 / 0.7);
+}
+
+.fi-sidebar .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-database-notifications-btn-label {
+    color: #ece4d2;
+}
+
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible,
+.fi-sidebar .fi-sidebar-group-dropdown-trigger-btn:hover,
+.fi-sidebar .fi-sidebar-database-notifications-btn:hover {
+    background-color: rgb(255 255 255 / 0.07);
+}
+
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background-color: rgb(199 166 104 / 0.16);
+    box-shadow: inset 3px 0 0 0 var(--lodge-gold-400);
+}
+
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar .fi-sidebar-group.fi-active .fi-sidebar-group-dropdown-trigger-btn .fi-icon {
+    color: var(--lodge-gold-300);
+}
+
+.fi-sidebar .fi-sidebar-item-grouped-border-part,
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-grouped-border-part {
+    background-color: var(--lodge-gold-400);
+}
+
+.fi-sidebar .fi-sidebar-item-grouped-border-part-not-first,
+.fi-sidebar .fi-sidebar-item-grouped-border-part-not-last {
+    background-color: rgb(255 255 255 / 0.15);
+}
+
+.fi-sidebar .fi-sidebar-footer,
+.fi-sidebar .fi-sidebar-header-controls::after {
+    border-color: rgb(255 255 255 / 0.1);
+}
+
+/* Cards and sections: softer corners and a warm shadow. */
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat {
+    border-radius: 1rem;
+}
+
+.fi-wi-stats-overview-stat {
+    box-shadow:
+        0 0 0 1px rgb(168 132 72 / 0.15),
+        0 10px 30px -18px rgb(38 53 43 / 0.35);
+}
+
+/* Sign-in pages: cream with a soft gold glow, a card with a gold top edge and a bigger logo. */
+.fi-simple-layout:not(.dark *) {
+    background:
+        radial-gradient(circle at 15% 10%, rgb(199 166 104 / 0.22), transparent 45%),
+        radial-gradient(circle at 85% 90%, rgb(49 71 58 / 0.18), transparent 50%),
+        var(--lodge-cream);
+}
+
+.fi-simple-main {
+    border-top: 4px solid var(--lodge-gold-400);
+    box-shadow: 0 25px 60px -30px rgb(38 53 43 / 0.45);
+}
+
+@media (min-width: 640px) {
+    .fi-simple-main {
+        border-radius: 1.25rem;
+    }
+}
+
+.fi-simple-header .fi-logo {
+    height: 3.5rem !important;
+    margin-bottom: 0.5rem;
+}
+
+.fi-simple-header .lodge-brand-name {
+    font-size: 1.75rem;
+}
+
+/*
+ * Email Centre (MAIL-01): the page needs the whole screen, so on wide screens the main menu on the left is
+ * hidden. The menu button in the page's title bar adds `lodge-focus-menu-open` to show it over the page.
+ */
+@media (min-width: 64rem) {
+    .lodge-focus-page:not(.lodge-focus-menu-open) .fi-sidebar {
+        display: none;
+    }
+
+    .lodge-focus-page.lodge-focus-menu-open .fi-sidebar {
+        position: fixed;
+        z-index: 40;
+        box-shadow: 0 25px 60px -20px rgb(0 0 0 / 0.45);
+    }
+}

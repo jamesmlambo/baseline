@@ -92,6 +92,11 @@ class CreateReservation
         $guest->email ??= Guest::normaliseEmail($request->email);
         $guest->phone ??= Guest::normalisePhone($request->phone);
 
+        // ID, country, VAT and company details given with this booking replace what is on file.
+        if ($request->details !== null) {
+            $guest->fill($request->details->guestAttributes());
+        }
+
         if ($request->marketingConsent && ! $guest->marketing_consent) {
             $guest->marketing_consent = true;
             $guest->marketing_consent_at = now();

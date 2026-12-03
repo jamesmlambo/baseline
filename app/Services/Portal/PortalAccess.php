@@ -8,6 +8,7 @@ use App\Enums\BookingStatus;
 use App\Enums\MessageChannel;
 use App\Enums\MessageClassification;
 use App\Enums\MessageStatus;
+use App\Mail\PortalCodeMail;
 use App\Models\AuthorizedPhone;
 use App\Models\Booking;
 use App\Models\Guest;
@@ -21,6 +22,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 use Throwable;
@@ -322,6 +324,16 @@ class PortalAccess
             ])->save();
         } catch (Throwable $exception) {
             $message->forceFill(['status' => MessageStatus::Failed, 'attempts' => 1, 'last_error' => mb_substr($exception->getMessage(), 0, 1000)])->save();
+        }
+
+        // The same code also goes to the booking's email address: free, and it works without an SMS
+        // provider. The email copy in the Emails section is kept without its contents.
+        if (filled($booking->lead_guest_email)) {
+            try {
+                Mail::to($booking->lead_guest_email)->send(new PortalCodeMail($code, self::CODE_TTL_MINUTES));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
     }
 

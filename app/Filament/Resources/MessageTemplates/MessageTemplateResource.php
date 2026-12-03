@@ -12,6 +12,7 @@ use App\Filament\Resources\MessageTemplates\Pages\ListMessageTemplates;
 use App\Models\MessageTemplate;
 use App\Support\Money;
 use BackedEnum;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -53,13 +54,17 @@ class MessageTemplateResource extends Resource
                         ->label('Text')
                         ->rows(5)
                         ->required()
-                        ->maxLength(1000)
-                        ->helperText('SMS: about 160 characters per message part. WhatsApp business messages may also need approval by the provider.'),
+                        ->maxLength(fn (?MessageTemplate $record): int => $record?->channel === MessageChannel::Email ? 5000 : 1000)
+                        ->helperText(fn (?MessageTemplate $record): string => $record?->channel === MessageChannel::Email
+                            ? 'Inserted into an email in the Email Centre, where it can still be changed before sending.'
+                            : 'SMS: about 160 characters per message part. WhatsApp business messages may also need approval by the provider.'),
                     MoneyInput::make('cost_estimate_cents')->label('Estimated cost per message')->required()
+                        ->hidden(fn (?MessageTemplate $record): bool => $record?->channel === MessageChannel::Email)
                         ->helperText('Used for the monthly spend cap. Set once a provider is chosen.'),
                     TextInput::make('provider_template_id')->label('Provider template ID')->maxLength(191)
+                        ->hidden(fn (?MessageTemplate $record): bool => $record?->channel === MessageChannel::Email)
                         ->helperText('Only needed for WhatsApp, once the provider has approved the template.'),
-                    Toggle::make('is_active')->label('Send this message'),
+                    Toggle::make('is_active')->label(fn (?MessageTemplate $record): string => $record?->channel === MessageChannel::Email ? 'Offer this template' : 'Send this message'),
                 ]),
         ]);
     }
@@ -79,7 +84,7 @@ class MessageTemplateResource extends Resource
                 IconColumn::make('is_active')->label('On')->boolean(),
             ])
             ->filters([SelectFilter::make('channel')->options(MessageChannel::options())])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 
     public static function getPages(): array

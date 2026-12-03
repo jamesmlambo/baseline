@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * MAIL-01..: the Email Centre (shared inbox inside the staff app).
+ */
+return [
+
+    // Automated tests never connect to a real mailbox: every mailbox uses the in-memory test server.
+    'fake_servers' => (bool) env('MAIL_CENTRE_FAKE_SERVERS', false),
+
+    // Most messages saved per folder in one sync run; the rest follow on the next run.
+    'batch_size' => (int) env('MAIL_CENTRE_BATCH_SIZE', 200),
+
+    // Back-off after failed syncs: 2, 4, 8 … minutes, never more than this.
+    'max_backoff_minutes' => 60,
+
+    // Where the original messages and opened attachments are kept (private).
+    'disk' => env('MAIL_CENTRE_DISK', env('FILESYSTEM_DISK', 'local')),
+
+    // Sending (MAIL-02): attachment limits.
+    'max_attachment_kb' => 10240,
+    'max_attachments_total_kb' => 20480,
+    'max_recipients' => 50,
+
+    // Safety while testing: when set (comma-separated), email is sent only to these addresses and anything
+    // else is refused. The laptop uses the test mailbox only. Leave empty on the live site.
+    'allowed_recipients' => array_values(array_filter(array_map(
+        fn (string $address): string => strtolower(trim($address)),
+        explode(',', (string) env('MAIL_CENTRE_ALLOWED_RECIPIENTS', '')),
+    ))),
+
+];

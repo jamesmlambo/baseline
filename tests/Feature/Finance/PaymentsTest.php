@@ -239,7 +239,7 @@ it('PAY-02 numbers documents sequentially per type', function (): void {
     $first = reserve($type)->currentInvoice();
     $second = reserve($type, arrival: '2027-08-01', departure: '2027-08-02', email: 'b@example.test')->currentInvoice();
 
-    expect([$first->number, $second->number])->toBe(['INV-000001', 'INV-000002']);
+    expect([$first->number, $second->number])->toBe(['LN-INV-000001', 'LN-INV-000002']);
 });
 
 it('PAY-04 converts a quotation into an invoice without retyping', function (): void {

@@ -22,7 +22,7 @@ class AttendanceExport
 
     public function month(int $year, int $month, User $by): string
     {
-        if (! $by->is_active || ! $by->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value])) {
+        if (! $by->is_active || ! $by->hasAnyRole([StaffRole::Owner->value, StaffRole::Manager->value, StaffRole::Administrator->value])) {
             throw new AuthorizationException('Only the owner or a manager can export attendance.');
         }
 

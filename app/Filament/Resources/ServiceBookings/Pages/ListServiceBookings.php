@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ServiceBookings\Pages;
 
 use App\Enums\BookingStatus;
 use App\Filament\Actions\PaymentActions;
+use App\Filament\Forms\PhoneInput;
 use App\Filament\Resources\ServiceBookings\ServiceBookingResource;
 use App\Models\Booking;
 use App\Models\Service;
@@ -58,7 +59,7 @@ class ListServiceBookings extends ListRecords
                         }),
                     Toggle::make('charge_to_room')->label('Charge to the room bill')->visible(fn (Get $get): bool => filled($get('booking_id'))),
                     TextInput::make('customer_name')->label('Name')->required()->maxLength(255),
-                    TextInput::make('customer_phone')->label('Phone')->tel()->maxLength(32),
+                    PhoneInput::make('customer_phone', 'Phone'),
                     Checkbox::make('indemnity')->label('Guest has read and accepted the safety notice')
                         ->visible(fn (Get $get): bool => Features::enabled(Features::INDEMNITY) && (bool) Service::query()->whereKey($get('service_id'))->value('requires_indemnity')),
                     Textarea::make('notes')->rows(2),

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Bookings\Pages;
 
 use App\Actions\Bookings\CreateReservation;
+use App\Actions\Bookings\Data\GuestDetails;
 use App\Actions\Bookings\Data\ReservationRequest;
 use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Exceptions\RoomUnavailableException;
+use App\Filament\Concerns\StartsFromEmail;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Models\AccommodationType;
+use App\Models\Booking;
 use App\Models\Room;
 use App\Support\StayDates;
 use Carbon\CarbonImmutable;
@@ -22,6 +25,8 @@ use InvalidArgumentException;
 
 class CreateBooking extends CreateRecord
 {
+    use StartsFromEmail;
+
     protected static string $resource = BookingResource::class;
 
     protected static bool $canCreateAnother = false;
@@ -52,12 +57,32 @@ class CreateBooking extends CreateRecord
                 holdExpiresAt: CarbonImmutable::parse($data['hold_expires_at']),
                 room: filled($data['room_id'] ?? null) ? Room::query()->find($data['room_id']) : null,
                 createdBy: auth()->user(),
+                details: GuestDetails::fromArray($data),
             ));
         } catch (RoomUnavailableException|InvalidArgumentException $exception) {
             Notification::make()->title('Booking not created')->body($exception->getMessage())->danger()->send();
 
             throw new Halt;
         }
+    }
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        if (($conversation = $this->startingConversation()) !== null) {
+            $this->prefillFromEmail([...$this->guestFromEmail($conversation), ...$this->detailsFromEmail($conversation)]);
+        }
+    }
+
+    /**
+     * MAIL-03: a booking made from an email is linked to that conversation.
+     */
+    protected function afterCreate(): void
+    {
+        /** @var Booking $booking */
+        $booking = $this->getRecord();
+        $this->linkToEmail($booking);
     }
 
     protected function getRedirectUrl(): string

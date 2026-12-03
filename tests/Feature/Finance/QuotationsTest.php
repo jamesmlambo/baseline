@@ -88,7 +88,46 @@ it('PAY-01 quotes room types, extras, spa and day passes from their own prices',
         ->and($quotation->recipient_email)->toBe('thandi@example.test');
 
     $this->get($quotation->publicUrl())->assertOk()->assertHeader('Content-Type', 'application/pdf');
-    expect(app(DocumentPdf::class)->html($quotation))->toContain('alt="QR code for quotation '.$quotation->number.'"');
+    expect(app(DocumentPdf::class)->html($quotation))->toContain($quotation->number)->not->toContain('QR code for quotation');
+});
+
+it('BOOK-06 prints the company on a quotation and carries it into the booking made from it', function (): void {
+    $room = financeRoomType();
+
+    Livewire::test(CreateQuotation::class)
+        ->fillForm(quoteForm([
+            'rooms' => [['accommodation_type_id' => $room->id, 'rooms' => 1, 'adults' => 2, 'children' => 0]],
+            'is_company' => true,
+        ]))
+        ->call('create')
+        ->assertHasFormErrors(['company_name' => 'required']);
+
+    Livewire::test(CreateQuotation::class)
+        ->fillForm(quoteForm([
+            'rooms' => [['accommodation_type_id' => $room->id, 'rooms' => 1, 'adults' => 2, 'children' => 0]],
+            'country' => 'ZA',
+            'vat_number' => '4111222333',
+            'is_company' => true,
+            'company_name' => 'Demo Events (Pty) Ltd',
+            'company_address' => 'Welkom',
+            'company_contact_person' => 'Thandi Demo',
+            'company_phone' => '057 111 0000',
+        ]))
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $quotation = Quotation::query()->sole();
+
+    expect(app(DocumentPdf::class)->html($quotation))->toContain('Demo Events (Pty) Ltd')->toContain('VAT no. 4111222333');
+
+    Livewire::test(ViewQuotation::class, ['record' => $quotation->getRouteKey()])
+        ->mountAction('book')
+        ->assertActionDataSet(['is_company' => true, 'company_name' => 'Demo Events (Pty) Ltd', 'vat_number' => '4111222333'])
+        ->setActionData(['first_name' => 'Thandi', 'last_name' => 'Demo', 'id_number' => '8001015009087', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(Booking::query()->sole()->guest->company_name)->toBe('Demo Events (Pty) Ltd');
 });
 
 it('PAY-01 refuses a room type without a price, and rooms without dates, and creates nothing', function (): void {
@@ -173,7 +212,7 @@ it('PAY-04 books a quotation: all quoted rooms on one held booking, with extras 
     $quotation = Quotation::query()->sole();
 
     Livewire::test(ViewQuotation::class, ['record' => $quotation->getRouteKey()])
-        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
+        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'email' => 'thandi@example.test', 'phone' => '082 555 0199', 'id_number' => '8001015009087', 'country' => 'ZA', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
         ->assertHasNoActionErrors();
 
     $booking = Booking::query()->sole();
@@ -206,7 +245,7 @@ it('PAY-04 warns when prices changed since the quote, and books nothing when the
     reserve($type);
 
     Livewire::test(ViewQuotation::class, ['record' => $quotation->getRouteKey()])
-        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
+        ->callAction('book', data: ['first_name' => 'Thandi', 'last_name' => 'Demo', 'email' => 'thandi@example.test', 'phone' => '082 555 0199', 'id_number' => '8001015009087', 'country' => 'ZA', 'source' => 'phone', 'hold_until' => '2027-06-03 12:00'])
         ->assertNotified('Booking not created');
 
     expect($quotation->fresh()->booking_id)->toBeNull()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Site;
 
+use App\Actions\Bookings\Data\GuestDetails;
 use App\Enums\PaymentMethod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,7 @@ class ReservationFormRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:80'],
             'email' => ['required', 'email:rfc', 'max:190'],
             'phone' => ['required', 'string', 'max:32', 'regex:/^[+0-9 ()-]{7,32}$/'],
+            ...GuestDetails::rules(),
             'extras' => ['nullable', 'array'],
             'extras.*' => ['integer', Rule::exists('extras', 'id')->where('is_active', true)->where('is_bookable_online', true)],
             'special_requests' => ['nullable', 'string', 'max:2000'],
@@ -50,7 +52,13 @@ class ReservationFormRequest extends FormRequest
             'accept_terms.accepted' => 'Please confirm you have read the booking and cancellation policies.',
             'phone.regex' => 'Please enter a valid phone number.',
             'payment_method.required' => 'Please choose how you would like to pay.',
+            ...GuestDetails::messages(),
         ];
+    }
+
+    public function guestDetails(): GuestDetails
+    {
+        return GuestDetails::fromArray($this->validated());
     }
 
     /**
