@@ -15,6 +15,7 @@ use App\Support\Countries;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -48,6 +49,8 @@ class GuestResource extends Resource
             Section::make('Guest')
                 ->columns(2)
                 ->schema([
+                    Select::make('title')->label('Title')->options(Guest::TITLES)->placeholder('None')
+                        ->helperText('Used by the room TV to greet the guest, e.g. "Welcome, Mr Smith".'),
                     TextInput::make('first_name')->required()->maxLength(80),
                     TextInput::make('last_name')->label('Surname')->required()->maxLength(80),
                     TextInput::make('email')->email()->maxLength(190)->required(),

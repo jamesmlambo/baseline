@@ -96,6 +96,16 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('portal-verify', fn (Request $request): Limit => Limit::perMinute(10)->by('portal-verify:'.$request->ip()));
         RateLimiter::for('portal-actions', fn (Request $request): Limit => Limit::perMinute(20)->by('portal-actions:'.$request->session()->getId()));
+        // TV-02, TV-21: every room TV shares the lodge's internet address, so the per-address limits leave room for many TVs.
+        RateLimiter::for('tv-pairing', fn (Request $request): array => [
+            Limit::perMinute(20)->by('tv-pairing:'.$request->ip()),
+            Limit::perHour(200)->by('tv-pairing-hour:'.$request->ip()),
+        ]);
+        RateLimiter::for('tv-pairing-status', fn (Request $request): array => [
+            Limit::perMinute(30)->by('tv-pairing-status:'.$request->input('pairing_id')),
+            Limit::perMinute(600)->by('tv-pairing-status-ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('tv-device', fn (Request $request): Limit => Limit::perMinute(120)->by('tv-device:'.hash('sha256', (string) $request->bearerToken())));
 
         Gate::policy(Faq::class, WebsiteContentPolicy::class);
         Gate::policy(Amenity::class, WebsiteContentPolicy::class);

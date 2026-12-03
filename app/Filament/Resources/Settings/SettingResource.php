@@ -49,7 +49,7 @@ class SettingResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('group', '!=', 'ai');
+        return parent::getEloquentQuery()->whereNotIn('group', ['ai', 'tv']);
     }
 
     public static function getNavigationBadge(): ?string

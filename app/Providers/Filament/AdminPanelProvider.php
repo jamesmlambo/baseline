@@ -56,6 +56,7 @@ class AdminPanelProvider extends PanelProvider
                 'Bookings',
                 'Front desk',
                 'Leisure',
+                'Smart TV',
                 'Website',
                 'Operations',
                 'People',

@@ -303,6 +303,8 @@ it('MAIL-02 lets managers add email templates that fill in the guest for the con
     $mailbox = mailboxWithEnquiry();
     $enquiry = MailMessage::query()->sole();
     $manager = staffUser(StaffRole::Manager);
+    // A plain-letter name: the check reads the raw email, where letters such as "ü" are encoded.
+    $manager->forceFill(['name' => 'Janine Smith'])->save();
 
     Livewire::actingAs($manager)->test(ListMessageTemplates::class)
         ->callAction('create', ['name' => 'Room available', 'body' => 'Dear {{ guest_first_name }}, a room is available. {{ staff_name }}'])

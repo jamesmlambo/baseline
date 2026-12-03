@@ -21,12 +21,15 @@ use Spatie\Activitylog\Support\LogOptions;
  * encrypted at rest (the ID number is never written to the audit log); email and phone are
  * found through keyed lookup hashes of their normalised values (SEC-07).
  */
-#[Fillable(['first_name', 'last_name', 'email', 'phone', 'id_number', 'country_code', 'tax_number', 'vat_number', 'is_company', 'company_name', 'company_address', 'company_contact_person', 'company_phone', 'notes', 'marketing_consent', 'marketing_consent_at', 'channel_opt_outs'])]
+#[Fillable(['title', 'first_name', 'last_name', 'email', 'phone', 'id_number', 'country_code', 'tax_number', 'vat_number', 'is_company', 'company_name', 'company_address', 'company_contact_person', 'company_phone', 'notes', 'marketing_consent', 'marketing_consent_at', 'channel_opt_outs'])]
 #[Hidden(['email_hash', 'phone_hash', 'id_number'])]
 class Guest extends Model
 {
     /** @use HasFactory<GuestFactory> */
     use HasFactory, LogsActivity;
+
+    /** TV-05: titles the room TV may use in its greeting ("Welcome, Mr Smith"). Optional. */
+    public const TITLES = ['Mr' => 'Mr', 'Mrs' => 'Mrs', 'Ms' => 'Ms', 'Miss' => 'Miss', 'Dr' => 'Dr', 'Prof' => 'Prof'];
 
     protected function casts(): array
     {
@@ -64,7 +67,7 @@ class Guest extends Model
         // Encrypted contact details are deliberately not copied into the audit log in clear text.
         return LogOptions::defaults()
             ->useLogName('guests')
-            ->logOnly(['first_name', 'last_name', 'email_hash', 'phone_hash', 'country_code', 'is_company', 'company_name', 'marketing_consent'])
+            ->logOnly(['title', 'first_name', 'last_name', 'email_hash', 'phone_hash', 'country_code', 'is_company', 'company_name', 'marketing_consent'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }
