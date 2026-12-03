@@ -434,6 +434,7 @@ A shared inbox inside the admin panel for the lodge's booking mailbox. Testing m
 | ID | Requirement |
 |---|---|
 | NOTIF-01 | **Sound alerts on staff pages.** While the admin or staff app is open (also in a background tab), new items pop up with a sound: guest request, guest message, guest checkout request (reception; repeat every minute until opened), escalated request and channel-booking problem (urgent), booking confirmed by someone else, new inbox email, payment to verify (reception), new kitchen order (kitchen staff), a task given to me (urgent sound for high or urgent priority) or moved off my list, a colleague's message, and changes to my duties, shifts or leave. Nothing alerts for one's own actions. A different sound per kind, made in the browser (no sound files). A speaker button sets on/off, volume and the repeat per device. Phones with the screen off need web push (REP-03, waiting for approval). |
+| APP-01 | **Installable staff app.** The admin and staff apps can be installed on a phone or computer as "Lodge@Nyala Staff" with the Lodge@Nyala icon. Both sign-in pages offer it (Install button in Chrome, Edge and Samsung Internet; Share → Add to Home Screen instructions on iPhone/iPad), and signed-in pages show a dismissible card until it is installed. The icon opens `/app`: sign-in if needed, then the admin dashboard for admin-panel roles and the staff dashboard for everyone else. Needs https (Cloud); the laptop site is http. |
 
 ## 19B. Smart TV (TV, owner brief 3 Dec 2026)
 

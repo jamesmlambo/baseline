@@ -926,3 +926,10 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Sounds:** nine different sounds made in the browser with Web Audio (no sound files, no new dependency). Speaker button in the top bar: on/off, volume, repeat, and a list to hear each sound; settings per device. With several tabs open a sound plays once.
 - **Limits:** the browser needs one click on the page before it plays sounds (the speaker shows an amber dot until then). Sounds only play while the app is open; a phone with the screen off needs web push (REP-03), which is waiting for approval.
 - **Tests:** `tests/Feature/Notifications/StaffAlertsTest.php` (8 tests) and the updated GST-08 chime test; full suite 788 passed.
+
+## Installable staff app (APP-01, owner request 3 Dec 2026)
+
+- **Done:** web app manifest (`public/app.webmanifest`, "Lodge@Nyala Staff", standalone), icons made from the existing logo (`icon-512`, maskable 192/512, `apple-touch-icon`), a service worker (`public/sw.js`, no page caching; push handlers come with push alerts), and `/app` (`AppStartController`): sign in if needed, then the admin or staff dashboard by role. Both sign-in pages show an "Install the Lodge@Nyala app" card; signed-in pages show it until installed or dismissed ("Not now", per device).
+- **Limits:** installing and service workers need https: works on Cloud, not on the laptop's http site (`herd secure baseline-lodge` would allow it). iPhones need Share → Add to Home Screen (Apple offers no install button).
+- **Next:** push alerts to installed apps (waiting for approval of `minishlink/web-push`, MIT, and VAPID keys).
+

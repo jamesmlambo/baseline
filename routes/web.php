@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AppStartController;
 use App\Http\Controllers\Dev\FakeGatewayController;
 use App\Http\Controllers\EmployeePhotoController;
 use App\Http\Controllers\IcalExportController;
@@ -24,6 +25,8 @@ use App\Http\Controllers\StaffMessageAttachmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+// APP-01: the installed staff app starts here.
+Route::get('/app', AppStartController::class)->name('app.start');
 
 Route::get('/rooms', [RoomController::class, 'index'])->name('rooms.index');
 Route::get('/rooms/{slug}', [RoomController::class, 'show'])->name('rooms.show');

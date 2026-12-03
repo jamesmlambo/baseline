@@ -53,7 +53,10 @@ class StaffPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Staff/Widgets'), for: 'App\Filament\Staff\Widgets')
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.partials.app-head')->render())
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.partials.alert-sounds')->render())
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): string => view('filament.partials.install-app', ['variant' => 'login'])->render())
+            ->renderHook(PanelsRenderHook::CONTENT_START, fn (): string => view('filament.partials.install-app', ['variant' => 'banner'])->render())
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => view('filament.partials.sound-switch')->render())
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Blade::render('@livewire($component)', ['component' => StaffAlertCentre::class]))
             ->middleware([
