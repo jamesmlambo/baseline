@@ -21,6 +21,11 @@
         ready: false,
         push: 'checking',
         pushError: '',
+        pushTest: '',
+        async testPush() {
+            this.pushTest = 'Sending…';
+            this.pushTest = await window.LodgePush.test().catch(() => 'That did not work.');
+        },
         async loadPush() {
             this.push = window.LodgePush ? await window.LodgePush.status().catch(() => 'unavailable') : 'unavailable';
         },
@@ -121,9 +126,14 @@
                 <x-filament::button type="button" size="sm" icon="heroicon-m-bell-alert" x-on:click="setPush(true)">Switch on for this device</x-filament::button>
             </div>
 
-            <div x-show="push === 'on'" x-cloak class="flex items-center justify-between gap-3">
-                <span class="flex items-center gap-1.5 text-success-600 dark:text-success-400"><x-filament::icon icon="heroicon-m-check-circle" class="h-4 w-4" /> On for this device</span>
-                <x-filament::button type="button" size="sm" color="gray" x-on:click="setPush(false)">Switch off</x-filament::button>
+            <div x-show="push === 'on'" x-cloak class="space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                    <span class="flex items-center gap-1.5 text-success-600 dark:text-success-400"><x-filament::icon icon="heroicon-m-check-circle" class="h-4 w-4" /> On for this device</span>
+                    <x-filament::button type="button" size="sm" color="gray" x-on:click="setPush(false)">Switch off</x-filament::button>
+                </div>
+                <x-filament::button type="button" size="sm" color="gray" icon="heroicon-m-paper-airplane" x-on:click="testPush()">Send me a test alert</x-filament::button>
+                <p x-show="pushTest" x-text="pushTest" class="text-gray-600 dark:text-gray-300"></p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">No sound? In the phone's settings, open Notifications for Lodge@Nyala (or Chrome) and set the sound on.</p>
             </div>
 
             <p x-show="push === 'busy' || push === 'checking'" x-cloak class="text-gray-500 dark:text-gray-400">One moment…</p>

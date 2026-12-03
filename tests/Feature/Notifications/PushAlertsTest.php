@@ -166,3 +166,36 @@ it('NOTIF-02 reports a push to someone with no device switched on as not deliver
     expect(fn () => $notifier->send(staffUser(StaffRole::Manager), 'Daily report ready', '3 Dec 2026', 'https://lodge.example.test/admin'))
         ->toThrow(RuntimeException::class, 'No phone or computer has alerts switched on');
 });
+
+it('NOTIF-02 pushes as soon as a task is given, without waiting for the minute job', function (): void {
+    $push = fakePush();
+    $housekeeper = staffUser(StaffRole::HousekeepingWorker);
+    $waiting = app(TaskManager::class)->create(['type' => TaskType::DailyClean, 'room_id' => Room::factory()->create()->id, 'assigned_to' => $housekeeper->id], staffUser(StaffRole::Receptionist));
+    $this->actingAs($housekeeper)->postJson(route('push-subscriptions.store'), browserSubscription())->assertCreated();
+
+    app(TaskManager::class)->create(['type' => TaskType::DailyClean, 'room_id' => Room::factory()->create()->id, 'assigned_to' => $housekeeper->id], staffUser(StaffRole::Receptionist));
+    app()->terminate();
+
+    expect($push->sent)->toHaveCount(1)
+        ->and($push->sent[0]['title'])->toBe('New task for you')
+        ->and($waiting->exists)->toBeTrue();
+});
+
+it('NOTIF-02 sends a test alert to the signed-in person\'s devices', function (): void {
+    $push = fakePush();
+    $receptionist = staffUser(StaffRole::Receptionist);
+
+    $this->actingAs($receptionist)->postJson(route('push-subscriptions.test'))->assertOk();
+
+    expect($push->sent)->toHaveCount(1)
+        ->and($push->sent[0]['user'])->toBe($receptionist->id)
+        ->and($push->sent[0]['title'])->toBe('Test alert from Lodge@Nyala');
+});
+
+it('NOTIF-02 says when alerts are not set up on the server', function (): void {
+    fakePush(live: false);
+
+    $this->actingAs(staffUser(StaffRole::Receptionist))->postJson(route('push-subscriptions.test'))
+        ->assertUnprocessable()
+        ->assertJson(['message' => 'Alerts are not set up on this server yet.']);
+});

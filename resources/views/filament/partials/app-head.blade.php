@@ -76,6 +76,16 @@
 
                 return 'on';
             },
+            async test() {
+                const response = await fetch(@js(url('/push-subscriptions/test')), {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                });
+                const answer = await response.json().catch(() => ({}));
+
+                return answer.message || (response.ok ? 'Sent.' : 'That did not work.');
+            },
             async disable() {
                 const registration = await navigator.serviceWorker.ready;
                 const subscription = await registration.pushManager.getSubscription();

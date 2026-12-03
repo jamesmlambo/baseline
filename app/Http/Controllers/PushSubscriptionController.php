@@ -6,9 +6,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePushSubscriptionRequest;
 use App\Models\PushSubscription;
+use App\Services\Notifications\PushAlerts;
+use App\Services\Notifications\PushNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * NOTIF-02: switch alerts on or off for the device the request comes from. A device belongs to the person
@@ -31,9 +34,29 @@ class PushSubscriptionController extends Controller
             ],
         );
 
+        app(PushAlerts::class)->remember($request->user());
+
         activity('push')->performedOn($subscription)->causedBy($request->user())->withProperties(['device' => $subscription->device])->log('Alerts switched on for a device');
 
         return response()->json(['on' => true], $subscription->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * Send a test alert to the devices of the signed-in person, to check alerts arrive.
+     */
+    public function test(Request $request, PushNotifier $push): JsonResponse
+    {
+        if (! $push->isLive()) {
+            return response()->json(['message' => 'Alerts are not set up on this server yet.'], 422);
+        }
+
+        try {
+            $push->send($request->user(), 'Test alert from Lodge@Nyala', 'Alerts reach this device. Tap to open the app.', url('/app'), ['tag' => 'test']);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Sent. It should appear within a few seconds.']);
     }
 
     public function destroy(Request $request): JsonResponse

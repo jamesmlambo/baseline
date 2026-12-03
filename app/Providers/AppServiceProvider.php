@@ -10,6 +10,8 @@ use App\Models\Asset;
 use App\Models\AttendanceDay;
 use App\Models\AttendanceImport;
 use App\Models\AttendancePunch;
+use App\Models\BookingStatusHistory;
+use App\Models\ChannelException;
 use App\Models\CleaningEstimate;
 use App\Models\Department;
 use App\Models\DutyAssignment;
@@ -18,15 +20,20 @@ use App\Models\Employee;
 use App\Models\Faq;
 use App\Models\GuestMessage;
 use App\Models\GuestRequest;
+use App\Models\KitchenTicket;
 use App\Models\LeaveRequest;
+use App\Models\MailMessage;
 use App\Models\MaintenanceSchedule;
 use App\Models\MenuCategoryRule;
+use App\Models\Payment;
 use App\Models\PublicHoliday;
 use App\Models\RosterChange;
 use App\Models\RosterPattern;
 use App\Models\Service;
 use App\Models\ServiceResource;
 use App\Models\Shift;
+use App\Models\StaffMessage;
+use App\Models\Task;
 use App\Models\TaskCategory;
 use App\Models\TaskChecklistTemplate;
 use App\Models\TaskDefinition;
@@ -40,6 +47,7 @@ use App\Policies\OperationsRecordPolicy;
 use App\Policies\PeopleRecordPolicy;
 use App\Policies\WebsiteContentPolicy;
 use App\Services\Notifications\LogPushNotifier;
+use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\PushNotifier;
 use App\Services\Notifications\WebPushNotifier;
 use App\Services\Security\FileScanner;
@@ -137,6 +145,12 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::policy(DutyAssignment::class, DutyAssignmentPolicy::class);
+
+        // NOTIF-02: push alerts leave as soon as something they could be about is saved (the site may be asleep
+        // between visits, so the minute job alone is not enough).
+        foreach ([GuestRequest::class, GuestMessage::class, Task::class, StaffMessage::class, BookingStatusHistory::class, ChannelException::class, Payment::class, KitchenTicket::class, MailMessage::class, DutyTransfer::class, RosterChange::class, LeaveRequest::class] as $alertModel) {
+            $alertModel::saved(fn () => PushAlerts::somethingChanged());
+        }
 
         Event::listen(RoleAttachedEvent::class, function (RoleAttachedEvent $event): void {
             $this->logRoleChange($event->model, $event->rolesOrIds, 'role_attached');

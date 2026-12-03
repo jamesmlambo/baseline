@@ -7,12 +7,14 @@ namespace App\Services\Notifications;
 use App\Models\PushSubscription;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * NOTIF-02: every minute, the same alert rules as the sounds on open pages (StaffAlerts), sent as a push to
+ * NOTIF-02: right after anything an alert could be about is saved (and every minute as a backup), the same
+ * alert rules as the sounds on open pages (StaffAlerts), sent as a push to
  * staff who switched on alerts on a phone or computer. A page on screen hears the sound and marks what it
  * alerted as seen, so only what was not seen on screen is pushed (an app in the background does not count).
  * The first run for a person only remembers what is waiting.
@@ -38,7 +40,39 @@ final class PushAlerts
     public static function sawOnScreen(User $user, array $snapshot): void
     {
         Cache::put(self::openKey($user), now()->getTimestamp(), self::ON_SCREEN_SECONDS);
-        Cache::put(self::snapshotKey($user), $snapshot, now()->addDay());
+        Cache::put(self::snapshotKey($user), $snapshot, now()->addDays(30));
+    }
+
+    /**
+     * Something an alert could be about was saved (a task, a guest request, a message …). The check runs once,
+     * after the response has gone out, so a push leaves within seconds and does not wait for the scheduler.
+     */
+    public static function somethingChanged(): void
+    {
+        $app = app();
+
+        if ($app->bound('push-alerts.after-response')) {
+            return;
+        }
+
+        $app->instance('push-alerts.after-response', true);
+        $app->terminating(function () use ($app): void {
+            $app->forgetInstance('push-alerts.after-response');
+
+            try {
+                $app->make(self::class)->run();
+            } catch (Throwable $exception) {
+                Log::warning('Push alerts after a change failed: '.$exception->getMessage());
+            }
+        });
+    }
+
+    /**
+     * Start from what is waiting now, so a newly switched-on device only gets what comes next.
+     */
+    public function remember(User $user): void
+    {
+        Cache::add(self::snapshotKey($user), $this->alerts->snapshot($user), now()->addDays(30));
     }
 
     public static function hasOpenPage(User $user): bool
@@ -55,14 +89,21 @@ final class PushAlerts
             return 0;
         }
 
-        $sent = 0;
-        $userIds = PushSubscription::query()->distinct()->pluck('user_id');
+        // One run at a time (a change and the minute job can meet), so nobody gets the same push twice.
+        try {
+            return Cache::lock('push-alerts:run', 60)->block(15, function (): int {
+                $sent = 0;
+                $userIds = PushSubscription::query()->distinct()->pluck('user_id');
 
-        foreach (User::query()->whereKey($userIds)->where('is_active', true)->get() as $user) {
-            $sent += $this->runFor($user);
+                foreach (User::query()->whereKey($userIds)->where('is_active', true)->get() as $user) {
+                    $sent += $this->runFor($user);
+                }
+
+                return $sent;
+            });
+        } catch (LockTimeoutException) {
+            return 0;
         }
-
-        return $sent;
     }
 
     private function runFor(User $user): int
@@ -74,7 +115,7 @@ final class PushAlerts
 
         $before = Cache::get(self::snapshotKey($user));
         $now = $this->alerts->snapshot($user);
-        Cache::put(self::snapshotKey($user), $now, now()->addDay());
+        Cache::put(self::snapshotKey($user), $now, now()->addDays(30));
 
         if (! is_array($before)) {
             return 0;

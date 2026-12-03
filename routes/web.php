@@ -32,6 +32,7 @@ Route::get('/app', AppStartController::class)->name('app.start');
 Route::middleware(['auth', 'throttle:20,1'])->group(function (): void {
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
     Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
+    Route::post('/push-subscriptions/test', [PushSubscriptionController::class, 'test'])->name('push-subscriptions.test');
 });
 
 Route::get('/rooms', [RoomController::class, 'index'])->name('rooms.index');

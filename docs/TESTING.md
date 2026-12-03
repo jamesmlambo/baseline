@@ -54,6 +54,7 @@ npm run build
 | 2026-12-03 | Email Centre steps 3 and 4: guest panel, teamwork (MAIL-03, MAIL-04) | 739 | All passed (parallel). Pint and build clean. |
 | 2026-12-03 | Email Centre step 5: instant delivery (MAIL-05), laravel/reverb added | 748 | All passed (parallel). Pint and build clean. Real IDLE run against the test mailbox. Reverb not run on the laptop yet. |
 | 2026-12-03 | Email Centre step 6: AI assistant (MAIL-06), off by default | 762 | All passed (parallel). Pint and build clean. Tests use the fake AI driver (`AI_DRIVER=fake` in phpunit.xml) and faked HTTP; no real AI calls made. |
+| 2026-12-03 | Push alerts sent right after changes, test alert button (NOTIF-02 fix 2) | 809 | All passed (parallel). Pint and build clean. Fake push driver; the real push still to be confirmed on a phone against Cloud. |
 | 2026-12-03 | Push alerts: only an on-screen page stops a push (NOTIF-02 fix) | 806 | All passed (parallel). Pint clean. Laptop browser: the page reports `check(true)` while on screen. |
 | 2026-12-03 | Push alerts to staff devices (NOTIF-02), minishlink/web-push added | 804 | All passed (parallel). Pint and build clean. Tests use a fake push driver; no real push was sent. Laptop browser: the switch says it needs https (laptop is http). |
 | 2026-12-03 | Installable staff app (APP-01) | 796 | All passed (parallel). Pint and build clean. Laptop browser: manifest, icons and `/app` redirect work; installing needs https, so the Install button could not be tried on the laptop (card checked by forcing it visible). |
