@@ -429,6 +429,49 @@ A shared inbox inside the admin panel for the lodge's booking mailbox. Testing m
 | MAIL-05 | **Instant delivery.** IMAP IDLE listener (`mail:listen`) triggers a sync on new mail, and Reverb pushes it to open Email Centre pages; the 2-minute schedule stays as the fallback. Cloud processes only after the client approves their monthly cost. |
 | MAIL-06 | **AI assistant (off by default).** Summarise a conversation and draft a reply for staff to edit; never sends by itself; costs counted by SpendGuard with a monthly cap; no paid calls without the client's approval. |
 
+## 19B. Smart TV (TV, owner brief 3 Dec 2026)
+
+Each room TV shows a Lodge@Nyala guest screen. One Android app (one universal APK, arm64-v8a + armeabi-v7a) for Google TV / Android TV sets and HDMI boxes; first test device MECOOL KM7 Plus, then Xiaomi TV Box S (3rd gen); built-in TVs "untested" until tried. The app lives in its own repo (`C:\Projects\lodge-nyala-tv`) and is a remote control for this Laravel app, which stays the only source of truth (TV integration map in `ARCHITECTURE.md`). Entertainment is YouTube only; Netflix and DStv are not offered (no commercial licence). Works fully by polling; Reverb, Firebase and silent updates come later (PEND-17).
+
+| ID | Requirement |
+|---|---|
+| TV-01 | **Devices.** `TvDevice`: room, name, make/model, Android version and API level, app version, firmware, install type (built-in / box / stick), HDMI input, serial and asset number, last seen, operating mode, capabilities, notes. Several devices per room. Replacing or moving a device never touches bookings, requests or money history. |
+| TV-02 | **Pairing.** On first start the TV shows a short code valid 10 minutes. Smart TV → Devices → Pair takes the code and a room and issues a revocable device token stored hashed. Rename, move room, disable, revoke, unpair. Rate limited and audit-logged. |
+| TV-03 | **Device API and room isolation.** Versioned `/api/tv/v1`, HTTPS only in production, every call scoped to the device's room; a device can never read another room's guest, bill, orders, requests or messages (tested). The APK holds only its own device token. |
+| TV-04 | **Home screen.** Logo, background photos (admin), room name, date and time (Africa/Johannesburg), greeting, tiles: Entertainment, Reception & Requests, Order Food, Messages, My Stay, Check Out, Lodge Info, Wi-Fi. Tiles and order set in admin. |
+| TV-05 | **Greeting.** From the checked-in booking on this room's active `BookingRoom`: title + surname, first name, or no name (admin setting). No other personal details. Empty room: generic Lodge@Nyala welcome. Follows check-in, room move, extension and checkout by itself. |
+| TV-06 | **Heartbeat.** Devices report online status, app version and capabilities; the Devices list shows online/offline. |
+| TV-07 | **Modes and maintenance.** Detected capabilities reported (default Home possible, Device Owner / lock task, overlay permission, Play Services, approved apps installed); decided by capability, not brand. Modes per device: Managed (Device Owner + lock task, ADB-provisioned on a reset box without accounts), Launcher (default Home), Compatibility (normal app). No root or accessibility-service tricks. PIN-protected maintenance mode (PIN in admin, attempt limit). |
+| TV-08 | **Entertainment.** Launches the official installed YouTube for Android TV by package name, plus packages an admin adds later; hidden if not installed; on/off and order per room. Never touches app logins, DRM or subscriptions. Back/Home returns to our screen as far as the mode allows. |
+| TV-09 | **Install guide.** `docs/smart-tv/INSTALL.md` for KM7 Plus and Xiaomi TV Box S (3rd gen): ADB install, pairing, Home app, Managed mode provisioning, HDMI-CEC, recovery. Anything not tried on the real box marked untested. |
+| TV-10 | **Requests.** Admin request menu (category, item, quantity allowed, enabled), DEMO items seeded. Each request is a `GuestRequest` with source tv, room, device and booking, and a `Task` where the mapping says so; shows on the reception screen at once; status shown on the TV. |
+| TV-11 | **Messages.** Preset or short typed message to reception, replies from the existing guest-messages screen, unread badge; only the current stay's conversation. |
+| TV-12 | **Order food.** Menu from `MenuItem` (photo, price in rand, availability, kitchen hours); cart, notes, review, confirm; same `orderMeal` path to the kitchen screen; `KitchenTicket` status on the TV. Charge to room only through existing invoicing, only when allowed, with a confirm screen; no duplicate orders or invoice lines. |
+| TV-13 | **My Stay.** Dates, nights left, charges, payments, balance from existing invoices; "Pay on your phone" and "Email my statement" by room QR / existing delivery; extension and late-checkout requests go to reception, nothing extended automatically. |
+| TV-14 | **Check out.** The server decides eligibility (checked in, this device's room, balance settled or approved, no open orders). Modes: reception-approved (default) or automatic, overridable per booking. Confirm screen (keys, belongings). "Checked out" only after Laravel confirms; never offline; a double press cannot check out twice. Farewell screen (text, photo, duration in admin), then the generic welcome. After any checkout (TV, portal, reception): room Dirty, existing cleaning tasks, every TV in the room drops the stay's data, portal access and QR codes for that stay end. |
+| TV-15 | **Feedback.** Optional stars and comment saved as the booking's `Review`; never blocks checkout. |
+| TV-16 | **Announcements.** From Filament to one device, a room, several rooms, all occupied, all vacant or all TVs. Ticker (text, colours, speed, repeats, duration, start/end, priority), banner, pop-up with OK, full screen; live preview. One-off, daily, weekly (times in settings; needs the scheduler). Delivery states per device: queued, sent, received, displayed, acknowledged, expired, failed; "displayed" only when shown; missed ones fetched on reconnect. Over other apps only with the overlay permission, off by default over streaming apps, never takes focus; otherwise queued. |
+| TV-17 | **Privacy reset.** Turnover checklist item "TV checked: no guest signed in to YouTube (and no guest Google account added to the box)", recorded who and when. In Managed mode approved apps' data cleared at checkout where Android allows; otherwise the manual check stays. A device is "privacy-ready" only after one of the two. |
+| TV-18 | **Smart TV dashboard.** Online/offline, outdated app version, pending requests/orders/checkouts, failed messages, devices awaiting the privacy check; compatibility table per model and firmware (supported / needs setup / untested / unsupported) with manual test results. |
+| TV-19 | **Lodge info, Wi-Fi, promotions.** Info screens; Wi-Fi name, password and QR from settings (PENDING until the owner gives them); promotions with images, dates and target rooms (DEMO until real ones). |
+| TV-20 | **Offline.** Cache only non-personal things (branding, info, app list). "Guest services are offline, please call reception" with the number from settings; if the stay cannot be confirmed for a while, fall back to the generic welcome. |
+| TV-21 | **Security and privacy (POPIA).** Hashed revocable tokens, expiring pairing codes, room isolation tested, rate limits, audit log of admin and device actions, idempotency keys on every guest action (rejected for a stay that has ended), transactions with row locks for checkout and orders, WebView (if any) limited to our domain; no screenshots, microphone, camera, viewing history or streaming passwords; diagnostics technical only. |
+| TV-22 | **Android app base.** Kotlin, Compose for TV, MVVM, Coroutines/Flow, Retrofit + OkHttp, Room, DataStore + Android Keystore, Coil, WorkManager; minSdk from the real boxes; 10-foot UI (D-pad, big text, strong focus, safe margins, focus remembered, 720p/1080p/4K, reduced-motion mode); polling 15–30 s on screen, slower in the background; Firebase only behind an interface with a log driver. ViewModel and repository unit tests; what ran on an emulator, a real TV, or nowhere is always stated. |
+
+**Decisions (owner, 3 Dec 2026, all recommendations accepted):**
+
+1. Device tokens: our own random per-device tokens, stored as SHA-256 hashes, revocable; no Sanctum.
+2. Guests get an optional `title` (Mr, Mrs, Ms, Dr …), filled in at booking or check-in.
+3. Greeting default: title + surname; first name when there is no title; admin can choose first name or no name.
+4. Request menu: admin list of items, each mapped to an existing `GuestRequestType` (towels and blankets → Towels; toilet paper → Toiletries; Wi-Fi help, wake-up call, late checkout → Assistance; other → Other); room cleaning and maintenance also create a `Task`. No new request statuses: the TV shows Sent / On its way / Done, and "Being done" while the linked task is in progress.
+5. Meals may be charged to the room only when the booking allows it (new booking flag, on by default); otherwise "pay at delivery".
+6. TV chat uses `GuestMessage` with a channel (portal / tv) and the device; `MessageChannel` (paid provider log) is not changed. A booking with several rooms shares one conversation on all its rooms' TVs.
+7. Checkout mode default: reception-approved; open meal orders block TV checkout.
+8. The TV shows the room QR (`/stay/r/{token}`, SMS code check), never a signed stay link.
+9. Wi-Fi details and the reception number stay PENDING until the owner sends them (PEND-18).
+10. Maintenance PIN set by an Administrator; no default, so maintenance mode is locked until one is set.
+11. The Android app is a local git repository at `C:\Projects\lodge-nyala-tv`, no remote until the owner says.
+
 ---
 
 ## 20. Security, privacy, and non-functional targets
