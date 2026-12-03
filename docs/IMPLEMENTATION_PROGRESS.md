@@ -939,4 +939,5 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Keys:** `php artisan push:keys` writes the VAPID pair to `.env` (laptop done). Cloud needs its own keys as environment variables, then a deploy.
 - **Limits:** needs https (Cloud); iPhones need the app on the Home Screen first (iOS 16.4+). The phone uses its own notification sound. On Windows, PHP needs `OPENSSL_CONF` set to Herd's `openssl.cnf` to make keys or send pushes.
 - **Tests:** `tests/Feature/Notifications/PushAlertsTest.php` (8 tests, fake push driver); full suite 804 passed.
+- **Fix (3 Dec 2026, first Cloud test):** pushes did not arrive after closing the app, because a phone keeps a closed app running in the background for a while and the server took that as "open". Now only a page that is on screen counts: it reports its visibility every 15 s and marks what it alerted as seen; everything not seen on screen is pushed, including alerts that arrive just after closing. Each sent push is logged ("Push alert sent to user #…").
 

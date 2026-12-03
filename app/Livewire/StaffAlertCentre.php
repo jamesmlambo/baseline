@@ -35,11 +35,14 @@ class StaffAlertCentre extends Component
 
         if ($user instanceof User) {
             $this->seen = $alerts->snapshot($user);
-            PushAlerts::markPageOpen($user);
+            PushAlerts::sawOnScreen($user, $this->seen);
         }
     }
 
-    public function check(StaffAlerts $alerts): void
+    /**
+     * @param  bool  $visible  whether the page is on screen (a phone app in the background keeps checking for a while)
+     */
+    public function check(StaffAlerts $alerts, bool $visible = true): void
     {
         $user = auth()->user();
 
@@ -47,8 +50,6 @@ class StaffAlertCentre extends Component
             return;
         }
 
-        // While a page is open here, the sound plays here and no push goes to this person's phone.
-        PushAlerts::markPageOpen($user);
         $now = $alerts->snapshot($user);
         $new = $alerts->newAlerts($this->seen, $now, $user, $this->panel);
 
@@ -84,6 +85,11 @@ class StaffAlertCentre extends Component
         }
 
         $this->seen = $now;
+
+        // On screen, this person has now seen these alerts, so the phone gets no push for them (NOTIF-02).
+        if ($visible) {
+            PushAlerts::sawOnScreen($user, $now);
+        }
     }
 
     public function render(): View

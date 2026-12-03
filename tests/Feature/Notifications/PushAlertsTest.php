@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
+use App\Livewire\StaffAlertCentre;
 use App\Models\PushSubscription;
 use App\Models\Room;
 use App\Models\User;
@@ -11,7 +12,9 @@ use App\Services\Housekeeping\TaskManager;
 use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\PushNotifier;
 use App\Services\Notifications\WebPushNotifier;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 /**
  * A push driver that records what it was asked to send.
@@ -109,19 +112,47 @@ it('NOTIF-02 pushes a new task to the phone of a housekeeper whose app is closed
     expect($push->sent)->toHaveCount(1);
 });
 
-it('NOTIF-02 sends no push while the person has the app open, where the sound plays instead', function (): void {
+it('NOTIF-02 sends no push for what the person already heard on screen', function (): void {
     $push = fakePush();
     $housekeeper = staffUser(StaffRole::HousekeepingWorker);
     PushSubscription::factory()->for($housekeeper)->create();
+    $this->actingAs($housekeeper);
+    Filament::setCurrentPanel(Filament::getPanel('staff'));
+    $page = Livewire::test(StaffAlertCentre::class);
     app(PushAlerts::class)->run();
 
-    PushAlerts::markPageOpen($housekeeper);
     app(TaskManager::class)->create(['type' => TaskType::DailyClean, 'room_id' => Room::factory()->create()->id, 'assigned_to' => $housekeeper->id], staffUser(StaffRole::Receptionist));
+    $page->call('check', true)->assertDispatched('lodge-alert');
+    app(PushAlerts::class)->run();
+
+    $this->travel(1)->minute();
     app(PushAlerts::class)->run();
 
     expect($push->sent)->toBe([]);
 });
 
+it('NOTIF-02 still pushes when the app only runs in the background or was closed just before the alert', function (bool $inBackground): void {
+    $push = fakePush();
+    $housekeeper = staffUser(StaffRole::HousekeepingWorker);
+    PushSubscription::factory()->for($housekeeper)->create();
+    $this->actingAs($housekeeper);
+    Filament::setCurrentPanel(Filament::getPanel('staff'));
+    $page = Livewire::test(StaffAlertCentre::class);
+
+    app(TaskManager::class)->create(['type' => TaskType::DailyClean, 'room_id' => Room::factory()->create()->id, 'assigned_to' => $housekeeper->id], staffUser(StaffRole::Receptionist));
+
+    if ($inBackground) {
+        $this->travel(30)->seconds();
+        $page->call('check', false);
+    } else {
+        // Closed right after the task arrived: the page never got to check again.
+        $this->travel(30)->seconds();
+    }
+
+    app(PushAlerts::class)->run();
+
+    expect($push->sent)->toHaveCount(1)->and($push->sent[0]['title'])->toBe('New task for you');
+})->with(['app in the background' => true, 'app closed just before' => false]);
 it('NOTIF-02 sends nothing while push is not set up', function (): void {
     $push = fakePush(live: false);
     PushSubscription::factory()->for(staffUser(StaffRole::Receptionist))->create();
