@@ -76,6 +76,21 @@
 
                 return 'on';
             },
+            async details() {
+                const registration = await navigator.serviceWorker.ready;
+                const subscription = await registration.pushManager.getSubscription();
+
+                if (! subscription) {
+                    return null;
+                }
+
+                const response = await fetch(@js(url('/push-subscriptions/status')) + '?endpoint=' + encodeURIComponent(subscription.endpoint), {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                });
+
+                return response.ok ? response.json() : null;
+            },
             async test() {
                 const response = await fetch(@js(url('/push-subscriptions/test')), {
                     method: 'POST',

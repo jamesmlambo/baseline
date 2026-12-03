@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
+use App\Filament\Staff\Pages\Messages;
 use App\Livewire\StaffAlertCentre;
 use App\Models\PushSubscription;
 use App\Models\Room;
@@ -198,4 +199,47 @@ it('NOTIF-02 says when alerts are not set up on the server', function (): void {
     $this->actingAs(staffUser(StaffRole::Receptionist))->postJson(route('push-subscriptions.test'))
         ->assertUnprocessable()
         ->assertJson(['message' => 'Alerts are not set up on this server yet.']);
+});
+
+it('NOTIF-02 pushes a staff message sent from the Messages page to the closed app of the person it is for', function (): void {
+    $push = fakePush();
+    $housekeeper = staffUser(StaffRole::HousekeepingWorker);
+    $receptionist = staffUser(StaffRole::Receptionist);
+
+    // The housekeeper opens the app on the phone, switches alerts on and closes the app.
+    $this->actingAs($housekeeper);
+    Filament::setCurrentPanel(Filament::getPanel('staff'));
+    Livewire::test(StaffAlertCentre::class)->call('check', true);
+    $this->postJson(route('push-subscriptions.store'), browserSubscription())->assertCreated();
+    $this->travel(2)->minutes();
+
+    $this->actingAs($receptionist);
+    Livewire::test(Messages::class)
+        ->set('newPerson', $housekeeper->id)
+        ->set('body', 'Please come to reception.')
+        ->call('send');
+    app()->terminate();
+
+    expect($push->sent)->toHaveCount(1)->and($push->sent[0]['title'])->toBe('New message');
+});
+
+it('NOTIF-02 shows what was last sent to a device and what the last check did', function (): void {
+    fakePush();
+    $housekeeper = staffUser(StaffRole::HousekeepingWorker);
+    $device = PushSubscription::factory()->for($housekeeper)->create(['last_sent_at' => now()->subMinute(), 'last_alert' => 'Test alert from Lodge@Nyala']);
+    app(PushAlerts::class)->run();
+    app(TaskManager::class)->create(['type' => TaskType::DailyClean, 'room_id' => Room::factory()->create()->id, 'assigned_to' => $housekeeper->id], staffUser(StaffRole::Receptionist));
+    app(PushAlerts::class)->run();
+
+    $this->actingAs($housekeeper)->getJson(route('push-subscriptions.status', ['endpoint' => $device->endpoint]))
+        ->assertOk()
+        ->assertJsonPath('known', true)
+        ->assertJsonPath('last_error', null)
+        ->assertJson(fn ($json) => $json
+            ->where('last_sent', fn (string $text): bool => str_ends_with($text, '— Test alert from Lodge@Nyala'))
+            ->where('last_check', fn (string $text): bool => str_ends_with($text, '— Sent: New task for you'))
+            ->etc());
+
+    $this->actingAs(staffUser(StaffRole::HousekeepingWorker))->getJson(route('push-subscriptions.status', ['endpoint' => $device->endpoint]))
+        ->assertOk()->assertJsonPath('known', false)->assertJsonPath('last_sent', null);
 });

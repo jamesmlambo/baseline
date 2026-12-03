@@ -22,9 +22,14 @@
         push: 'checking',
         pushError: '',
         pushTest: '',
+        pushInfo: null,
+        async loadPushInfo() {
+            this.pushInfo = this.push === 'on' && window.LodgePush ? await window.LodgePush.details().catch(() => null) : null;
+        },
         async testPush() {
             this.pushTest = 'Sending…';
             this.pushTest = await window.LodgePush.test().catch(() => 'That did not work.');
+            setTimeout(() => this.loadPushInfo(), 1500);
         },
         async loadPush() {
             this.push = window.LodgePush ? await window.LodgePush.status().catch(() => 'unavailable') : 'unavailable';
@@ -66,7 +71,7 @@
 >
     <button
         type="button"
-        x-on:click="open = ! open"
+        x-on:click="open = ! open; if (open) { loadPush().then(() => loadPushInfo()) }"
         x-bind:title="! on ? 'Sounds are off' : (ready ? 'Sounds are on' : 'Click anywhere once to let sounds play')"
         x-bind:aria-label="! on ? 'Sounds are off' : 'Sounds are on'"
         class="relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 outline-none transition hover:bg-gray-50 hover:text-gray-600 focus-visible:bg-gray-50 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
@@ -133,6 +138,12 @@
                 </div>
                 <x-filament::button type="button" size="sm" color="gray" icon="heroicon-m-paper-airplane" x-on:click="testPush()">Send me a test alert</x-filament::button>
                 <p x-show="pushTest" x-text="pushTest" class="text-gray-600 dark:text-gray-300"></p>
+                <div x-show="pushInfo" class="space-y-0.5 rounded-lg bg-gray-50 p-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                    <p x-show="pushInfo && pushInfo.last_sent"><span class="font-medium">Last alert sent here:</span> <span x-text="pushInfo?.last_sent"></span></p>
+                    <p x-show="pushInfo && ! pushInfo.last_sent">No alert has been sent to this device yet.</p>
+                    <p x-show="pushInfo && pushInfo.last_error" class="text-danger-600 dark:text-danger-400"><span class="font-medium">Last problem:</span> <span x-text="pushInfo?.last_error"></span></p>
+                    <p x-show="pushInfo && pushInfo.last_check"><span class="font-medium">Last check:</span> <span x-text="pushInfo?.last_check"></span></p>
+                </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400">No sound? In the phone's settings, open Notifications for Lodge@Nyala (or Chrome) and set the sound on.</p>
             </div>
 

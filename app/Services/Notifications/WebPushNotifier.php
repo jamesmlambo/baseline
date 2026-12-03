@@ -68,11 +68,12 @@ final class WebPushNotifier implements PushNotifier
 
             if ($report->isSuccess()) {
                 $delivered++;
-                $device?->forceFill(['last_sent_at' => now()])->save();
+                $device?->forceFill(['last_sent_at' => now(), 'last_alert' => mb_substr($title, 0, 160)])->save();
             } elseif ($report->isSubscriptionExpired()) {
                 $device?->delete();
             } else {
                 $problems[] = mb_substr($report->getReason(), 0, 200);
+                $device?->forceFill(['last_error' => mb_substr($report->getReason(), 0, 255), 'last_error_at' => now()])->save();
             }
         }
 

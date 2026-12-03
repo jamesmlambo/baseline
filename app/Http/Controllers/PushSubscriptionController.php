@@ -8,6 +8,7 @@ use App\Http\Requests\StorePushSubscriptionRequest;
 use App\Models\PushSubscription;
 use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\PushNotifier;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -57,6 +58,26 @@ class PushSubscriptionController extends Controller
         }
 
         return response()->json(['message' => 'Sent. It should appear within a few seconds.']);
+    }
+
+    /**
+     * What was last sent to this device, or went wrong, and what the alert check last did for this person.
+     */
+    public function status(Request $request): JsonResponse
+    {
+        $endpoint = $request->query('endpoint');
+        $device = is_string($endpoint) && $endpoint !== ''
+            ? PushSubscription::query()->where('endpoint_hash', PushSubscription::hashEndpoint($endpoint))->where('user_id', $request->user()->id)->first()
+            : null;
+        $when = fn (mixed $time): ?string => $time !== null ? CarbonImmutable::parse($time)->setTimezone('Africa/Johannesburg')->format('j M, H:i') : null;
+        $note = PushAlerts::lastNote($request->user());
+
+        return response()->json([
+            'known' => $device !== null,
+            'last_sent' => $device?->last_sent_at !== null ? $when($device->last_sent_at).' — '.$device->last_alert : null,
+            'last_error' => $device?->last_error_at !== null && ($device->last_sent_at === null || $device->last_error_at->greaterThan($device->last_sent_at)) ? $when($device->last_error_at).' — '.$device->last_error : null,
+            'last_check' => $note !== null ? $when($note['at']).' — '.$note['text'] : null,
+        ]);
     }
 
     public function destroy(Request $request): JsonResponse

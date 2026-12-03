@@ -110,6 +110,12 @@ final class PushAlerts
     {
         // The page on screen plays the sound and keeps the snapshot up to date itself.
         if (self::hasOpenPage($user)) {
+            $before = Cache::get(self::snapshotKey($user));
+
+            if (is_array($before) && $this->alerts->newAlerts($before, $this->alerts->snapshot($user), $user, 'staff') !== []) {
+                self::note($user, 'Not sent to the phone: the app was open on a screen, so it sounded there.');
+            }
+
             return 0;
         }
 
@@ -129,15 +135,34 @@ final class PushAlerts
             try {
                 $this->push->send($user, $alert['title'], $alert['body'], $alert['url'] ?? url('/app'), ['urgent' => $alert['urgent'], 'tag' => $alert['kind']]);
                 Log::info("Push alert sent to user #{$user->id}: {$alert['kind']}");
+                self::note($user, 'Sent: '.$alert['title']);
                 $sent++;
             } catch (Throwable $exception) {
                 Log::warning("Push alert to user #{$user->id} not delivered: {$exception->getMessage()}");
+                self::note($user, 'Not delivered: '.mb_substr($exception->getMessage(), 0, 200));
 
                 break;
             }
         }
 
         return $sent;
+    }
+
+    /**
+     * The last thing the alert check did for this person, shown in the speaker panel.
+     *
+     * @return array{at: string, text: string}|null
+     */
+    public static function lastNote(User $user): ?array
+    {
+        $note = Cache::get("staff-alerts:note:{$user->id}");
+
+        return is_array($note) ? $note : null;
+    }
+
+    private static function note(User $user, string $text): void
+    {
+        Cache::put("staff-alerts:note:{$user->id}", ['at' => now()->toIso8601String(), 'text' => $text], now()->addDays(7));
     }
 
     private static function openKey(User $user): string

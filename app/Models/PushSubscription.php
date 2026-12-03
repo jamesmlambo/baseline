@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * NOTIF-02: one browser (phone or computer) that receives a staff member's alerts while the app is closed.
  * The endpoint and keys come from the browser's push service; they let us send to that browser only.
  */
-#[Fillable(['user_id', 'endpoint', 'endpoint_hash', 'public_key', 'auth_token', 'device', 'last_sent_at'])]
+#[Fillable(['user_id', 'endpoint', 'endpoint_hash', 'public_key', 'auth_token', 'device', 'last_sent_at', 'last_alert', 'last_error', 'last_error_at'])]
 #[Hidden(['endpoint', 'public_key', 'auth_token'])]
 class PushSubscription extends Model
 {
@@ -29,6 +29,7 @@ class PushSubscription extends Model
             'public_key' => 'encrypted',
             'auth_token' => 'encrypted',
             'last_sent_at' => 'immutable_datetime',
+            'last_error_at' => 'immutable_datetime',
         ];
     }
 
