@@ -8,6 +8,7 @@ use App\Http\Controllers\EmployeePhotoController;
 use App\Http\Controllers\IcalExportController;
 use App\Http\Controllers\MailCentreController;
 use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\Site\AvailabilityController;
 use App\Http\Controllers\Site\BookingController;
 use App\Http\Controllers\Site\BookingPaymentController;
@@ -27,6 +28,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 // APP-01: the installed staff app starts here.
 Route::get('/app', AppStartController::class)->name('app.start');
+// NOTIF-02: switch alerts on or off for this device.
+Route::middleware(['auth', 'throttle:20,1'])->group(function (): void {
+    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+    Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
+});
 
 Route::get('/rooms', [RoomController::class, 'index'])->name('rooms.index');
 Route::get('/rooms/{slug}', [RoomController::class, 'show'])->name('rooms.show');

@@ -126,3 +126,7 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 ## Staff sound alerts (NOTIF-01)
 
 `App\Livewire\StaffAlertCentre` is rendered at the end of every admin and staff page (`BODY_END` hook) and polls `check()` every 15 s with `keep-alive`. `App\Services\Notifications\StaffAlerts::snapshot()` returns, per alert kind the user's roles allow, the ids of records that currently need attention; the component keeps the last snapshot and alerts for new ids (no table, nothing stored). It shows a Filament notification and dispatches a browser event `lodge-alert` with one sound (the most important). The sound engine (`resources/views/filament/partials/alert-sounds.blade.php`, `HEAD_END` hook) makes the sounds with Web Audio and keeps per-device settings in localStorage; `sound-switch.blade.php` (`USER_MENU_BEFORE`) is the speaker button.
+
+## Installable app and push alerts (APP-01, NOTIF-02)
+
+`public/app.webmanifest` and `public/sw.js` (scope `/`, no page caching) make the panels installable; `/app` (`AppStartController`) picks the dashboard. Devices switch push on through `PushSubscriptionController` (one row per browser endpoint, encrypted). `alerts:push` (every minute, one server) calls `PushAlerts`, which keeps each person's last `StaffAlerts` snapshot in the cache and sends new alerts through `PushNotifier` (`WebPushNotifier` when VAPID keys are set). `StaffAlertCentre` marks a person's page as open for 45 s so they are not pushed while they can hear the sound.

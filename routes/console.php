@@ -11,6 +11,7 @@ use App\Models\Mailbox;
 use App\Services\Channels\ChannelSync;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MailListener;
+use App\Services\Notifications\PushAlerts;
 use App\Services\Operations\ProductionReadiness;
 use App\Services\Privacy\RetentionReview;
 use App\Services\Reports\DailyReports;
@@ -21,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Sleep;
+use Minishlink\WebPush\VAPID;
 
 Artisan::command('bookings:release-expired-holds', function (ReleaseExpiredHolds $action): void {
     $count = $action->handle();
@@ -37,6 +39,35 @@ Artisan::command('portal:escalate', function (EscalateGuestRequests $action): vo
     $counts = $action->handle();
     $this->info("Escalated to managers: {$counts['managers']}, to owner: {$counts['owner']}.");
 })->purpose('Escalate unanswered guest requests and messages (GST-08)');
+
+// NOTIF-02: alerts to staff phones and computers while the app is closed.
+Artisan::command('alerts:push', function (PushAlerts $alerts): void {
+    $this->info($alerts->run().' push alert(s) sent.');
+})->purpose('Send new staff alerts as web push to devices with alerts switched on');
+
+Schedule::command('alerts:push')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// NOTIF-02: makes the VAPID key pair once and writes it to .env (never committed). Only the public key is shown.
+Artisan::command('push:keys {--force : Replace keys that are already set (every device must switch alerts on again)}', function (): int {
+    $path = base_path('.env');
+    $env = is_file($path) ? (string) file_get_contents($path) : '';
+
+    if (preg_match('/^VAPID_PUBLIC_KEY=.+$/m', $env) === 1 && ! $this->option('force')) {
+        $this->warn('Push keys are already set. Use --force to replace them.');
+
+        return 1;
+    }
+
+    $keys = VAPID::createVapidKeys();
+    $env = (string) preg_replace('/^VAPID_(PUBLIC|PRIVATE)_KEY=.*\R?/m', '', $env);
+    file_put_contents($path, rtrim($env)."\n\nVAPID_PUBLIC_KEY={$keys['publicKey']}\nVAPID_PRIVATE_KEY={$keys['privateKey']}\n");
+    $this->info('Push keys written to .env. Public key: '.$keys['publicKey']);
+
+    return 0;
+})->purpose('Create the web push (VAPID) keys and write them to .env');
 
 Schedule::command('portal:escalate')
     ->everyMinute()

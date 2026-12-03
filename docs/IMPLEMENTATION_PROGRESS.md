@@ -931,5 +931,12 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 
 - **Done:** web app manifest (`public/app.webmanifest`, "Lodge@Nyala Staff", standalone), icons made from the existing logo (`icon-512`, maskable 192/512, `apple-touch-icon`), a service worker (`public/sw.js`, no page caching; push handlers come with push alerts), and `/app` (`AppStartController`): sign in if needed, then the admin or staff dashboard by role. Both sign-in pages show an "Install the Lodge@Nyala app" card; signed-in pages show it until installed or dismissed ("Not now", per device).
 - **Limits:** installing and service workers need https: works on Cloud, not on the laptop's http site (`herd secure baseline-lodge` would allow it). iPhones need Share → Add to Home Screen (Apple offers no install button).
-- **Next:** push alerts to installed apps (waiting for approval of `minishlink/web-push`, MIT, and VAPID keys).
+- **Next:** push alerts (done below).
+
+## Push alerts to staff devices (NOTIF-02, approved 3 Dec 2026)
+
+- **Done:** `minishlink/web-push` 11 (MIT) added. Table `push_subscriptions` (endpoint and keys encrypted). Speaker panel: "Alerts when the app is closed" switch per device (`POST`/`DELETE /push-subscriptions`). `alerts:push` runs every minute: for each person with a device switched on, the NOTIF-01 rules find what is new; people with an open page get no push (the sound plays there). At most 3 pushes per person per minute. The service worker shows them with the Lodge@Nyala icon and a white badge, urgent ones stay on screen, and tapping opens the page. `WebPushNotifier` forgets devices that switched off. The daily report push (REP-03) now really sends once keys are set.
+- **Keys:** `php artisan push:keys` writes the VAPID pair to `.env` (laptop done). Cloud needs its own keys as environment variables, then a deploy.
+- **Limits:** needs https (Cloud); iPhones need the app on the Home Screen first (iOS 16.4+). The phone uses its own notification sound. On Windows, PHP needs `OPENSSL_CONF` set to Herd's `openssl.cnf` to make keys or send pushes.
+- **Tests:** `tests/Feature/Notifications/PushAlertsTest.php` (8 tests, fake push driver); full suite 804 passed.
 

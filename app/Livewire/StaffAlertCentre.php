@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Models\User;
+use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\StaffAlerts;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -34,6 +35,7 @@ class StaffAlertCentre extends Component
 
         if ($user instanceof User) {
             $this->seen = $alerts->snapshot($user);
+            PushAlerts::markPageOpen($user);
         }
     }
 
@@ -45,6 +47,8 @@ class StaffAlertCentre extends Component
             return;
         }
 
+        // While a page is open here, the sound plays here and no push goes to this person's phone.
+        PushAlerts::markPageOpen($user);
         $now = $alerts->snapshot($user);
         $new = $alerts->newAlerts($this->seen, $now, $user, $this->panel);
 

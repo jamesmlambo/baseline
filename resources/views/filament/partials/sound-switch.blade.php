@@ -19,6 +19,22 @@
         volume: 70,
         repeat: true,
         ready: false,
+        push: 'checking',
+        pushError: '',
+        async loadPush() {
+            this.push = window.LodgePush ? await window.LodgePush.status().catch(() => 'unavailable') : 'unavailable';
+        },
+        async setPush(on) {
+            this.pushError = '';
+            this.push = 'busy';
+
+            try {
+                this.push = on ? await window.LodgePush.enable() : await window.LodgePush.disable();
+            } catch (error) {
+                this.pushError = 'That did not work. Try again in a moment.';
+                await this.loadPush();
+            }
+        },
         load() {
             if (! window.LodgeSounds) {
                 return;
@@ -37,7 +53,7 @@
             window.LodgeSounds?.play(name, true);
         },
     }"
-    x-init="load()"
+    x-init="load(); loadPush()"
     x-on:lodge-sounds-changed.window="load()"
     x-on:click.outside="open = false"
     x-on:keydown.escape.window="open = false"
@@ -95,6 +111,26 @@
                     </li>
                 @endforeach
             </ul>
+        </div>
+
+        <div class="space-y-2 border-t border-gray-950/5 pt-3 dark:border-white/10">
+            <span class="font-medium text-gray-950 dark:text-white">Alerts when the app is closed</span>
+
+            <div x-show="push === 'off'" class="space-y-2">
+                <p class="text-gray-600 dark:text-gray-300">Get a notification on this phone or computer, even with the screen off.</p>
+                <x-filament::button type="button" size="sm" icon="heroicon-m-bell-alert" x-on:click="setPush(true)">Switch on for this device</x-filament::button>
+            </div>
+
+            <div x-show="push === 'on'" x-cloak class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-1.5 text-success-600 dark:text-success-400"><x-filament::icon icon="heroicon-m-check-circle" class="h-4 w-4" /> On for this device</span>
+                <x-filament::button type="button" size="sm" color="gray" x-on:click="setPush(false)">Switch off</x-filament::button>
+            </div>
+
+            <p x-show="push === 'busy' || push === 'checking'" x-cloak class="text-gray-500 dark:text-gray-400">One moment…</p>
+            <p x-show="push === 'blocked'" x-cloak class="text-gray-600 dark:text-gray-300">Notifications are blocked for this site. Allow them in the browser's site settings, then open this again.</p>
+            <p x-show="push === 'homescreen'" x-cloak class="text-gray-600 dark:text-gray-300">On iPhone and iPad, first add the app to your Home Screen (Share, then Add to Home Screen), open it from there and switch this on.</p>
+            <p x-show="push === 'unavailable'" x-cloak class="text-gray-600 dark:text-gray-300" x-text="! window.isSecureContext ? 'Works on the live (https) site only, not on this test site.' : (window.LodgePush?.hasKey() ? 'This browser cannot receive alerts.' : 'Not set up on the server yet.')"></p>
+            <p x-show="pushError" x-cloak class="text-danger-600 dark:text-danger-400" x-text="pushError"></p>
         </div>
 
         <p class="text-xs text-gray-500 dark:text-gray-400">These settings are for this device only. Sounds play while this app is open, also in a background tab.</p>

@@ -7,8 +7,8 @@ namespace App\Services\Notifications;
 use App\Models\User;
 
 /**
- * Web push to staff browsers (REP-03, DEC-10). Only a log driver exists: a real web-push
- * channel needs VAPID keys and a new package, which wait for approval (docs/INTEGRATIONS.md).
+ * Web push to staff browsers (REP-03, DEC-10, NOTIF-02). The live driver (`WebPushNotifier`) is used once
+ * VAPID keys are set (`php artisan push:keys`); without keys pushes go to the log.
  */
 interface PushNotifier
 {
@@ -18,7 +18,9 @@ interface PushNotifier
     public function isLive(): bool;
 
     /**
-     * @throws \RuntimeException when the push service rejects or cannot be reached
+     * @param  array{urgent?: bool, tag?: string}  $options
+     *
+     * @throws \RuntimeException when no device of the user accepted the push
      */
-    public function send(User $user, string $title, string $body, string $url): void;
+    public function send(User $user, string $title, string $body, string $url, array $options = []): void;
 }

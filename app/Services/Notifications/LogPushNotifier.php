@@ -18,7 +18,7 @@ class LogPushNotifier implements PushNotifier
         return false;
     }
 
-    public function send(User $user, string $title, string $body, string $url): void
+    public function send(User $user, string $title, string $body, string $url, array $options = []): void
     {
         Log::info("[Push NOT SENT — log driver] to user #{$user->id}: {$title} — {$body} ({$url})");
     }

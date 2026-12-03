@@ -4,6 +4,7 @@ Each item needs confirmation from a qualified South African legal or tax adviser
 
 | Area | What to verify | Build approach until then |
 |---|---|---|
+| Staff push alerts (NOTIF-02) | Whether staff consent/notice wording is needed for alerts on personal phones; push services (Google, Apple, Mozilla) as operators | Opt-in per device by the staff member; short texts with no guest names or numbers; encrypted payloads; device can be switched off any time and is forgotten when the browser drops it. |
 | Guest register | Which fields are legally required (incl. ID/passport for foreign guests) and how long to keep them | Configurable register fields (REC-04). No automatic deletion. |
 | POPIA | Lawful basis, privacy notice wording, information officer, data-subject requests | Privacy Policy page written for Lodge@Nyala on 30 Nov 2026 from what the system actually does (data collected, purposes, sharing incl. servers outside South Africa, security, rights, Information Regulator); needs adviser review, and the Information Officer still needs to be named. Consent records. Access logging (incl. refused access). Guest data export and anonymisation tools on the guest profile (M13). |
 | POPIA vs tax records | Whether names on issued invoices/receipts must be kept after a deletion request, and for how long | Anonymisation leaves issued financial documents unchanged (immutable). |

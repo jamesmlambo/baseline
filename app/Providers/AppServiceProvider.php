@@ -41,6 +41,7 @@ use App\Policies\PeopleRecordPolicy;
 use App\Policies\WebsiteContentPolicy;
 use App\Services\Notifications\LogPushNotifier;
 use App\Services\Notifications\PushNotifier;
+use App\Services\Notifications\WebPushNotifier;
 use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
 use App\Support\TableColumnDefaults;
@@ -64,8 +65,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Web push stays on the log driver until a provider and VAPID keys are approved (REP-03).
-        $this->app->bind(PushNotifier::class, LogPushNotifier::class);
+        // NOTIF-02 (approved 3 Dec 2026): real web push once VAPID keys are set (`php artisan push:keys`), the log driver until then.
+        $this->app->bind(PushNotifier::class, function (): PushNotifier {
+            $keys = (array) config('services.webpush');
+
+            return filled($keys['public_key'] ?? null) && filled($keys['private_key'] ?? null)
+                ? new WebPushNotifier((string) $keys['public_key'], (string) $keys['private_key'], (string) ($keys['subject'] ?? config('app.url')))
+                : new LogPushNotifier;
+        });
 
         // SEC-08: no virus scanner connected yet; uploads are recorded as "not scanned".
         $this->app->bind(FileScanner::class, NullFileScanner::class);
