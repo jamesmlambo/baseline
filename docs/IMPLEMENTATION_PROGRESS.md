@@ -937,6 +937,14 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Limit:** entertainment apps are in one order for all rooms (per room only on/off), not a separate order per room.
 - **Tests:** Laravel `tests/Feature/SmartTv/TvLauncherTest.php` (6), full suite 817 passed. Android 16 unit tests passed.
 
+## Smart TV: Wi-Fi and Lodge Info screens (TV-19, owner request 4 Dec 2026)
+
+- **Owner request:** build Wi-Fi and Lodge Info before Order Food. The lodge has several guest networks, all starting "Nyala", with one shared password (not in git).
+- **Admin:** Smart TV → TV settings → **Guest Wi-Fi**: network names (one tag each) and a new password (leave empty to keep the current one). They are the same settings the guest portal shows (`portal.wifi_name`, now a comma-separated list, and `portal.wifi_password`), so the TV and the phone agree. The password is saved without a settings-history entry; the activity log only records who changed it. The Wi-Fi tile stays hidden until a network is listed.
+- **API:** `GET /api/tv/v1/info` (device token; no stay needed): each network with its QR code as rows of 1/0 (standard `WIFI:` join code, made with the BaconQrCode library already installed), the password, and the lodge information: welcome text, check-in and check-out times, facility hours, emergency contacts, phone, email, website and published amenities. Anything not set is left out; DEMO amenities are never sent.
+- **Android** (`lodge-nyala-tv`): Wi-Fi screen lists the networks, shows the password large, and draws the QR code of the network the remote is on (phones join by pointing the camera at it). Lodge Info shows the welcome line and coloured panels (arrival and departure, facility hours, at the lodge, reach us, in an emergency), only for what is set. Both refresh every minute and keep the last copy if the network drops.
+- **Tests:** `tests/Feature/SmartTv/TvInfoTest.php` (5); two existing tile tests now set a network first. Full suite 831 passed; Android 26 unit tests passed. APK installed on the KM7 Plus; **not yet seen on the TV**: needs the Cloud deploy, then the network names and password entered on Cloud.
+
 ## Smart TV: new look and Spotify (TV-04, TV-08, TV-10, TV-11, owner request 4 Dec 2026)
 
 - **Owner request:** the TV screens looked plain and cards were cut off at the edge; make them colourful and add Spotify to Entertainment.

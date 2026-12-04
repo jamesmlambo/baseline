@@ -191,7 +191,7 @@ it('TV-05 greets by title and surname, first name or no name, and the empty room
 
     $empty = tvHome($emptyToken);
     expect($empty)->greeting->toBe('Welcome to Lodge@Nyala')->occupied->toBeFalse()->stay_key->toBeNull()
-        ->and(collect($empty['tiles'])->pluck('key')->all())->toBe(['entertainment', 'lodge_info', 'wifi']);
+        ->and(collect($empty['tiles'])->pluck('key')->all())->toBe(['entertainment', 'lodge_info']);
 });
 
 it('TV-05 follows the guest on a room move and drops them at checkout', function (): void {
@@ -245,6 +245,7 @@ it('TV-04 saves the tiles and their order from the Smart TV settings page', func
         ->fillForm(['greeting_style' => TvGreetingStyle::FirstName->value, 'poll_seconds' => 30])
         // A simple repeater keeps each item under its own key, as the browser sends it.
         ->set('data.tiles', ['first' => ['tile' => 'wifi'], 'second' => ['tile' => 'entertainment']])
+        ->set('data.wifi_networks', ['Test Guest Network'])
         ->call('save')
         ->assertHasNoErrors();
 

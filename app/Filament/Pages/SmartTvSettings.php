@@ -9,6 +9,7 @@ use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
 use App\Filament\Resources\TvDevices\TvDeviceResource;
 use App\Models\TvDevice;
+use App\Services\SmartTv\TvInfo;
 use App\Services\SmartTv\TvSettings;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
@@ -65,6 +66,7 @@ class SmartTvSettings extends Page
             'entertainment_off_rooms' => $settings->entertainmentOffRooms(),
             'request_notes' => $settings->requestNotes(),
             'message_presets' => $settings->messagePresets(),
+            'wifi_networks' => app(TvInfo::class)->wifiNetworks(),
         ]);
     }
 
@@ -109,6 +111,18 @@ class SmartTvSettings extends Page
                 TagsInput::make('request_notes')->label('Notes a guest can add to a request')->placeholder('Add a note')->nestedRecursiveRules(['max:80']),
                 TagsInput::make('message_presets')->label('Ready-made messages to reception')->placeholder('Add a message')->nestedRecursiveRules(['max:80']),
             ])->columns(2),
+            Section::make('Guest Wi-Fi')
+                ->description(fn (): string => 'Shown on the TV Wi-Fi screen with a QR code that phones scan to join, and on the guest portal. '
+                    .(app(TvInfo::class)->wifiPassword() !== null ? 'A password is set.' : 'No password is set yet.')
+                    .' The Wi-Fi tile only shows once a network is listed.')
+                ->schema([
+                    TagsInput::make('wifi_networks')->label('Network names')->placeholder('Add a network name')
+                        ->nestedRecursiveRules(['max:32'])
+                        ->helperText('Every guest network, exactly as phones show it. Guests choose theirs on the TV.'),
+                    TextInput::make('new_wifi_password')->label('New Wi-Fi password')->password()->revealable()->maxLength(63)
+                        ->autocomplete('new-password')->dehydrated(fn (?string $state): bool => filled($state))
+                        ->helperText('Leave empty to keep the current password. It is not kept in the settings history.'),
+                ])->columns(2),
             Section::make('Maintenance PIN')
                 ->description(fn (): string => app(TvSettings::class)->hasMaintenancePin()
                     ? 'A PIN is set. Staff hold OK on the lodge name at the top of the TV screen and type it to reach the normal Android settings.'
@@ -146,6 +160,13 @@ class SmartTvSettings extends Page
             'request_notes' => array_values(array_map('strval', (array) ($data['request_notes'] ?? []))),
             'message_presets' => array_values(array_map('strval', (array) ($data['message_presets'] ?? []))),
         ]);
+
+        app(TvInfo::class)->saveWifi(
+            array_values(array_map('strval', (array) ($data['wifi_networks'] ?? []))),
+            filled($data['new_wifi_password'] ?? null) ? (string) $data['new_wifi_password'] : null,
+            auth()->user(),
+        );
+        $this->data['new_wifi_password'] = null;
 
         if (filled($data['new_pin'] ?? null) && self::setsMaintenancePin()) {
             app(TvSettings::class)->setMaintenancePin((string) $data['new_pin'], auth()->user());

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\Tv\GuestServicesController;
 use App\Http\Controllers\Api\Tv\HomeController;
+use App\Http\Controllers\Api\Tv\InfoController;
 use App\Http\Controllers\Api\Tv\MaintenanceController;
 use App\Http\Controllers\Api\Tv\PairingController;
 use App\Http\Middleware\AuthenticateTvDevice;
@@ -21,6 +22,7 @@ Route::prefix('tv/v1')->name('api.tv.')->group(function (): void {
         Route::get('/home', [HomeController::class, 'show'])->name('home');
         Route::post('/heartbeat', [HomeController::class, 'heartbeat'])->name('heartbeat');
         Route::post('/maintenance', [MaintenanceController::class, 'unlock'])->name('maintenance');
+        Route::get('/info', InfoController::class)->name('info');
         Route::get('/requests', [GuestServicesController::class, 'requests'])->name('requests');
         Route::post('/requests', [GuestServicesController::class, 'storeRequest'])->middleware('throttle:tv-guest-action')->name('requests.store');
         Route::get('/messages', [GuestServicesController::class, 'messages'])->name('messages');
