@@ -90,6 +90,18 @@ Then set the mode back to **Compatibility** in the admin. Never root the box and
 
 So on this box keep the Google TV home switched **on**. Launcher mode still helps (Back stays in our app), but the Home button goes to the Google TV home. Holding the screen fully needs **Managed** mode: as Device Owner the app sets itself as the persistent Home and lock task blocks the Home button, which a normal app cannot do. Switching off the hidden Google recovery screen as well was not tried: it is part of Google's set-up and recovery, and switching it off could leave a box hard to recover.
 
+### Opening by itself after a restart (tried on the KM7 Plus, 4 Dec 2026)
+
+The app asks Android to open the guest screen when the box has started and right after an update. Android 10 and later only lets it come to the front by itself when it may **display over other apps**, is the **Device Owner** (Managed mode) or is the **Home app**.
+
+| Check on the KM7 Plus (Google TV, Android 14) | Result |
+|---|---|
+| No special permission (Compatibility mode) | Android blocks it ("Background activity launch blocked"); the box stays on the Google TV home. |
+| *Display over other apps* granted by ADB (`appops set za.co.nyalalodge.tv SYSTEM_ALERT_WINDOW allow`, also with `--uid`) | After an update the app reopens itself (**works**). |
+| Then restart the box | Google TV resets that permission to its default during start-up, so the app is blocked again. **Does not survive a restart on this firmware.** |
+
+So on this box only **Managed mode** brings the guest screen back after every restart. Until then, staff open the app after a power cut (or the guest uses the Lodge@Nyala app on the Google TV home).
+
 ### Managed mode (untested)
 
 Only on a box that has been **reset with no accounts** (Android refuses a Device Owner when an account exists).
