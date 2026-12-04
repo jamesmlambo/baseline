@@ -80,6 +80,11 @@ class TvDeviceResource extends Resource
                 TextEntry::make('app_version')->label('App version')->placeholder('—'),
                 TextEntry::make('firmware')->label('Firmware')->placeholder('—'),
                 TextEntry::make('last_seen_at')->label('Last seen')->since('Africa/Johannesburg')->placeholder('Never'),
+                TextEntry::make('mode_check')->label('Selected mode')->badge()
+                    ->state(fn (?TvDevice $record): string => $record === null ? '—' : $record->operating_mode->label().': '.$record->modeCheckLabel())
+                    ->color(fn (?TvDevice $record): string => $record?->modeCheckColor() ?? 'gray'),
+                TextEntry::make('verified_mode')->label('Running as (reported by the TV)')
+                    ->state(fn (?TvDevice $record): string => $record?->verifiedMode()?->label() ?? 'Not reported yet'),
                 TextEntry::make('capability_list')->label('Can do')
                     ->state(fn (?TvDevice $record): string => collect($record?->capabilities ?? [])->except('installed_packages')->filter()->keys()->map(fn (string $flag): string => str_replace('_', ' ', $flag))->implode(', ') ?: '—'),
                 TextEntry::make('installed_apps')->label('Entertainment apps installed')
@@ -101,7 +106,10 @@ class TvDeviceResource extends Resource
                 TextColumn::make('model')->label('Device')->state(fn (TvDevice $record): string => trim(($record->make ?? '').' '.($record->model ?? '')) ?: '—'),
                 TextColumn::make('android_version')->label('Android')->placeholder('—'),
                 TextColumn::make('app_version')->label('App')->placeholder('—'),
-                TextColumn::make('operating_mode')->label('Mode')->formatStateUsing(fn (TvOperatingMode $state): string => ucfirst($state->value)),
+                TextColumn::make('operating_mode')->label('Mode')->badge()
+                    ->formatStateUsing(fn (TvOperatingMode $state): string => ucfirst($state->value))
+                    ->color(fn (TvDevice $record): string => $record->modeCheckColor())
+                    ->description(fn (TvDevice $record): string => $record->modeCheckLabel()),
                 TextColumn::make('last_seen_at')->label('Last seen')->since('Africa/Johannesburg')->placeholder('Never')->sortable(),
             ])
             ->recordActions([

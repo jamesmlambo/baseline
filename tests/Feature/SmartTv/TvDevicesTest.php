@@ -11,6 +11,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\StaffRole;
 use App\Enums\TvGreetingStyle;
 use App\Enums\TvInstallType;
+use App\Enums\TvOperatingMode;
 use App\Enums\TvTile;
 use App\Filament\Pages\SmartTvSettings;
 use App\Filament\Resources\TvDevices\Pages\ListTvDevices;
@@ -255,4 +256,28 @@ it('TV-04 saves the tiles and their order from the Smart TV settings page', func
     expect(SmartTvSettings::canAccess())->toBeTrue();
     $this->actingAs(staffUser(StaffRole::Receptionist));
     expect(SmartTvSettings::canAccess())->toBeFalse();
+});
+
+it('TV-07 shows a selected mode as working only once the TV reports it is in that mode', function (): void {
+    $device = tvIn(Room::factory()->create(), $token);
+    $device->forceFill(['operating_mode' => TvOperatingMode::Launcher])->save();
+    $beat = fn (array $capabilities) => $this->postJson(route('api.tv.heartbeat'), ['capabilities' => $capabilities], ['Authorization' => 'Bearer '.$token])->assertOk();
+
+    expect($device->fresh()->modeCheckLabel())->toBe('Not reported by the TV yet');
+
+    $beat(['can_be_home' => true, 'is_home' => false, 'device_owner' => false, 'lock_task' => false]);
+    expect($device->fresh())->verifiedMode()->toBe(TvOperatingMode::Compatibility)
+        ->modeCheckLabel()->toBe('Selected, not active on the TV');
+
+    $beat(['is_home' => true, 'device_owner' => false, 'lock_task' => false]);
+    expect($device->fresh())->verifiedMode()->toBe(TvOperatingMode::Launcher)
+        ->modeCheckLabel()->toBe('Working');
+
+    $device->forceFill(['operating_mode' => TvOperatingMode::Managed])->save();
+    expect($device->fresh()->modeCheckLabel())->toBe('Selected, not active on the TV');
+
+    $beat(['is_home' => true, 'device_owner' => true, 'lock_task' => true]);
+    expect($device->fresh()->modeCheckLabel())->toBe('Working');
+
+    Livewire::actingAs(staffUser(StaffRole::Manager))->test(ListTvDevices::class)->assertSee('Working');
 });

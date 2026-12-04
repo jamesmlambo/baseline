@@ -97,6 +97,50 @@ class TvDevice extends Model
         };
     }
 
+    /**
+     * TV-07: the mode the TV last proved it is in, from its own heartbeat; null until it has reported.
+     * Launcher needs Android to resolve Home to our app; Managed needs Device Owner with lock task allowed.
+     */
+    public function verifiedMode(): ?TvOperatingMode
+    {
+        $capabilities = (array) ($this->capabilities ?? []);
+
+        if (! array_key_exists('is_home', $capabilities) && ! array_key_exists('device_owner', $capabilities)) {
+            return null;
+        }
+
+        return match (true) {
+            ($capabilities['device_owner'] ?? false) && ($capabilities['lock_task'] ?? false) => TvOperatingMode::Managed,
+            (bool) ($capabilities['is_home'] ?? false) => TvOperatingMode::Launcher,
+            default => TvOperatingMode::Compatibility,
+        };
+    }
+
+    /**
+     * TV-07: whether the selected mode is really working. A mode is never shown as working unless the TV reported it.
+     */
+    public function modeCheckLabel(): string
+    {
+        $verified = $this->verifiedMode();
+
+        return match (true) {
+            $verified === null => 'Not reported by the TV yet',
+            $this->operating_mode === TvOperatingMode::Compatibility => 'Working',
+            $this->operating_mode === TvOperatingMode::Managed && $verified === TvOperatingMode::Managed => 'Working',
+            $this->operating_mode === TvOperatingMode::Launcher && $verified !== TvOperatingMode::Compatibility => 'Working',
+            default => 'Selected, not active on the TV',
+        };
+    }
+
+    public function modeCheckColor(): string
+    {
+        return match ($this->modeCheckLabel()) {
+            'Working' => 'success',
+            'Selected, not active on the TV' => 'danger',
+            default => 'gray',
+        };
+    }
+
     public function statusColor(): string
     {
         return match ($this->statusLabel()) {

@@ -56,6 +56,8 @@ To move or replace a TV: **Revoke token** (it shows a new code) or **Unpair and 
 
 The TV reports what it allows (shown on its device page under *Can do*): `can be home`, `is home`, `device owner`, `lock task`, `overlay permission`, `play services`, plus which approved entertainment apps are installed. Choose the mode from those, not from the brand.
 
+The device page and the list also show whether the selected mode is really in force: **Working** only once the TV reports it (Launcher: Android opens our app on Home; Managed: Device Owner with lock task), otherwise **Selected, not active on the TV**, or *Not reported by the TV yet*. *Running as* shows the mode the TV proved.
+
 ### Launcher mode (tried on the KM7 Plus, 4 Dec 2026: only partly works on this firmware)
 
 Set the mode to **Launcher** in the admin first and wait for the TV's next check (up to the poll interval); this turns on the app's Home entry. Then:
@@ -89,6 +91,45 @@ Then set the mode back to **Compatibility** in the admin. Never root the box and
 | Recovery | `pm enable com.google.android.apps.tv.launcherx` brought the normal Google TV home back at once; nothing else changed. |
 
 So on this box keep the Google TV home switched **on**. Launcher mode still helps (Back stays in our app), but the Home button goes to the Google TV home. Holding the screen fully needs **Managed** mode: as Device Owner the app sets itself as the persistent Home and lock task blocks the Home button, which a normal app cannot do. Switching off the hidden Google recovery screen as well was not tried: it is part of Google's set-up and recovery, and switching it off could leave a box hard to recover.
+
+### Why Android picks another Home app (read-only survey of the KM7 Plus, 4 Dec 2026)
+
+| Fact | Value on the KM7 Plus |
+|---|---|
+| Firmware | Google TV, Android 14 (API 34), `C3.0.14_20261105`, made by SkyworthDigital |
+| Users | Owner (0) and a TV profile user (10) that Google sign-in created; one Google account |
+| Device Owner possible? | No: `dpm set-device-owner` refuses because the box has more than one user. Nothing was changed. |
+| Home role holder | `za.co.nyalalodge.tv` (ours), with an "always" preference for our Home entry |
+| What Android actually opens on Home | The Google TV home (`launcherx/.home.HomeActivity`) |
+| Vendor auto-start tool | None found (only Amlogic/droidlogic settings packages) |
+| Network ADB after a restart | Comes back on port 5555 by itself |
+
+Each Home app declares a priority. Built-in apps may declare a higher one; an installed app like ours is always capped at 0. When a built-in Home app has a higher priority, Android opens it without looking at the role or the "always" preference. On this box:
+
+| Home entry | Priority |
+|---|---|
+| Google TV home `com.google.android.apps.tv.launcherx/.home.HomeActivity` | 2 |
+| Google recovery screen `com.google.android.tungsten.setupwraith/.RecoveryActivity` | 1 |
+| Lodge@Nyala `za.co.nyalalodge.tv/.HomeActivity` | 0 |
+| Android fallback `com.android.tv.settings/.system.FallbackHome` | −1000 |
+
+So `set-home-activity` and the Home role both "succeed" but change nothing. Switching off the whole Google TV home only hands Home to the recovery screen (priority 1, the stuck screen in the table above).
+
+**Proposed next step (needs the owner's approval, not tried yet):** switch off only the two higher-priority *Home entries* for user 0, leaving both Google packages installed and working:
+
+```powershell
+& $adb shell pm disable --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity
+& $adb shell pm disable --user 0 com.google.android.tungsten.setupwraith/.RecoveryActivity
+```
+
+Rollback (puts both back exactly as they were):
+
+```powershell
+& $adb shell pm enable --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity
+& $adb shell pm enable --user 0 com.google.android.tungsten.setupwraith/.RecoveryActivity
+```
+
+Android's own fallback Home stays, so a broken app update can never leave the box without a Home screen, and network ADB stays on for the rollback. It is only declared working after the admin shows **Launcher: Working** and the guest screen comes back after several restarts and a full power cycle (plug pulled).
 
 ### Opening by itself after a restart (tried on the KM7 Plus, 4 Dec 2026)
 
@@ -155,11 +196,40 @@ So the box wakes the TV and the TV switches to the box's input:
 - **On the TV**, switch on CEC under its brand name: Samsung *Anynet+*, LG *SimpLink*, Sony *Bravia Sync*, other brands often *HDMI-CEC* or *CEC control* under Settings → Inputs or System.
 - Write the HDMI input number on the device page (*TV input*), so staff know which input to pick if CEC fails.
 
+## 7a. Offline screen (TV-20)
+
+If the TV cannot reach the lodge when it starts (no internet, or the server down), it shows **"Guest services are offline just now"** with the lodge's name, a button for each approved entertainment app the box has, and **Network settings**. It keeps retrying and goes back to the guest screen by itself. Only the lodge name, the approved app list and the mode are kept on the TV for this; never anything about the guest. If the TV was already showing the guest screen, it stays on it with a small "reconnecting" note.
+
+## 7b. Privacy at checkout: third-party apps
+
+The app never signs in to YouTube, Spotify or any other app, and Android does not let a normal app sign another app out or clear its data. Only a **Device Owner** (Managed mode) can clear another app's data (`clearApplicationUserData`), and that is not built yet. Until then staff check each TV at checkout and sign out of any app the guest used (the manual privacy check, TV-17). Don't assume an app signs itself out.
+
+## Any Android TV box: what to check first (MECOOL, Xiaomi Mi Box / TV Stick, Android TV, Google TV)
+
+Run these over ADB (step 1) before choosing a mode, and write the answers on the device page's notes:
+
+```powershell
+& $adb shell getprop ro.build.version.release        # Android version
+& $adb shell getprop ro.build.fingerprint            # firmware
+& $adb shell pm list users                           # more than one user blocks Device Owner
+& $adb shell dumpsys account | Select-String "Account {"   # any account blocks Device Owner
+& $adb shell dpm list-owners                         # existing Device/Profile Owner
+& $adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+& $adb shell cmd role get-role-holders android.app.role.HOME
+& $adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+```
+
+- If `resolve-activity` names our app, Launcher mode works: Home returns to our screen and the box opens it after a restart. The admin shows **Launcher: Working**.
+- If it names a built-in launcher with a higher priority (`dumpsys package` shows `priority=`), see *Why Android picks another Home app* above. Xiaomi and plain Android TV launchers are often priority 0 and lose to the role holder; Google TV launchers usually declare a higher one.
+- **Managed** mode needs one user and no accounts. On a box already signed in, that means a factory reset; only do it when the owner has agreed.
+- Never root the box, never use an accessibility service to hold the screen, and never uninstall system packages.
+
 ## 8. Recovery checklist
 
 | Problem | Fix |
 |---|---|
-| TV shows "Connecting to the lodge…" | Check the box's network; the Cloud site may take up to ~30 s to wake from hibernation. |
+| TV shows "Guest services are offline just now" | Check the box's network (Network settings button on that screen); the Cloud site may take up to ~30 s to wake from hibernation. The TV reconnects by itself. |
+| Home goes to an unexpected screen after the Home entries were switched off | The rollback commands in *Why Android picks another Home app*. |
 | TV shows a pairing code again | Its token was revoked or it was unpaired: pair it again. |
 | "This TV is switched off" | It was disabled in the admin: Smart TV → Devices → Enable. |
 | Our screen stuck as Home | Launcher recovery above (`pm enable …launcherx`), or Maintenance → Android settings. |
