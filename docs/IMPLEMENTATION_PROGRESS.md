@@ -945,7 +945,7 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Email my statement:** sends the current invoice (PDF) to the email on the booking through the existing invoice email, with a line saying it was asked for on the TV; the TV never shows or takes an email address. The same press repeated is answered as sent; a new press within 10 minutes is refused, so the guest cannot flood the mailbox.
 - **More nights / late checkout:** become guest requests from the TV ("Would like to stay 2 more nights (please confirm with the guest)"), shown on the reception screens; the booking is not changed. Nothing is extended automatically.
 - **Android** (`lodge-nyala-tv`): My Stay tile → three figures at the top (nights left, check-out, still to pay), the bill (each line reachable with the remote, so a long bill scrolls), the pay code, and buttons: Email my statement, Stay longer (choose 1 to 7 nights, then Ask reception), Ask for a late checkout. The answer appears only after the server has it; a retry after a network problem reuses its key.
-- **Tests:** `tests/Feature/SmartTv/TvStayTest.php` (5); full suite 836 passed. Android 27 unit tests passed (1 new). APK installed on the KM7 Plus; **not yet seen on the TV** (needs the Cloud deploy and a checked-in guest).
+- **Tests:** `tests/Feature/SmartTv/TvStayTest.php` (5); full suite 836 passed. Android 27 unit tests passed (1 new). Deployed 4 Dec 2026 and **seen on the KM7 Plus** with a real checked-in booking (paid in full, so no pay code). First look cut off the three figures; they now run across the full width. Email my statement, Stay longer and late checkout not yet pressed on the TV.
 
 ## Smart TV: Wi-Fi and Lodge Info screens (TV-19, owner request 4 Dec 2026)
 
