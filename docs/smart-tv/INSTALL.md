@@ -119,7 +119,7 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 
 - **Smart TV → TV settings → Entertainment** lists the apps the tile offers. YouTube for Android TV (`com.google.android.youtube.tv`) and Spotify (`com.spotify.tv.android`, added 4 Dec 2026) until an admin changes it. Netflix and DStv are not offered (no commercial licence). With two or more installed, the tile opens a chooser showing each app's own TV banner.
 - **Rooms without Entertainment** hides the tile in those rooms.
-- A TV shows only the approved apps it has installed and hides the tile when it has none. With one app the tile opens it straight away; with several it shows a list.
+- A TV shows only the approved apps it has installed and hides the tile when it has none. The tile always opens the chooser, even with one app, so guests see every app the lodge offers (owner request 4 Dec 2026).
 - The app never signs in for the guest and never touches app accounts, DRM or subscriptions.
 - KM7 Plus, Compatibility mode (tried 4 Dec 2026, after the Cloud deploy): the Entertainment tile opens YouTube straight away. Signed out, YouTube opens on its *Get started* screen (sign in / *Watch as guest*); Back took three presses there before our screen came back, and one more Back left our app for the Google TV home, which shows every installed app (Netflix, Prime Video …). Launcher or Managed mode is needed to keep guests on our screen. Home goes to the Google TV home (expected in this mode).
 - The test box is signed in to a Google account. Boxes for guest rooms should have none (Managed mode needs that anyway), so guests never see or use the lodge's account.
