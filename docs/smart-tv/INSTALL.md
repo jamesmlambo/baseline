@@ -97,7 +97,7 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 
 **Recovery:** hold OK on the lodge name at the top of the TV screen, type the maintenance PIN, then **Release Managed mode**. After that, set the mode to Compatibility in the admin. A factory reset also removes it.
 
-## 5. Maintenance mode (built; PIN flow not yet tried on the TV)
+## 5. Maintenance mode (PIN pad and wrong-PIN refusal tried on the KM7 Plus, 4 Dec 2026)
 
 - An Administrator or the Owner sets the PIN in **Smart TV → TV settings → Maintenance PIN** (4–8 digits). Until then maintenance stays locked.
 - On the TV: move up to the lodge name at the top left and **hold OK** for about a second. Type the PIN on the number pad.
@@ -110,7 +110,8 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 - **Rooms without Entertainment** hides the tile in those rooms.
 - A TV shows only the approved apps it has installed and hides the tile when it has none. With one app the tile opens it straight away; with several it shows a list.
 - The app never signs in for the guest and never touches app accounts, DRM or subscriptions.
-- KM7 Plus, Compatibility mode: Back from YouTube returns to our screen (tried 4 Dec 2026). Home goes to the Google TV home (expected in this mode).
+- KM7 Plus, Compatibility mode (tried 4 Dec 2026, after the Cloud deploy): the Entertainment tile opens YouTube straight away. Signed out, YouTube opens on its *Get started* screen (sign in / *Watch as guest*); Back took three presses there before our screen came back, and one more Back left our app for the Google TV home, which shows every installed app (Netflix, Prime Video …). Launcher or Managed mode is needed to keep guests on our screen. Home goes to the Google TV home (expected in this mode).
+- The test box is signed in to a Google account. Boxes for guest rooms should have none (Managed mode needs that anyway), so guests never see or use the lodge's account.
 
 ## 7. HDMI-CEC (untested)
 
