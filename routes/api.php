@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\Tv\HomeController;
+use App\Http\Controllers\Api\Tv\MaintenanceController;
 use App\Http\Controllers\Api\Tv\PairingController;
 use App\Http\Middleware\AuthenticateTvDevice;
 use Illuminate\Support\Facades\Route;
@@ -18,5 +19,6 @@ Route::prefix('tv/v1')->name('api.tv.')->group(function (): void {
     Route::middleware([AuthenticateTvDevice::class, 'throttle:tv-device'])->group(function (): void {
         Route::get('/home', [HomeController::class, 'show'])->name('home');
         Route::post('/heartbeat', [HomeController::class, 'heartbeat'])->name('heartbeat');
+        Route::post('/maintenance', [MaintenanceController::class, 'unlock'])->name('maintenance');
     });
 });

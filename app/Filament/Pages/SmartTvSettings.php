@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Enums\StaffRole;
 use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
+use App\Filament\Resources\TvDevices\TvDeviceResource;
 use App\Models\TvDevice;
 use App\Services\SmartTv\TvSettings;
 use BackedEnum;
@@ -21,8 +23,9 @@ use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
- * TV-04, TV-05: what every room TV shows on its home screen: the greeting, the tiles and their order, the
- * background photos, and how often TVs check the server.
+ * TV-04, TV-05, TV-07, TV-08: what every room TV shows on its home screen: the greeting, the tiles and their order,
+ * the background photos, how often TVs check the server, the entertainment apps and the rooms without them, and
+ * (Administrator and Owner only) the maintenance PIN.
  */
 class SmartTvSettings extends Page
 {
@@ -57,6 +60,8 @@ class SmartTvSettings extends Page
             'tiles' => array_map(fn (TvTile $tile): string => $tile->value, $settings->tiles()),
             'background_photos' => $settings->backgroundPhotos(),
             'poll_seconds' => $settings->pollSeconds(),
+            'entertainment_apps' => $settings->entertainmentApps(),
+            'entertainment_off_rooms' => $settings->entertainmentOffRooms(),
         ]);
     }
 
@@ -84,7 +89,40 @@ class SmartTvSettings extends Page
                     ->minValue(TvSettings::MIN_POLL_SECONDS)->maxValue(TvSettings::MAX_POLL_SECONDS)
                     ->helperText('How quickly a check-in, checkout or room move shows on the TV. 20 seconds is a good balance.'),
             ]),
+            Section::make('Entertainment')->schema([
+                Repeater::make('entertainment_apps')->label('Apps on the Entertainment tile, in order')
+                    ->schema([
+                        TextInput::make('label')->label('Name on the TV')->required()->maxLength(40),
+                        TextInput::make('package')->label('Android package name')->required()->maxLength(120)
+                            ->regex(TvSettings::PACKAGE_PATTERN)->distinct()
+                            ->helperText('YouTube for Android TV is com.google.android.youtube.tv.'),
+                    ])->columns(2)->reorderable()->addActionLabel('Add an app')->maxItems(10)->defaultItems(0)
+                    ->helperText('A TV only shows the apps it has installed, and hides the tile when it has none. Netflix and DStv are not offered (no commercial licence). The TV never signs in to an app for the guest.'),
+                Select::make('entertainment_off_rooms')->label('Rooms without Entertainment')->multiple()
+                    ->options(TvDeviceResource::roomOptions())->searchable()
+                    ->helperText('TVs in these rooms do not show the Entertainment tile.'),
+            ]),
+            Section::make('Maintenance PIN')
+                ->description(fn (): string => app(TvSettings::class)->hasMaintenancePin()
+                    ? 'A PIN is set. Staff hold OK on the lodge name at the top of the TV screen and type it to reach the normal Android settings.'
+                    : 'No PIN is set, so maintenance mode on the TVs stays locked.')
+                ->visible(fn (): bool => self::setsMaintenancePin())
+                ->schema([
+                    TextInput::make('new_pin')->label('New PIN')->password()->revealable()->regex('/^[0-9]{4,8}$/')
+                        ->autocomplete('new-password')->dehydrated(fn (?string $state): bool => filled($state))
+                        ->helperText('4 to 8 digits. Leave empty to keep the current PIN. Five wrong tries lock a TV for 15 minutes.'),
+                    TextInput::make('new_pin_confirmation')->label('Type the new PIN again')->password()->same('new_pin')
+                        ->requiredWith('new_pin')->autocomplete('new-password')->dehydrated(false),
+                ])->columns(2),
         ]);
+    }
+
+    /** TV-07: the maintenance PIN is set by an Administrator or the Owner (decision 3 Dec 2026). */
+    public static function setsMaintenancePin(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && $user->is_active && $user->hasAnyRole([StaffRole::Administrator->value, StaffRole::Owner->value]);
     }
 
     public function save(): void
@@ -96,7 +134,15 @@ class SmartTvSettings extends Page
             'tiles' => array_values(array_map('strval', (array) $data['tiles'])),
             'background_photos' => array_values(array_map('strval', (array) ($data['background_photos'] ?? []))),
             'poll_seconds' => (int) $data['poll_seconds'],
+            'entertainment_apps' => array_values(array_map(fn (array $app): array => ['label' => (string) $app['label'], 'package' => (string) $app['package']], (array) ($data['entertainment_apps'] ?? []))),
+            'entertainment_off_rooms' => array_values(array_map('intval', (array) ($data['entertainment_off_rooms'] ?? []))),
         ]);
+
+        if (filled($data['new_pin'] ?? null) && self::setsMaintenancePin()) {
+            app(TvSettings::class)->setMaintenancePin((string) $data['new_pin'], auth()->user());
+            $this->data['new_pin'] = null;
+            $this->data['new_pin_confirmation'] = null;
+        }
 
         Notification::make()->success()->title('Smart TV settings saved')->body('TVs pick them up at their next check.')->send();
     }

@@ -82,6 +82,8 @@ class TvDeviceResource extends Resource
                 TextEntry::make('last_seen_at')->label('Last seen')->since('Africa/Johannesburg')->placeholder('Never'),
                 TextEntry::make('capability_list')->label('Can do')
                     ->state(fn (?TvDevice $record): string => collect($record?->capabilities ?? [])->except('installed_packages')->filter()->keys()->map(fn (string $flag): string => str_replace('_', ' ', $flag))->implode(', ') ?: '—'),
+                TextEntry::make('installed_apps')->label('Entertainment apps installed')
+                    ->state(fn (?TvDevice $record): string => implode(', ', (array) ($record?->capabilities['installed_packages'] ?? [])) ?: '—'),
             ]),
         ]);
     }

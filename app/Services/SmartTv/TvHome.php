@@ -42,6 +42,7 @@ final class TvHome
     public function payload(TvDevice $device): array
     {
         $stay = $this->stayFor($device);
+        $entertainment = $this->settings->entertainmentOnIn($device->room);
         $lodgeName = (string) Setting::get('general.site_name', 'Lodge@Nyala');
 
         return [
@@ -63,9 +64,13 @@ final class TvHome
             'stay_key' => $stay !== null ? hash_hmac('sha256', 'stay:'.$stay->id.':room:'.$device->room_id, (string) config('app.key')) : null,
             'greeting' => $this->greeting($stay, $lodgeName),
             'tiles' => collect($this->settings->tiles())
-                ->reject(fn (TvTile $tile): bool => $tile->needsStay() && $stay === null)
+                ->reject(fn (TvTile $tile): bool => ($tile->needsStay() && $stay === null) || ($tile === TvTile::Entertainment && ! $entertainment))
                 ->map(fn (TvTile $tile): array => ['key' => $tile->value, 'label' => $tile->label()])
                 ->values()->all(),
+            // TV-08: the TV offers only the ones it has installed, and hides the tile when it has none.
+            'apps' => $entertainment ? $this->settings->entertainmentApps() : [],
+            // TV-07: a TV only offers maintenance mode once a PIN is set.
+            'maintenance_pin_set' => $this->settings->hasMaintenancePin(),
             'backgrounds' => array_map(fn (string $path): string => Storage::disk('public')->url($path), $this->settings->backgroundPhotos()),
         ];
     }
