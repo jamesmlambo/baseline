@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Tv\PairingController;
 use App\Http\Controllers\Api\Tv\StayController;
 use App\Http\Middleware\AuthenticateStaffDevice;
 use App\Http\Middleware\AuthenticateTvDevice;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -50,6 +51,8 @@ Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
 
     Route::middleware(['auth:sanctum', AuthenticateStaffDevice::class, 'throttle:staff-api'])->group(function (): void {
         Route::get('/me', [StaffAuthController::class, 'me'])->name('me');
+        // MP-03: signs the app in to its private Reverb channel (App.Models.User.{id}), same rules as routes/channels.php.
+        Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('broadcasting.auth');
         Route::post('/sign-out', [StaffAuthController::class, 'signOut'])->name('sign-out');
         Route::get('/devices', [StaffDeviceController::class, 'index'])->name('devices.index');
         Route::patch('/devices/current', [StaffDeviceController::class, 'updateCurrent'])->name('devices.current');

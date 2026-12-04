@@ -146,6 +146,13 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 - **Errors for the apps** (`bootstrap/app.php`, `api/staff/*` only): `InvalidArgumentException` from a service → 422 `{error: "refused", message}` (the same sentence the web shows), 403 → `{error: "forbidden"}` (still logged by `AccessDeniedLogger`), 404 → `{error: "not_found"}`.
 - **Not yet:** the recurring-duties panel of My tasks and message attachment downloads; idempotency keys on POSTs come with step 5 (sync conventions).
 
+## Live updates for the staff apps (MP-03, 4 Dec 2026)
+
+- **Signal, then fetch:** `StaffUpdated` (`ShouldBroadcastNow`, `staff.updated`) goes to `private-App.Models.User.{id}` with only `{kind, id}`; the app reloads the task or conversation through the staff API, where policies apply. Nothing sensitive crosses the socket.
+- **Hooked to the models, not the screens:** `Task::saved` and `StaffMessage::created` (in `AppServiceProvider`) call `StaffRealtime`, so web, API and scheduled changes all signal. A reassigned task also tells the previous person. `StaffRealtime` is request-scoped and sends each signal once per request; it only runs when `broadcasting.default` is `reverb`, and a failure is logged (`Staff apps: a live update could not be sent`) without stopping the save.
+- **Channel sign-in for apps:** `/api/staff/v1/broadcasting/auth` uses Laravel's `BroadcastController` behind `auth:sanctum` and `AuthenticateStaffDevice`; the channel rules stay in `routes/channels.php`. Apps connect with any Pusher-protocol client to the Reverb host.
+- **Fallback:** apps still poll `/alerts` (and the web keeps its 15-second check) when the socket is down.
+
 ## Multi-platform audit and plan (owner brief, 4 Dec 2026)
 
 Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
@@ -177,7 +184,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 
 1. **Staff API foundations** (done 4 Dec 2026, MP-01): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
 2. **First staff endpoints** (done 4 Dec 2026, MP-02) for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
-3. **Real time for apps:** token broadcasting auth and the first broadcast events.
+3. **Real time for apps** (done 4 Dec 2026, MP-03): token broadcasting auth and the first broadcast events.
 4. **Native push:** FCM driver behind `PushNotifier`, fake until approved.
 5. **Sync conventions:** delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
 

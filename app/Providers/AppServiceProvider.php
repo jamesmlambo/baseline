@@ -49,6 +49,7 @@ use App\Policies\WebsiteContentPolicy;
 use App\Services\Notifications\LogPushNotifier;
 use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\PushNotifier;
+use App\Services\Notifications\StaffRealtime;
 use App\Services\Notifications\WebPushNotifier;
 use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
@@ -160,6 +161,11 @@ class AppServiceProvider extends ServiceProvider
         foreach ([GuestRequest::class, GuestMessage::class, Task::class, StaffMessage::class, BookingStatusHistory::class, ChannelException::class, Payment::class, KitchenTicket::class, MailMessage::class, DutyTransfer::class, RosterChange::class, LeaveRequest::class] as $alertModel) {
             $alertModel::saved(fn () => PushAlerts::somethingChanged());
         }
+
+        // MP-03: live "fetch again" signals for the staff apps.
+        $this->app->scoped(StaffRealtime::class);
+        Task::saved(fn (Task $task) => app(StaffRealtime::class)->taskSaved($task));
+        StaffMessage::created(fn (StaffMessage $message) => app(StaffRealtime::class)->messageCreated($message));
 
         Event::listen(RoleAttachedEvent::class, function (RoleAttachedEvent $event): void {
             $this->logRoleChange($event->model, $event->rolesOrIds, 'role_attached');
