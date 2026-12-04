@@ -123,7 +123,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | LSR-01 | Bookable services catalogue; spa price list and Leisure Facilities page (day visit, VIP areas) with photos | Tested | `Service`, Services screen, `PageController`, `site/page.blade.php` | `LeisureTest`, `LeisureScreensTest`, `SpaPageTest`, `LeisureFacilitiesPageTest` |
 | LSR-02 | Slots, capacity, hours, notice, cancellation, payment | Tested (online public payment later) | `ServiceAvailability`, `ServiceBookings` | `LeisureTest`, `LeisureScreensTest` |
 | LSR-03 | Spa needs therapist + room | Tested | `ServiceBookings::hold`, exclusion constraint | `LeisureTest` |
-| LSR-04 | Menus, allergens, order cut-offs, kitchen tickets | Tested | `MenuCategoryRule`, `KitchenTickets`, Kitchen screen | `LeisureTest`, `LeisureScreensTest` |
+| LSR-04 | Menus, allergens, order cut-offs, kitchen tickets; breakfast ordered ahead by 06:00 on the morning (5 Dec 2026) | Tested | `MenuCategoryRule` (daily window or `order_ahead_until`), `GuestRequests::orderMeal` (`served_on`), `KitchenTickets`, Kitchen screen | `LeisureTest` (incl. breakfast mornings and 06:00 cut-off, ordered on its own), `LeisureScreensTest`, `PortalStayTest` (choose the morning), `TvFoodCheckoutTest` (TV mornings), Android `RoomServicesTest` (morning sent, breakfast on its own) |
 | LSR-05 | In-house charge to folio | Tested | `ServiceBookings::complete`, portal Book | `LeisureTest`, `LeisureScreensTest` |
 | LSR-06 | Optional extras behind flags | Tested (indemnity only; others not built) | `Features` | `LeisureTest` |
 | REP-01 | Owner dashboard metrics | Tested | `ReportMetrics`, Owner dashboard | `ReportsTest` |

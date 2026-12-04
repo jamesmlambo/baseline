@@ -20,7 +20,7 @@ use Spatie\Activitylog\Support\LogOptions;
 #[Fillable([
     'booking_id', 'room_id', 'type', 'status', 'details', 'items', 'total_cents', 'charge_to_room', 'invoice_id',
     'acknowledged_by', 'acknowledged_at', 'completed_by', 'completed_at', 'escalation_level',
-    'source', 'tv_device_id', 'task_id', 'idempotency_key',
+    'source', 'tv_device_id', 'task_id', 'idempotency_key', 'served_on',
 ])]
 class GuestRequest extends Model
 {
@@ -28,6 +28,12 @@ class GuestRequest extends Model
     public const SOURCE_TV = 'tv';
 
     use LogsActivity;
+
+    /** For a meal ordered ahead (breakfast), the day it is for, e.g. "for Sat 6 Dec". */
+    public function servedOnLabel(): ?string
+    {
+        return $this->served_on !== null ? 'for '.$this->served_on->format('D j M') : null;
+    }
 
     protected function casts(): array
     {
@@ -37,6 +43,7 @@ class GuestRequest extends Model
             'items' => 'array',
             'total_cents' => MoneyCast::class,
             'charge_to_room' => 'boolean',
+            'served_on' => 'immutable_date',
             'acknowledged_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
             'escalation_level' => 'integer',

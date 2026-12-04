@@ -37,11 +37,20 @@ final class TvFood
     public function payload(Booking $stay): array
     {
         $items = MenuItem::query()->available()->get();
-        $closed = MenuCategoryRule::closedAmong($items->pluck('category')->unique()->values()->all(), CarbonImmutable::now());
+        $categories = $items->pluck('category')->unique()->values()->all();
+        $closed = MenuCategoryRule::closedAmong($categories, CarbonImmutable::now());
+        $serveDays = MenuCategoryRule::query()->whereIn('category', $categories)->whereNotNull('order_ahead_until')->get()
+            ->mapWithKeys(fn (MenuCategoryRule $rule): array => [$rule->category => ['rule' => $rule, 'days' => $rule->serveDays($stay, CarbonImmutable::now())]]);
 
         return [
-            'menu' => $items->map(function (MenuItem $item) use ($closed): array {
+            'menu' => $items->map(function (MenuItem $item) use ($closed, $serveDays): array {
                 $rule = $closed[$item->category] ?? null;
+                $ahead = $serveDays[$item->category] ?? null;
+                $closedNote = match (true) {
+                    $rule !== null => $rule->guestRule(),
+                    $ahead !== null && $ahead['days'] === [] => "{$item->category} can no longer be ordered for your stay: orders close at {$ahead['rule']->cutoffLabel()} on the morning it is served.",
+                    default => null,
+                };
 
                 return [
                     'id' => $item->id,
@@ -51,8 +60,13 @@ final class TvFood
                     'allergens' => $item->allergens,
                     'price' => $item->price_cents->format(),
                     'price_cents' => $item->price_cents->cents,
-                    'orderable' => $rule === null,
-                    'closed_note' => $rule !== null ? "{$item->category} orders are taken between {$rule->windowLabel()}." : null,
+                    'orderable' => $closedNote === null,
+                    'closed_note' => $closedNote,
+                    // Owner rule 5 Dec 2026: breakfast is ordered ahead for a morning of the stay, by 06:00 that morning.
+                    'order_ahead' => $ahead !== null ? $ahead['rule']->guestRule() : null,
+                    'serve_days' => $ahead !== null
+                        ? array_map(fn (CarbonImmutable $day): array => ['date' => $day->toDateString(), 'label' => MenuCategoryRule::dayLabel($day)], $ahead['days'])
+                        : [],
                 ];
             })->values()->all(),
             'orders' => $this->orders($stay),
@@ -64,7 +78,7 @@ final class TvFood
      * @param  array<int, int>  $quantities  menu item id => quantity
      * @return array{request: GuestRequest, created: bool}
      */
-    public function order(TvDevice $device, Booking $stay, array $quantities, ?string $note, bool $chargeToRoom, string $key): array
+    public function order(TvDevice $device, Booking $stay, array $quantities, ?string $note, bool $chargeToRoom, string $key, ?string $servedOn = null): array
     {
         $idempotencyKey = 'tv-'.$device->id.'-'.$key;
         $existing = GuestRequest::query()->where('idempotency_key', $idempotencyKey)->first();
@@ -81,7 +95,7 @@ final class TvFood
                 'source' => GuestRequest::SOURCE_TV,
                 'tv_device_id' => $device->id,
                 'idempotency_key' => $idempotencyKey,
-            ]));
+            ], $servedOn));
         } catch (QueryException $exception) {
             // Two copies of the same order arrived together: the first one won.
             if ($exception->getCode() !== '23505') {
@@ -119,6 +133,7 @@ final class TvFood
             'items' => collect((array) $order->items)->map(fn (array $item): string => $item['quantity'].' × '.$item['name'])->values()->all(),
             'total' => $order->total_cents?->format(),
             'charge_to_room' => (bool) $order->charge_to_room,
+            'served_on' => $order->servedOnLabel(),
             'status' => $this->statusFor($order, $ticket),
             'open' => $order->status->isOpen() && ($ticket === null || $ticket->status->isOpen()),
             'at' => $order->created_at->setTimezone(TvHome::TIMEZONE)->format('H:i'),

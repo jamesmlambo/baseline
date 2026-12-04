@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -41,8 +42,12 @@ class MenuCategoryRuleResource extends Resource
             TextInput::make('category')->label('Menu category')->required()->maxLength(64)->unique(ignoreRecord: true)
                 ->datalist(fn (): array => MenuItem::query()->distinct()->pluck('category')->all())
                 ->helperText('Must match the category on the menu items, e.g. Breakfast.'),
-            TimePicker::make('orders_open_at')->label('Orders open')->seconds(false)->required(),
-            TimePicker::make('orders_close_at')->label('Orders close (cut-off)')->seconds(false)->required()
+            TimePicker::make('order_ahead_until')->label('Order ahead: orders for a day close at')->seconds(false)->live()
+                ->helperText('For breakfast: guests choose a morning of their stay and can order any time before this time on that morning (e.g. 06:00). Leave empty to use a daily window instead.'),
+            TimePicker::make('orders_open_at')->label('Orders open')->seconds(false)->requiredWithout('order_ahead_until')
+                ->hidden(fn (Get $get): bool => filled($get('order_ahead_until'))),
+            TimePicker::make('orders_close_at')->label('Orders close (cut-off)')->seconds(false)->requiredWithout('order_ahead_until')
+                ->hidden(fn (Get $get): bool => filled($get('order_ahead_until')))
                 ->helperText('If it closes before it opens, the window runs overnight (e.g. 18:00 to 10:00).'),
             TextInput::make('note')->label('Note for guests')->maxLength(255)->placeholder('e.g. Breakfast is served 07:00–10:00.'),
         ]);

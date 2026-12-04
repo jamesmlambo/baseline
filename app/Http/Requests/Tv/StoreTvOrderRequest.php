@@ -29,6 +29,7 @@ class StoreTvOrderRequest extends FormRequest
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:'.GuestRequests::MAX_ITEMS_PER_ORDER],
             'note' => ['nullable', 'string', 'max:'.TvFood::MAX_NOTE_LENGTH],
             'charge_to_room' => ['required', 'boolean'],
+            'served_on' => ['nullable', 'date_format:Y-m-d'],
             'idempotency_key' => ['required', 'uuid'],
             'stay_key' => ['required', 'string', 'size:64'],
         ];

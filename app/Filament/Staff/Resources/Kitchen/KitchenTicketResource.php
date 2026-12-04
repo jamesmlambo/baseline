@@ -16,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The kitchen queue (LSR-04). Refreshes every 15 seconds; allergens are shown in red.
@@ -50,10 +51,11 @@ class KitchenTicketResource extends Resource
     {
         return $table
             ->poll('15s')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('guestRequest'))
             ->defaultSort('created_at')
             ->columns([
                 TextColumn::make('created_at')->label('Ordered')->dateTime('H:i', 'Africa/Johannesburg')
-                    ->description(fn (KitchenTicket $record): ?string => $record->wanted_at ? 'for '.$record->wanted_at->setTimezone('Africa/Johannesburg')->format('D H:i') : null),
+                    ->description(fn (KitchenTicket $record): ?string => $record->wanted_at ? 'for '.$record->wanted_at->setTimezone('Africa/Johannesburg')->format('D H:i') : $record->guestRequest?->servedOnLabel()),
                 TextColumn::make('for_label')->label('For')->weight('bold'),
                 TextColumn::make('items')->label('Order')->listWithLineBreaks()
                     ->state(fn (KitchenTicket $record): array => array_map(fn (array $item): string => "{$item['quantity']} × {$item['name']}", $record->items ?? [])),

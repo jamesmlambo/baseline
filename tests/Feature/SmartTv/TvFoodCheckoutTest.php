@@ -96,6 +96,24 @@ it('TV-12 shows the menu with rand prices and marks categories outside their ord
         ->and($menu['Eggs'])->toMatchArray(['orderable' => false, 'closed_note' => 'Breakfast orders are taken between 06:00–10:30.']);
 });
 
+it('TV-12 offers breakfast for the mornings still open and orders it for the chosen one', function (): void {
+    $stay = portalStay();
+    [$token, $stayKey] = foodRoomTv($stay);
+    $breakfast = MenuItem::query()->create(['category' => 'Breakfast', 'name' => 'Breakfast', 'price_cents' => 15_000, 'is_available' => true, 'is_demo' => true]);
+    MenuCategoryRule::query()->create(['category' => 'Breakfast', 'order_ahead_until' => '06:00']);
+
+    foodTvCall('GET', 'api.tv.food', $token)->assertOk()
+        ->assertJsonPath('menu.0.orderable', true)
+        ->assertJsonPath('menu.0.serve_days', [['date' => '2027-06-11', 'label' => 'Fri 11 Jun'], ['date' => '2027-06-12', 'label' => 'Sat 12 Jun']]);
+
+    foodPlaceOrder($token, $stayKey, [['id' => $breakfast->id, 'quantity' => 2]], ['served_on' => '2027-06-12'])
+        ->assertCreated()->assertJsonPath('order.served_on', 'for Sat 12 Jun');
+    foodPlaceOrder($token, $stayKey, [['id' => $breakfast->id, 'quantity' => 1]], ['served_on' => '2027-06-10'])
+        ->assertUnprocessable()->assertJsonPath('error', 'refused');
+
+    $this->travelTo(CarbonImmutable::parse('2027-06-12 06:00', 'Africa/Johannesburg'));
+    foodTvCall('GET', 'api.tv.food', $token)->assertJsonPath('menu.0.orderable', false)->assertJsonPath('menu.0.serve_days', []);
+});
 it('TV-12 sends an order to the kitchen once, however often the TV sends it, and shows where it is', function (): void {
     $stay = portalStay();
     [$token, $stayKey] = foodRoomTv($stay);

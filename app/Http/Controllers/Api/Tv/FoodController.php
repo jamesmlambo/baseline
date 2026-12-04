@@ -49,7 +49,7 @@ class FoodController extends Controller
         }
 
         try {
-            $placed = $this->food->order($device, $stay, $quantities, $request->validated('note'), (bool) $request->validated('charge_to_room'), (string) $request->validated('idempotency_key'));
+            $placed = $this->food->order($device, $stay, $quantities, $request->validated('note'), (bool) $request->validated('charge_to_room'), (string) $request->validated('idempotency_key'), $request->validated('served_on'));
         } catch (InvalidArgumentException $exception) {
             return new JsonResponse(['error' => 'refused', 'message' => $exception->getMessage()], 422);
         }

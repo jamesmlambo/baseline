@@ -14,6 +14,7 @@ use App\Enums\ReviewStatus;
 use App\Enums\StaffRole;
 use App\Models\GuestMessage;
 use App\Models\GuestRequest;
+use App\Models\MenuCategoryRule;
 use App\Models\MenuItem;
 use App\Models\Review;
 use App\Notifications\GuestRequestEscalated;
@@ -78,6 +79,24 @@ it('GST-07 prices a meal order from the menu, not from the form', function (): v
     expect(GuestRequest::query()->sole()->total_cents->cents)->toBe(19_000);
 });
 
+it('GST-07 lets the guest choose the morning for breakfast ordered ahead', function (): void {
+    $booking = portalStay();
+    signInToPortal(portalRoom($booking));
+    $item = menuItem(15_000);
+    MenuCategoryRule::query()->create(['category' => 'Breakfast', 'order_ahead_until' => '06:00']);
+
+    $this->get(route('portal.menu'))->assertOk()
+        ->assertSee('Which morning?')
+        ->assertSee('Fri 11 Jun')
+        ->assertSee('Sat 12 Jun')
+        ->assertSee('by 06:00 on the day');
+
+    $this->post(route('portal.menu.order'), ['quantities' => [$item->id => 1], 'served_on' => '2027-06-12'])
+        ->assertRedirect(route('portal.requests'));
+
+    expect(GuestRequest::query()->sole()->served_on->toDateString())->toBe('2027-06-12');
+    $this->get(route('portal.requests'))->assertSee('for Sat 12 Jun');
+});
 it('GST-07 refuses items that are switched off', function (): void {
     $booking = portalStay();
     signInToPortal(portalRoom($booking));

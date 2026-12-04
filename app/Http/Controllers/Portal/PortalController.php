@@ -22,6 +22,7 @@ use App\Models\Review;
 use App\Models\Setting;
 use App\Services\Portal\GuestRequests;
 use App\Services\Portal\PortalAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -77,10 +78,15 @@ class PortalController extends Controller
 
     public function menu(Request $request): View
     {
+        $booking = $this->booking($request);
+        $orderingHours = MenuCategoryRule::query()->get()->keyBy('category');
+
         return view('portal.menu', [
-            'booking' => $this->booking($request),
+            'booking' => $booking,
             'menu' => MenuItem::query()->available()->get()->groupBy('category'),
-            'orderingHours' => MenuCategoryRule::query()->get()->keyBy('category'),
+            'orderingHours' => $orderingHours,
+            'serveDays' => $orderingHours->filter(fn (MenuCategoryRule $rule): bool => $rule->isOrderAhead())
+                ->map(fn (MenuCategoryRule $rule): array => $rule->serveDays($booking, CarbonImmutable::now())),
         ]);
     }
 
@@ -91,10 +97,11 @@ class PortalController extends Controller
             'quantities.*' => ['nullable', 'integer', 'min:0', 'max:20'],
             'notes' => ['nullable', 'string', 'max:500'],
             'charge_to_room' => ['nullable', 'boolean'],
+            'served_on' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         try {
-            $this->requests->orderMeal($this->booking($request), $validated['quantities'], $validated['notes'] ?? null, $request->boolean('charge_to_room', true));
+            $this->requests->orderMeal($this->booking($request), $validated['quantities'], $validated['notes'] ?? null, $request->boolean('charge_to_room', true), servedOn: $validated['served_on'] ?? null);
         } catch (InvalidArgumentException $exception) {
             return back()->withInput()->withErrors(['quantities' => $exception->getMessage()]);
         }

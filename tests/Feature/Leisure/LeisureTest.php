@@ -246,6 +246,40 @@ it('LSR-04 refuses meal orders outside the category\'s ordering hours, including
     expect(app(GuestRequests::class)->orderMeal($stay, [$breakfast->id => 1], null, true)->status)->toBe(GuestRequestStatus::New);
 });
 
+it('LSR-04 takes breakfast ahead for a morning of the stay until 06:00 that morning, and shows the day in the kitchen', function (): void {
+    $stay = portalStay(); // 10 to 12 June 2027: breakfast on 11 and 12 June
+    $breakfast = MenuItem::query()->create(['category' => 'Breakfast', 'name' => 'Breakfast', 'price_cents' => 15_000, 'is_available' => true, 'is_demo' => true]);
+    MenuCategoryRule::query()->create(['category' => 'Breakfast', 'order_ahead_until' => '06:00']);
+    $order = fn (?string $day) => app(GuestRequests::class)->orderMeal($stay, [$breakfast->id => 2], null, true, servedOn: $day);
+
+    expect($order(null)->served_on->toDateString())->toBe('2027-06-11')
+        ->and($order('2027-06-12')->served_on->toDateString())->toBe('2027-06-12')
+        ->and(fn () => $order('2027-06-10'))->toThrow(InvalidArgumentException::class, 'only for mornings of your stay');
+
+    $this->travelTo(at('2027-06-11 05:59'));
+    expect($order('2027-06-11')->total_cents->cents)->toBe(30_000);
+
+    $this->travelTo(at('2027-06-11 06:00'));
+    expect(fn () => $order('2027-06-11'))->toThrow(InvalidArgumentException::class, 'orders close at 06:00')
+        ->and($order(null)->served_on->toDateString())->toBe('2027-06-12');
+
+    $this->travelTo(at('2027-06-12 06:00'));
+    expect(fn () => $order(null))->toThrow(InvalidArgumentException::class, 'can no longer be ordered for your stay');
+
+    $ticket = KitchenTicket::query()->with('guestRequest')->oldest('id')->first();
+    expect($ticket->guestRequest->servedOnLabel())->toBe('for Fri 11 Jun');
+});
+
+it('LSR-04 asks for breakfast ordered ahead to be ordered on its own', function (): void {
+    $stay = portalStay();
+    $breakfast = MenuItem::query()->create(['category' => 'Breakfast', 'name' => 'Breakfast', 'price_cents' => 15_000, 'is_available' => true, 'is_demo' => true]);
+    $toastie = MenuItem::query()->create(['category' => 'Light meals', 'name' => 'Toastie', 'price_cents' => 7_000, 'is_available' => true, 'is_demo' => true]);
+    MenuCategoryRule::query()->create(['category' => 'Breakfast', 'order_ahead_until' => '06:00']);
+
+    expect(fn () => app(GuestRequests::class)->orderMeal($stay, [$breakfast->id => 1, $toastie->id => 1], null, true))
+        ->toThrow(InvalidArgumentException::class, 'Please order Breakfast on its own')
+        ->and(app(GuestRequests::class)->orderMeal($stay, [$toastie->id => 1], null, true)->served_on)->toBeNull();
+});
 it('LSR-04 sends room-service orders to the kitchen with allergens, and closes the ticket on delivery', function (): void {
     $stay = portalStay();
     $item = MenuItem::query()->create(['category' => 'Light meals', 'name' => 'Toastie', 'allergens' => 'Gluten, dairy', 'price_cents' => 7_000, 'is_available' => true, 'is_demo' => true]);

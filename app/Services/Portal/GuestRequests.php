@@ -51,8 +51,9 @@ class GuestRequests
     /**
      * @param  array<int, int>  $quantities  menu_item_id => quantity
      * @param  array<string, mixed>  $origin  where the order came from (TV-12: source, tv_device_id, room_id, idempotency_key)
+     * @param  string|null  $servedOn  for a category ordered ahead (breakfast), the day it is for (Y-m-d); empty means the first day still open
      */
-    public function orderMeal(Booking $booking, array $quantities, ?string $notes, bool $chargeToRoom, array $origin = []): GuestRequest
+    public function orderMeal(Booking $booking, array $quantities, ?string $notes, bool $chargeToRoom, array $origin = [], ?string $servedOn = null): GuestRequest
     {
         $quantities = array_filter(array_map('intval', $quantities), fn (int $quantity): bool => $quantity > 0);
 
@@ -79,6 +80,8 @@ class GuestRequests
             throw new InvalidArgumentException("{$rule->category} orders are taken between {$rule->windowLabel()}.".($rule->note ? " {$rule->note}" : ''));
         }
 
+        $servedDay = $this->servedDay($booking, $menu->pluck('category')->unique()->values()->all(), $servedOn);
+
         $items = [];
         $total = Money::zero();
 
@@ -98,12 +101,50 @@ class GuestRequests
             'items' => $items,
             'total_cents' => $total,
             'charge_to_room' => $chargeToRoom,
+            'served_on' => $servedDay?->toDateString(),
             ...$origin,
         ]);
 
         $this->kitchen->forMealOrder($request);
 
         return $request;
+    }
+
+    /**
+     * The day an order of a category ordered ahead is for, or null when the order has none. Such a category is
+     * ordered on its own, for a day of the stay whose cut-off has not passed.
+     *
+     * @param  list<string>  $categories
+     */
+    private function servedDay(Booking $booking, array $categories, ?string $servedOn): ?CarbonImmutable
+    {
+        $ahead = MenuCategoryRule::query()->whereIn('category', $categories)->whereNotNull('order_ahead_until')->first();
+
+        if ($ahead === null) {
+            return null;
+        }
+
+        if (count($categories) > 1) {
+            throw new InvalidArgumentException("Please order {$ahead->category} on its own, then the rest of your order.");
+        }
+
+        $days = $ahead->serveDays($booking, CarbonImmutable::now());
+
+        if ($days === []) {
+            throw new InvalidArgumentException("{$ahead->category} can no longer be ordered for your stay: orders close at {$ahead->cutoffLabel()} on the morning it is served.");
+        }
+
+        if ($servedOn === null || trim($servedOn) === '') {
+            return $days[0];
+        }
+
+        foreach ($days as $day) {
+            if ($day->toDateString() === $servedOn) {
+                return $day;
+            }
+        }
+
+        throw new InvalidArgumentException("{$ahead->category} for that day can no longer be ordered: orders close at {$ahead->cutoffLabel()} on the morning it is served, and only for mornings of your stay.");
     }
 
     public function messageReception(Booking $booking, string $body): GuestMessage

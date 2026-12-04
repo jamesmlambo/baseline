@@ -11,7 +11,21 @@
             @foreach ($menu as $category => $items)
                 <section>
                     <h2 class="font-display text-lg font-semibold text-lodge-900">{{ $category }}</h2>
-                    @if ($rule = $orderingHours->get($category))
+                    @if (($rule = $orderingHours->get($category)) && $rule->isOrderAhead())
+                        @php($days = $serveDays->get($category, []))
+                        <p class="text-sm {{ $days ? 'text-ink-900/70' : 'font-semibold text-amber-800' }}">
+                            {{ $rule->guestRule() }}{{ $days ? '' : ' It can no longer be ordered for your stay.' }}@if ($rule->note) {{ $rule->note }}@endif
+                        </p>
+                        @if ($days)
+                            <label for="served-on" class="mt-2 block text-sm font-medium">Which morning?</label>
+                            <select id="served-on" name="served_on" class="mt-1 w-full rounded-lg border border-sand-300 px-3 py-2">
+                                @foreach ($days as $day)
+                                    <option value="{{ $day->toDateString() }}" @selected(old('served_on') === $day->toDateString())>{{ \App\Models\MenuCategoryRule::dayLabel($day) }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-ink-900/60">Please order {{ $category }} on its own, then the rest of your order.</p>
+                        @endif
+                    @elseif ($rule)
                         <p class="text-sm {{ $rule->isOpenAt(now()->toImmutable()) ? 'text-ink-900/70' : 'font-semibold text-amber-800' }}">
                             Orders taken {{ $rule->windowLabel() }}{{ $rule->isOpenAt(now()->toImmutable()) ? '' : ' — closed right now' }}.@if ($rule->note) {{ $rule->note }}@endif
                         </p>

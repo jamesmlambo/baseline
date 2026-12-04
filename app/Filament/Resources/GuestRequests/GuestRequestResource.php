@@ -67,7 +67,7 @@ class GuestRequestResource extends Resource
                 TextColumn::make('what')
                     ->label('Details')
                     ->wrap()
-                    ->state(fn (GuestRequest $record): string => trim(collect($record->items ?? [])->map(fn (array $item): string => $item['quantity'].' × '.$item['name'])->implode(', ').' '.($record->details ?? '')) ?: '—'),
+                    ->state(fn (GuestRequest $record): string => trim(collect($record->items ?? [])->map(fn (array $item): string => $item['quantity'].' × '.$item['name'])->implode(', ').' '.($record->servedOnLabel() ?? '').' '.($record->details ?? '')) ?: '—'),
                 TextColumn::make('total_cents')->label('Total')
                     ->formatStateUsing(fn (Money $state): string => $state->isZero() ? '—' : $state->format()),
                 IconColumn::make('charge_to_room')->label('To bill')->boolean()->toggleable(),
