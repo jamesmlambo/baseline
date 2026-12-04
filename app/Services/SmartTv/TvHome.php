@@ -7,6 +7,7 @@ namespace App\Services\SmartTv;
 use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
 use App\Models\Booking;
+use App\Models\GuestMessage;
 use App\Models\Setting;
 use App\Models\TvDevice;
 use App\Services\Portal\PortalAccess;
@@ -61,7 +62,9 @@ final class TvHome
             'room' => $device->room !== null ? ['name' => $device->room->name] : null,
             'occupied' => $stay !== null,
             // Changes whenever the stay in the room changes, so the TV knows to drop anything it kept from the last one.
-            'stay_key' => $stay !== null ? hash_hmac('sha256', 'stay:'.$stay->id.':room:'.$device->room_id, (string) config('app.key')) : null,
+            'stay_key' => $stay !== null ? $this->stayKey($device, $stay) : null,
+            // TV-11: replies from reception the guest has not seen on the TV yet.
+            'unread_messages' => $stay !== null ? GuestMessage::query()->where('booking_id', $stay->id)->where('direction', GuestMessage::OUT)->whereNull('guest_seen_at')->count() : 0,
             'greeting' => $this->greeting($stay, $lodgeName),
             'tiles' => collect($this->settings->tiles())
                 ->reject(fn (TvTile $tile): bool => ($tile->needsStay() && $stay === null) || ($tile === TvTile::Entertainment && ! $entertainment))
@@ -73,6 +76,15 @@ final class TvHome
             'maintenance_pin_set' => $this->settings->hasMaintenancePin(),
             'backgrounds' => array_map(fn (string $path): string => Storage::disk('public')->url($path), $this->settings->backgroundPhotos()),
         ];
+    }
+
+    /**
+     * Changes whenever the stay in the room changes. Guest actions from the TV carry it, so an action meant for a
+     * stay that has ended is refused (TV-10, TV-11).
+     */
+    public function stayKey(TvDevice $device, Booking $stay): string
+    {
+        return hash_hmac('sha256', 'stay:'.$stay->id.':room:'.$device->room_id, (string) config('app.key'));
     }
 
     public function greeting(?Booking $stay, string $lodgeName = 'Lodge@Nyala'): string

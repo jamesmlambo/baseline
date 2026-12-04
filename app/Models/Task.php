@@ -51,6 +51,9 @@ class Task extends Model implements HasMedia
     /** MAIL-04: made from an email in the Email Centre. */
     public const SOURCE_EMAIL = 'email';
 
+    /** TV-10: asked for by a guest (room cleaning, maintenance) on the room TV. */
+    public const SOURCE_GUEST_REQUEST = 'guest_request';
+
     protected function casts(): array
     {
         return [

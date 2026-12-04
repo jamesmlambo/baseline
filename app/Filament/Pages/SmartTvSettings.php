@@ -14,6 +14,7 @@ use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -62,6 +63,8 @@ class SmartTvSettings extends Page
             'poll_seconds' => $settings->pollSeconds(),
             'entertainment_apps' => $settings->entertainmentApps(),
             'entertainment_off_rooms' => $settings->entertainmentOffRooms(),
+            'request_notes' => $settings->requestNotes(),
+            'message_presets' => $settings->messagePresets(),
         ]);
     }
 
@@ -102,6 +105,10 @@ class SmartTvSettings extends Page
                     ->options(TvDeviceResource::roomOptions())->searchable()
                     ->helperText('TVs in these rooms do not show the Entertainment tile.'),
             ]),
+            Section::make('Requests and messages')->description('What guests ask for is set in Smart TV → Request menu. These are the ready-made phrases they can pick with the remote. The starting phrases are DEMO.')->schema([
+                TagsInput::make('request_notes')->label('Notes a guest can add to a request')->placeholder('Add a note')->nestedRecursiveRules(['max:80']),
+                TagsInput::make('message_presets')->label('Ready-made messages to reception')->placeholder('Add a message')->nestedRecursiveRules(['max:80']),
+            ])->columns(2),
             Section::make('Maintenance PIN')
                 ->description(fn (): string => app(TvSettings::class)->hasMaintenancePin()
                     ? 'A PIN is set. Staff hold OK on the lodge name at the top of the TV screen and type it to reach the normal Android settings.'
@@ -136,6 +143,8 @@ class SmartTvSettings extends Page
             'poll_seconds' => (int) $data['poll_seconds'],
             'entertainment_apps' => array_values(array_map(fn (array $app): array => ['label' => (string) $app['label'], 'package' => (string) $app['package']], (array) ($data['entertainment_apps'] ?? []))),
             'entertainment_off_rooms' => array_values(array_map('intval', (array) ($data['entertainment_off_rooms'] ?? []))),
+            'request_notes' => array_values(array_map('strval', (array) ($data['request_notes'] ?? []))),
+            'message_presets' => array_values(array_map('strval', (array) ($data['message_presets'] ?? []))),
         ]);
 
         if (filled($data['new_pin'] ?? null) && self::setsMaintenancePin()) {

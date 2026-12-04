@@ -120,6 +120,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('tv-pairing-status:'.$request->input('pairing_id')),
             Limit::perMinute(600)->by('tv-pairing-status-ip:'.$request->ip()),
         ]);
+        // TV-10, TV-11: a guest can send at most 10 requests or messages a minute from one TV.
+        RateLimiter::for('tv-guest-action', fn (Request $request): Limit => Limit::perMinute(10)->by('tv-guest-action:'.hash('sha256', (string) $request->bearerToken())));
         RateLimiter::for('tv-device', fn (Request $request): Limit => Limit::perMinute(120)->by('tv-device:'.hash('sha256', (string) $request->bearerToken())));
 
         Gate::policy(Faq::class, WebsiteContentPolicy::class);

@@ -62,7 +62,8 @@ class GuestMessageResource extends Resource
                     ->state(fn (GuestMessage $record): string => $record->booking->activeBookingRooms->first()?->room?->name ?? '—'),
                 TextColumn::make('booking.lead_guest_name')->label('Guest')
                     ->url(fn (GuestMessage $record): string => BookingResource::getUrl('view', ['record' => $record->booking])),
-                TextColumn::make('body')->label('Message')->wrap()->limit(160),
+                TextColumn::make('body')->label('Message')->wrap()->limit(160)
+                    ->description(fn (GuestMessage $record): ?string => $record->channel === GuestMessage::CHANNEL_TV ? 'From the room TV' : null),
                 TextColumn::make('read_at')->label('Answered')->since()->placeholder('Not yet')
                     ->color(fn (GuestMessage $record): ?string => $record->read_at === null ? 'danger' : null),
             ])

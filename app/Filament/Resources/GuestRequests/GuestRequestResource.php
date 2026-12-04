@@ -59,7 +59,7 @@ class GuestRequestResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('created_at')->label('When')->since()->sortable()
-                    ->description(fn (GuestRequest $record): string => $record->created_at->format('H:i')),
+                    ->description(fn (GuestRequest $record): string => $record->created_at->format('H:i').($record->source === GuestRequest::SOURCE_TV ? ' · from the TV' : '')),
                 TextColumn::make('room.name')->label('Room')->weight('bold')->placeholder('—'),
                 TextColumn::make('booking.lead_guest_name')->label('Guest')
                     ->url(fn (GuestRequest $record): string => BookingResource::getUrl('view', ['record' => $record->booking])),

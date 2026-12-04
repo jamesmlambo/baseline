@@ -20,9 +20,13 @@ use Spatie\Activitylog\Support\LogOptions;
 #[Fillable([
     'booking_id', 'room_id', 'type', 'status', 'details', 'items', 'total_cents', 'charge_to_room', 'invoice_id',
     'acknowledged_by', 'acknowledged_at', 'completed_by', 'completed_at', 'escalation_level',
+    'source', 'tv_device_id', 'task_id', 'idempotency_key',
 ])]
 class GuestRequest extends Model
 {
+    /** TV-10: made on a room TV. Requests from the guest portal have no source. */
+    public const SOURCE_TV = 'tv';
+
     use LogsActivity;
 
     protected function casts(): array
@@ -66,5 +70,25 @@ class GuestRequest extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /**
+     * TV-10: the TV the request was made on.
+     *
+     * @return BelongsTo<TvDevice, $this>
+     */
+    public function tvDevice(): BelongsTo
+    {
+        return $this->belongsTo(TvDevice::class);
+    }
+
+    /**
+     * TV-10: the task made for it (room cleaning, maintenance).
+     *
+     * @return BelongsTo<Task, $this>
+     */
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
     }
 }

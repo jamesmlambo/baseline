@@ -36,6 +36,15 @@ final class TvSettings
     /** An Android package name, e.g. com.google.android.youtube.tv. */
     public const PACKAGE_PATTERN = '/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/';
 
+    public const REQUEST_NOTES = 'tv.request_notes';
+
+    public const MESSAGE_PRESETS = 'tv.message_presets';
+
+    /** DEMO phrases until an admin sets them (TV-10, TV-11). */
+    public const DEMO_REQUEST_NOTES = ['As soon as possible', 'When I am out of the room', 'Please knock first', 'After 18:00'];
+
+    public const DEMO_MESSAGE_PRESETS = ['Please call my room', 'Can someone come to my room?', 'Thank you', 'I need a taxi'];
+
     public const MIN_POLL_SECONDS = 15;
 
     public const MAX_POLL_SECONDS = 60;
@@ -101,6 +110,41 @@ final class TvSettings
     }
 
     /**
+     * TV-10: short notes a guest can add to a request with the remote.
+     *
+     * @return list<string>
+     */
+    public function requestNotes(): array
+    {
+        return $this->phrases(self::REQUEST_NOTES, self::DEMO_REQUEST_NOTES);
+    }
+
+    /**
+     * TV-11: ready-made messages to reception.
+     *
+     * @return list<string>
+     */
+    public function messagePresets(): array
+    {
+        return $this->phrases(self::MESSAGE_PRESETS, self::DEMO_MESSAGE_PRESETS);
+    }
+
+    /**
+     * @param  list<string>  $demo
+     * @return list<string>
+     */
+    private function phrases(string $key, array $demo): array
+    {
+        $stored = Setting::get($key);
+
+        if (! is_array($stored)) {
+            return $demo;
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn (mixed $phrase): string => mb_substr(trim((string) $phrase), 0, 80), $stored))));
+    }
+
+    /**
      * TV-08: rooms whose TVs do not offer Entertainment.
      *
      * @return list<int>
@@ -144,7 +188,7 @@ final class TvSettings
     }
 
     /**
-     * @param  array{greeting_style: string, tiles: list<string>, background_photos: list<string>, poll_seconds: int, entertainment_apps?: list<array{label: string, package: string}>, entertainment_off_rooms?: list<int>}  $values
+     * @param  array{greeting_style: string, tiles: list<string>, background_photos: list<string>, poll_seconds: int, entertainment_apps?: list<array{label: string, package: string}>, entertainment_off_rooms?: list<int>, request_notes?: list<string>, message_presets?: list<string>}  $values
      */
     public function save(array $values): void
     {
@@ -159,6 +203,12 @@ final class TvSettings
                 ->map(fn (array $app): array => ['label' => mb_substr(trim($app['label']), 0, 40), 'package' => $app['package']])
                 ->unique('package')->values()->all();
             $this->put(self::ENTERTAINMENT_APPS, 'TV entertainment apps, in order', $apps, 'list');
+        }
+
+        foreach (['request_notes' => [self::REQUEST_NOTES, 'TV request notes'], 'message_presets' => [self::MESSAGE_PRESETS, 'TV ready-made messages']] as $field => [$key, $label]) {
+            if (array_key_exists($field, $values)) {
+                $this->put($key, $label, array_values(array_unique(array_filter(array_map(fn (string $phrase): string => mb_substr(trim($phrase), 0, 80), $values[$field])))), 'list');
+            }
         }
 
         if (array_key_exists('entertainment_off_rooms', $values)) {
