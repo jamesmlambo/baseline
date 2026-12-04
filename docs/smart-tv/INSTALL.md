@@ -117,7 +117,7 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 
 ## 6. Entertainment (YouTube tried on the KM7 Plus)
 
-- **Smart TV → TV settings → Entertainment** lists the apps the tile offers. YouTube for Android TV (`com.google.android.youtube.tv`) until an admin changes it. Netflix and DStv are not offered (no commercial licence).
+- **Smart TV → TV settings → Entertainment** lists the apps the tile offers. YouTube for Android TV (`com.google.android.youtube.tv`) and Spotify (`com.spotify.tv.android`, added 4 Dec 2026) until an admin changes it. Netflix and DStv are not offered (no commercial licence). With two or more installed, the tile opens a chooser showing each app's own TV banner.
 - **Rooms without Entertainment** hides the tile in those rooms.
 - A TV shows only the approved apps it has installed and hides the tile when it has none. With one app the tile opens it straight away; with several it shows a list.
 - The app never signs in for the guest and never touches app accounts, DRM or subscriptions.
@@ -142,3 +142,4 @@ So the box wakes the TV and the TV switches to the box's input:
 | Our screen stuck as Home | Launcher recovery above (`pm enable …launcherx`), or Maintenance → Android settings. |
 | Managed mode needs to go | Maintenance → Release Managed mode, or factory reset. |
 | Wrong PIN lock | Wait 15 minutes; the lock is per TV. |
+| App closed itself right after an update (Launcher mode) | Open it again from the app list; it stays open from then on. |

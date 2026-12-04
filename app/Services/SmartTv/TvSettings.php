@@ -33,6 +33,9 @@ final class TvSettings
     /** TV-08: the official YouTube app for Android TV. Netflix and DStv are not offered (no commercial licence). */
     public const YOUTUBE_PACKAGE = 'com.google.android.youtube.tv';
 
+    /** Spotify for Android TV: added at the owner's request on 4 Dec 2026. Guests sign in with their own account. */
+    public const SPOTIFY_PACKAGE = 'com.spotify.tv.android';
+
     /** An Android package name, e.g. com.google.android.youtube.tv. */
     public const PACKAGE_PATTERN = '/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/';
 
@@ -100,7 +103,7 @@ final class TvSettings
         $stored = Setting::get(self::ENTERTAINMENT_APPS);
 
         if (! is_array($stored)) {
-            return [['label' => 'YouTube', 'package' => self::YOUTUBE_PACKAGE]];
+            return [['label' => 'YouTube', 'package' => self::YOUTUBE_PACKAGE], ['label' => 'Spotify', 'package' => self::SPOTIFY_PACKAGE]];
         }
 
         return collect($stored)

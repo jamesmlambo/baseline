@@ -439,7 +439,7 @@ A shared inbox inside the admin panel for the lodge's booking mailbox. Testing m
 
 ## 19B. Smart TV (TV, owner brief 3 Dec 2026)
 
-Each room TV shows a Lodge@Nyala guest screen. One Android app (one universal APK, arm64-v8a + armeabi-v7a) for Google TV / Android TV sets and HDMI boxes; first test device MECOOL KM7 Plus, then Xiaomi TV Box S (3rd gen); built-in TVs "untested" until tried. The app lives in its own repo (`C:\Projects\lodge-nyala-tv`) and is a remote control for this Laravel app, which stays the only source of truth (TV integration map in `ARCHITECTURE.md`). Entertainment is YouTube only; Netflix and DStv are not offered (no commercial licence). Works fully by polling; Reverb, Firebase and silent updates come later (PEND-17).
+Each room TV shows a Lodge@Nyala guest screen. One Android app (one universal APK, arm64-v8a + armeabi-v7a) for Google TV / Android TV sets and HDMI boxes; first test device MECOOL KM7 Plus, then Xiaomi TV Box S (3rd gen); built-in TVs "untested" until tried. The app lives in its own repo (`C:\Projects\lodge-nyala-tv`) and is a remote control for this Laravel app, which stays the only source of truth (TV integration map in `ARCHITECTURE.md`). Entertainment is YouTube and Spotify (Spotify added at the owner's request, 4 Dec 2026; guests use their own accounts); Netflix and DStv are not offered (no commercial licence). Works fully by polling; Reverb, Firebase and silent updates come later (PEND-17).
 
 | ID | Requirement |
 |---|---|

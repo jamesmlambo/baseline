@@ -48,7 +48,7 @@ it('TV-08 offers YouTube until an admin sets the apps, then the apps in their or
     $loungeToken = launcherTv($lounge);
     $quietToken = launcherTv($quiet);
 
-    expect(launcherHome($loungeToken)['apps'])->toBe([['label' => 'YouTube', 'package' => TvSettings::YOUTUBE_PACKAGE]]);
+    expect(launcherHome($loungeToken)['apps'])->toBe([['label' => 'YouTube', 'package' => TvSettings::YOUTUBE_PACKAGE], ['label' => 'Spotify', 'package' => TvSettings::SPOTIFY_PACKAGE]]);
 
     Livewire::actingAs(staffUser(StaffRole::Manager))->test(SmartTvSettings::class)
         ->set('data.entertainment_apps', [

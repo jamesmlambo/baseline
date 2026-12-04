@@ -937,6 +937,13 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Limit:** entertainment apps are in one order for all rooms (per room only on/off), not a separate order per room.
 - **Tests:** Laravel `tests/Feature/SmartTv/TvLauncherTest.php` (6), full suite 817 passed. Android 16 unit tests passed.
 
+## Smart TV: new look and Spotify (TV-04, TV-08, TV-10, TV-11, owner request 4 Dec 2026)
+
+- **Owner request:** the TV screens looked plain and cards were cut off at the edge; make them colourful and add Spotify to Entertainment.
+- **Spotify:** `com.spotify.tv.android` is now in the default approved apps after YouTube (`TvSettings::SPOTIFY_PACKAGE`). If the Cloud site already has a saved Entertainment list, add Spotify there (Smart TV → TV settings → Entertainment). Guests sign in with their own accounts; the lodge never signs in for them. Already installed on the KM7 Plus (as are YouTube Music, Netflix and Disney+, which are not offered).
+- **TV app look** (`lodge-nyala-tv`): deep green background with a warm glow; the lodge logo on a cream disc; serif titles; a large clock and date; each home tile has its own colour, a line icon and a short hint ("Towels, cleaning, help"); focus lifts the card with a gold edge and glow instead of a white fill; names wrap instead of being cut; rows run to the screen edge so the next card peeks in; focus returns to the tile the guest came from; pages fade in. Background photos chosen in the admin show behind the home screen, darkened, changing every 20 s (none are set yet). Entertainment shows each app's own TV banner from the box. Requests: a wrapping grid by category with icons, then a panel with Send at the top, quantity and note chips; statuses as coloured pills. Messages: chat bubbles, quick messages, a framed text box. Icons are drawn in code; no new library.
+- **Tried on the KM7 Plus (4 Dec):** home, Requests menu and request form shown and checked by screenshots; Messages and the two-app Entertainment chooser not yet checked on the TV.
+- **Known issue:** in Launcher mode the app closes itself once right after an update is installed (it switches its Home entry back on); opening it again works. To look at before rolling out updates.
 ## Smart TV, Step 3: requests and messages (TV-10, TV-11, 4 Dec 2026)
 
 - **Owner decisions (3 Dec):** TV request items map to the existing guest request types; room cleaning and maintenance also make a Task; the TV shows Sent / On its way / Being done (linked task in progress) / Done; TV messages join the stay's normal conversation (a booking with several rooms shares one).
