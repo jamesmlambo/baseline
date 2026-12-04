@@ -1,0 +1,132 @@
+# Lodge@Nyala TV app: install guide (TV-09)
+
+For the MECOOL KM7 Plus and the Xiaomi TV Box S (3rd gen). Each step says whether it has been **tried on a real box** or is **untested**. Never call a device compatible until it has been tried on that device.
+
+The app lives in its own repo, `C:\Projects\lodge-nyala-tv`. The server address is a build setting (`tvServerUrl` in `gradle.properties`; today the Cloud site).
+
+## Boxes seen so far
+
+| Box | Android | CPU | Tried |
+|---|---|---|---|
+| MECOOL KM7 Plus (reports "SkyworthDigital 4K Google TV Box", firmware UKG3.260128.001.C3.0.14_20261105) | 14 (API 34) | 32-bit only (armeabi-v7a), 2 GB RAM | Yes, 4 Dec 2026: install, pairing, welcome screen, remote, YouTube and Back |
+| Xiaomi TV Box S (3rd gen) | not read yet | not read yet | No |
+| Built-in Google TV / Android TV sets | — | — | No: "untested" |
+
+## 1. Switch on debugging on the box (tried on the KM7 Plus)
+
+1. Settings → System → About → press OK 7 times on **Android TV OS build**.
+2. Settings → System → Developer options → **USB debugging** on.
+3. Note the box's IP address (Settings → Network & Internet → the network).
+
+The KM7 Plus listens for network debugging on port 5555 once USB debugging is on. From the laptop:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" connect 192.168.x.x:5555
+```
+
+The TV asks **"Allow USB debugging?"**: tick *Always allow from this computer* and choose **Allow**.
+
+If port 5555 is closed, use **Wireless debugging → Pair device with pairing code** instead: run `adb pair <ip>:<pairing port>` and type the code shown on the TV. The pairing port changes every time that screen opens; `adb mdns services` lists the current one. Then `adb connect <ip>:<port shown on the Wireless debugging page>`.
+
+## 2. Install the app (tried on the KM7 Plus)
+
+```powershell
+cd C:\Projects\lodge-nyala-tv
+.\gradlew assembleDebug
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+The app appears in the box's app list as **Lodge@Nyala** with the lodge banner.
+
+## 3. Pair the TV with its room (tried on the KM7 Plus)
+
+1. Open the app on the TV. It shows a 6-character code (valid 10 minutes).
+2. In the admin: **Smart TV → Devices → Pair a TV**, type the code, choose the room, give it a name, choose *Installed as*.
+3. Within about 5 seconds the TV shows the room's welcome screen. The pairing survives restarts.
+
+To move or replace a TV: **Revoke token** (it shows a new code) or **Unpair and remove from room**. Bookings, requests and money history are never touched.
+
+## 4. Choose the mode (Smart TV → Devices → edit → Mode)
+
+| Mode | What it does | What the box needs |
+|---|---|---|
+| **Compatibility** (default) | A normal app. Back from YouTube returns to our screen (**tried on the KM7 Plus**). The Home button goes to the Google TV home. | Nothing. |
+| **Launcher** | Our app is the Home app: the Home button and start-up show the guest screen. | ADB steps below. |
+| **Managed** | Device Owner + lock task: only our app and the approved apps can run; Home and Recents stay on our screen. | A reset box with **no Google account**, then ADB. |
+
+The TV reports what it allows (shown on its device page under *Can do*): `can be home`, `is home`, `device owner`, `lock task`, `overlay permission`, `play services`, plus which approved entertainment apps are installed. Choose the mode from those, not from the brand.
+
+### Launcher mode (untested)
+
+Set the mode to **Launcher** in the admin first and wait for the TV's next check (up to the poll interval); this turns on the app's Home entry. Then:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb shell cmd package set-home-activity za.co.nyalalodge.tv/.HomeActivity
+```
+
+Many Google TV builds keep their own home (`com.google.android.apps.tv.launcherx`) in front anyway. On those, the stock home has to be switched off for this user:
+
+```powershell
+& $adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+```
+
+**Recovery** (gives the normal Google TV home back):
+
+```powershell
+& $adb shell pm enable com.google.android.apps.tv.launcherx
+```
+
+Then set the mode back to **Compatibility** in the admin. Never root the box and never use an accessibility service to hold the screen.
+
+### Managed mode (untested)
+
+Only on a box that has been **reset with no accounts** (Android refuses a Device Owner when an account exists).
+
+1. Factory reset the box (Settings → System → About → Reset). During set-up choose the **basic TV** option, or skip signing in to Google.
+2. Switch on debugging (step 1) and install the app (step 2).
+3. Make the app Device Owner:
+
+   ```powershell
+   & $adb shell dpm set-device-owner za.co.nyalalodge.tv/.device.LodgeDeviceAdmin
+   ```
+
+4. Pair the TV (step 3) and set its mode to **Managed** in the admin.
+
+YouTube can still be used without a Google account. Guests who sign in to YouTube must be signed out at checkout (TV-19, privacy reset).
+
+**Recovery:** hold OK on the lodge name at the top of the TV screen, type the maintenance PIN, then **Release Managed mode**. After that, set the mode to Compatibility in the admin. A factory reset also removes it.
+
+## 5. Maintenance mode (built; PIN flow not yet tried on the TV)
+
+- An Administrator or the Owner sets the PIN in **Smart TV → TV settings → Maintenance PIN** (4–8 digits). Until then maintenance stays locked.
+- On the TV: move up to the lodge name at the top left and **hold OK** for about a second. Type the PIN on the number pad.
+- Five wrong PINs lock that TV's maintenance mode for 15 minutes. Every opening and every wrong PIN is in the activity log.
+- The maintenance screen shows the mode and what the box allows, and opens the normal **Android settings** (in Managed mode it leaves lock task while staff are in the settings).
+
+## 6. Entertainment (YouTube tried on the KM7 Plus)
+
+- **Smart TV → TV settings → Entertainment** lists the apps the tile offers. YouTube for Android TV (`com.google.android.youtube.tv`) until an admin changes it. Netflix and DStv are not offered (no commercial licence).
+- **Rooms without Entertainment** hides the tile in those rooms.
+- A TV shows only the approved apps it has installed and hides the tile when it has none. With one app the tile opens it straight away; with several it shows a list.
+- The app never signs in for the guest and never touches app accounts, DRM or subscriptions.
+- KM7 Plus, Compatibility mode: Back from YouTube returns to our screen (tried 4 Dec 2026). Home goes to the Google TV home (expected in this mode).
+
+## 7. HDMI-CEC (untested)
+
+So the box wakes the TV and the TV switches to the box's input:
+
+- **On the box** (Google TV): Settings → System → Power & Energy (or Display & Sound) → **HDMI-CEC** on, *Auto TV power on* on, *Input switching* on. The exact menu names differ between firmware versions.
+- **On the TV**, switch on CEC under its brand name: Samsung *Anynet+*, LG *SimpLink*, Sony *Bravia Sync*, other brands often *HDMI-CEC* or *CEC control* under Settings → Inputs or System.
+- Write the HDMI input number on the device page (*TV input*), so staff know which input to pick if CEC fails.
+
+## 8. Recovery checklist
+
+| Problem | Fix |
+|---|---|
+| TV shows "Connecting to the lodge…" | Check the box's network; the Cloud site may take up to ~30 s to wake from hibernation. |
+| TV shows a pairing code again | Its token was revoked or it was unpaired: pair it again. |
+| "This TV is switched off" | It was disabled in the admin: Smart TV → Devices → Enable. |
+| Our screen stuck as Home | Launcher recovery above (`pm enable …launcherx`), or Maintenance → Android settings. |
+| Managed mode needs to go | Maintenance → Release Managed mode, or factory reset. |
+| Wrong PIN lock | Wait 15 minutes; the lock is per TV. |
