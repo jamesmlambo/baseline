@@ -79,6 +79,16 @@ final class TvInfo
             ? 'WIFI:T:nopass;S:'.$escape($network).';;'
             : 'WIFI:T:WPA;S:'.$escape($network).';P:'.$escape($password).';;';
 
+        return self::qrRows($content);
+    }
+
+    /**
+     * Any text as a QR code, in rows of "1" (dark) and "0" (light), for the TV to draw.
+     *
+     * @return list<string>
+     */
+    public static function qrRows(string $content): array
+    {
         $matrix = Encoder::encode($content, ErrorCorrectionLevel::M(), 'UTF-8', null, false)->getMatrix();
         $rows = [];
 

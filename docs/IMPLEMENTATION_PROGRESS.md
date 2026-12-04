@@ -937,13 +937,23 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Limit:** entertainment apps are in one order for all rooms (per room only on/off), not a separate order per room.
 - **Tests:** Laravel `tests/Feature/SmartTv/TvLauncherTest.php` (6), full suite 817 passed. Android 16 unit tests passed.
 
+## Smart TV: My Stay (TV-13, owner request 4 Dec 2026)
+
+- **Owner request:** after Wi-Fi (working on the TV), build My Stay next.
+- **API** (`/api/tv/v1`, device token, checked-in stay only, 409 otherwise): `GET /stay` gives arrival, departure, check-out time, nights and nights left (Africa/Johannesburg), the bill line by line from the booking's invoices (not voided; VAT and credits shown), succeeded payments, total, still to pay, whether a payment is still being checked, and a QR code. `POST /stay` (idempotency key + stay key) takes `email_statement`, `extend` (1 to 7 nights) or `late_checkout`.
+- **Paying:** the TV never takes money and holds no payment link. "Pay on your phone" shows the room's existing portal QR code (it names the room only); the guest signs in with the code sent to their phone and pays from Bill → Pay now, as on the portal. The code disappears once nothing is owed.
+- **Email my statement:** sends the current invoice (PDF) to the email on the booking through the existing invoice email, with a line saying it was asked for on the TV; the TV never shows or takes an email address. The same press repeated is answered as sent; a new press within 10 minutes is refused, so the guest cannot flood the mailbox.
+- **More nights / late checkout:** become guest requests from the TV ("Would like to stay 2 more nights (please confirm with the guest)"), shown on the reception screens; the booking is not changed. Nothing is extended automatically.
+- **Android** (`lodge-nyala-tv`): My Stay tile → three figures at the top (nights left, check-out, still to pay), the bill (each line reachable with the remote, so a long bill scrolls), the pay code, and buttons: Email my statement, Stay longer (choose 1 to 7 nights, then Ask reception), Ask for a late checkout. The answer appears only after the server has it; a retry after a network problem reuses its key.
+- **Tests:** `tests/Feature/SmartTv/TvStayTest.php` (5); full suite 836 passed. Android 27 unit tests passed (1 new). APK installed on the KM7 Plus; **not yet seen on the TV** (needs the Cloud deploy and a checked-in guest).
+
 ## Smart TV: Wi-Fi and Lodge Info screens (TV-19, owner request 4 Dec 2026)
 
 - **Owner request:** build Wi-Fi and Lodge Info before Order Food. The lodge has several guest networks, all starting "Nyala", with one shared password (not in git).
 - **Admin:** Smart TV → TV settings → **Guest Wi-Fi**: network names (one tag each) and a new password (leave empty to keep the current one). They are the same settings the guest portal shows (`portal.wifi_name`, now a comma-separated list, and `portal.wifi_password`), so the TV and the phone agree. The password is saved without a settings-history entry; the activity log only records who changed it. The Wi-Fi tile stays hidden until a network is listed.
 - **API:** `GET /api/tv/v1/info` (device token; no stay needed): each network with its QR code as rows of 1/0 (standard `WIFI:` join code, made with the BaconQrCode library already installed), the password, and the lodge information: welcome text, check-in and check-out times, facility hours, emergency contacts, phone, email, website and published amenities. Anything not set is left out; DEMO amenities are never sent.
 - **Android** (`lodge-nyala-tv`): Wi-Fi screen lists the networks, shows the password large, and draws the QR code of the network the remote is on (phones join by pointing the camera at it). Lodge Info shows the welcome line and coloured panels (arrival and departure, facility hours, at the lodge, reach us, in an emergency), only for what is set. Both refresh every minute and keep the last copy if the network drops.
-- **Tests:** `tests/Feature/SmartTv/TvInfoTest.php` (5); two existing tile tests now set a network first. Full suite 831 passed; Android 26 unit tests passed. APK installed on the KM7 Plus; **not yet seen on the TV**: needs the Cloud deploy, then the network names and password entered on Cloud.
+- **Tests:** `tests/Feature/SmartTv/TvInfoTest.php` (5); two existing tile tests now set a network first. Full suite 831 passed; Android 26 unit tests passed. Deployed 4 Dec 2026; the owner entered the networks and password on Cloud and **Wi-Fi works on the KM7 Plus**.
 
 ## Smart TV: new look and Spotify (TV-04, TV-08, TV-10, TV-11, owner request 4 Dec 2026)
 

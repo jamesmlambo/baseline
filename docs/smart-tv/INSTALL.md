@@ -124,7 +124,7 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 - KM7 Plus, Compatibility mode (tried 4 Dec 2026, after the Cloud deploy): the Entertainment tile opens YouTube straight away. Signed out, YouTube opens on its *Get started* screen (sign in / *Watch as guest*); Back took three presses there before our screen came back, and one more Back left our app for the Google TV home, which shows every installed app (Netflix, Prime Video …). Launcher or Managed mode is needed to keep guests on our screen. Home goes to the Google TV home (expected in this mode).
 - The test box is signed in to a Google account. Boxes for guest rooms should have none (Managed mode needs that anyway), so guests never see or use the lodge's account.
 
-## 6a. Wi-Fi and Lodge Info (not yet seen on a TV)
+## 6a. Wi-Fi and Lodge Info (Wi-Fi working on the KM7 Plus, 4 Dec 2026)
 
 - **Smart TV → TV settings → Guest Wi-Fi:** add each guest network name exactly as phones show it, and type the password once. Leave the password box empty later to keep it. The Wi-Fi tile appears on the TVs at their next check (within a minute).
 - The Wi-Fi screen shows a QR code per network; guests point their phone camera at it to join.
