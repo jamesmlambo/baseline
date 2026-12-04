@@ -166,8 +166,6 @@ class Messages extends Page
 
     public static function roleLabel(User $user): string
     {
-        $title = $user->employee?->job_title;
-
-        return filled($title) ? (string) $title : $user->roles->map(fn ($role): string => str_replace('_', ' ', ucfirst((string) $role->name)))->implode(', ');
+        return StaffMessages::roleLabel($user);
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Widgets;
 
-use App\Enums\TaskStatus;
 use App\Filament\Staff\Pages\Messages;
 use App\Filament\Staff\Pages\MyProfile;
 use App\Filament\Staff\Pages\MyShifts;
@@ -17,12 +16,9 @@ use App\Filament\Staff\Resources\MyTasks\MyTaskResource;
 use App\Filament\Staff\Resources\Stock\StaffStockResource;
 use App\Models\AttendanceDay;
 use App\Models\Employee;
-use App\Models\Task;
 use App\Models\WorkActivity;
-use App\Services\Messaging\StaffMessages;
-use App\Services\Staff\Roster;
+use App\Services\Staff\MyDay as MyDayService;
 use App\Services\Staff\RosterDay;
-use App\Services\Workforce\WorkActivities;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 
@@ -41,33 +37,27 @@ class MyDay extends Widget
 
     public function today(): CarbonImmutable
     {
-        return CarbonImmutable::today('Africa/Johannesburg');
+        return app(MyDayService::class)->today();
     }
 
     public function employee(): ?Employee
     {
-        return auth()->user()?->employee()->first();
+        return app(MyDayService::class)->employee(auth()->user());
     }
 
     public function rosterDay(): ?RosterDay
     {
-        $employee = $this->employee();
-
-        return $employee !== null ? app(Roster::class)->dayFor($employee, $this->today()) : null;
+        return app(MyDayService::class)->rosterDay(auth()->user());
     }
 
     public function attendance(): ?AttendanceDay
     {
-        $employee = $this->employee();
-
-        return $employee !== null ? AttendanceDay::query()->where('employee_id', $employee->id)->whereDate('work_date', $this->today()->toDateString())->first() : null;
+        return app(MyDayService::class)->attendance(auth()->user());
     }
 
     public function activity(): ?WorkActivity
     {
-        $employee = $this->employee();
-
-        return $employee !== null ? app(WorkActivities::class)->running($employee) : null;
+        return app(MyDayService::class)->activity(auth()->user());
     }
 
     /**
@@ -75,19 +65,12 @@ class MyDay extends Widget
      */
     public function taskCounts(): array
     {
-        $mine = fn () => Task::query()->where('assigned_to', auth()->id());
-        $endOfToday = $this->today()->endOfDay();
-
-        return [
-            'open' => $mine()->open()->where(fn ($due) => $due->whereNull('due_at')->orWhere('due_at', '<=', $endOfToday))->count(),
-            'in_progress' => $mine()->where('status', TaskStatus::InProgress)->count(),
-            'done' => $mine()->where('status', TaskStatus::Done)->where('completed_at', '>=', $this->today()->startOfDay())->count(),
-        ];
+        return app(MyDayService::class)->taskCounts(auth()->user());
     }
 
     public function unreadMessages(): int
     {
-        return app(StaffMessages::class)->unreadCount(auth()->user());
+        return app(MyDayService::class)->unreadMessages(auth()->user());
     }
 
     /**

@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\Staff;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Staff\SendStaffMessageRequest;
+use App\Http\Resources\Staff\V1\StaffMessageResource;
+use App\Http\Resources\Staff\V1\StaffPersonResource;
+use App\Models\StaffMessage;
+use App\Models\User;
+use App\Policies\StaffMessagePolicy;
+use App\Services\Messaging\StaffMessages;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * MP-02, MSG-07: private staff messages in the apps, through the same StaffMessages service as the web page.
+ * Only the two people in a conversation can read it.
+ */
+class MessageController extends Controller
+{
+    public function __construct(private readonly StaffMessages $messages) {}
+
+    public function conversations(Request $request): JsonResponse
+    {
+        $this->allowed($request);
+
+        return new JsonResponse([
+            'unread' => $this->messages->unreadCount($request->user()),
+            'conversations' => $this->messages->conversationsFor($request->user())->map(fn (array $row): array => [
+                'person' => StaffPersonResource::make($row['person'])->resolve($request),
+                'last' => StaffMessageResource::make($row['last'])->resolve($request),
+                'unread' => $row['unread'],
+            ])->values()->all(),
+        ]);
+    }
+
+    public function people(Request $request): JsonResponse
+    {
+        $this->allowed($request);
+
+        return new JsonResponse(['people' => StaffPersonResource::collection($this->messages->people($request->user()))->resolve($request)]);
+    }
+
+    /**
+     * Reading the conversation marks what the other person sent as read, as on the web.
+     */
+    public function thread(Request $request, User $person): JsonResponse
+    {
+        $this->allowed($request);
+        $this->reachable($request, $person);
+
+        $this->messages->markRead($request->user(), $person);
+
+        return new JsonResponse([
+            'person' => StaffPersonResource::make($person)->resolve($request),
+            'messages' => StaffMessageResource::collection($this->messages->thread($request->user(), $person))->resolve($request),
+        ]);
+    }
+
+    public function send(SendStaffMessageRequest $request, User $person): JsonResponse
+    {
+        $this->allowed($request);
+        $this->reachable($request, $person);
+
+        $message = $this->messages->send($request->user(), $person, (string) $request->input('body', ''), array_values((array) $request->file('attachments', [])));
+
+        return new JsonResponse(['message' => StaffMessageResource::make($message)->resolve($request)], 201);
+    }
+
+    private function allowed(Request $request): void
+    {
+        abort_unless(StaffMessagePolicy::canMessage($request->user()), 403);
+    }
+
+    /**
+     * Someone who can be messaged now, or (to read old messages) someone who has since left. Anyone else is 404.
+     */
+    private function reachable(Request $request, User $person): void
+    {
+        $known = $this->messages->people($request->user())->contains('id', $person->id)
+            || StaffMessage::query()->between((int) $request->user()->id, $person->id)->exists();
+
+        abort_unless($known, 404);
+    }
+}

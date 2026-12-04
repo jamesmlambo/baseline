@@ -11,6 +11,7 @@ use App\Filament\Staff\Resources\MyTasks\MyTaskResource;
 use App\Models\DutyAssignment;
 use App\Models\Employee;
 use App\Models\Task;
+use App\Services\Housekeeping\MyTasks;
 use App\Services\Housekeeping\TaskManager;
 use App\Services\Staff\Roster;
 use App\Services\Workforce\DutyScheduler;
@@ -25,7 +26,6 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
-use Throwable;
 
 /**
  * WFM-21: a worker's tasks in three tabs (Today, Coming up, Done) with their recurring duties listed
@@ -61,25 +61,17 @@ class ListMyTasks extends ListRecords
      */
     public function getTabs(): array
     {
-        $endOfToday = CarbonImmutable::today('Africa/Johannesburg')->endOfDay();
-        $open = array_map(fn (TaskStatus $status): string => $status->value, TaskStatus::openCases());
-        $mine = fn (): Builder => Task::query()->where('assigned_to', auth()->id());
-
-        $today = fn (Builder $query): Builder => $query->whereIn('status', $open)
-            ->where(fn (Builder $due) => $due->whereNull('due_at')->orWhere('due_at', '<=', $endOfToday));
-        $comingUp = fn (Builder $query): Builder => $query->whereIn('status', $open)->where('due_at', '>', $endOfToday);
-        $finished = fn (Builder $query): Builder => $query->whereIn('status', [TaskStatus::Done->value, TaskStatus::Cancelled->value])
-            ->latest('updated_at');
+        $lists = app(MyTasks::class);
 
         return [
             'today' => Tab::make('Today')->icon('heroicon-o-sun')
-                ->badge(fn (): int => $today($mine())->count())
-                ->modifyQueryUsing($today),
+                ->badge(fn (): int => $lists->query(auth()->user(), 'today')->count())
+                ->modifyQueryUsing(fn (Builder $query): Builder => $lists->apply($query, 'today')),
             'upcoming' => Tab::make('Coming up')->icon('heroicon-o-calendar-days')
-                ->badge(fn (): int => $comingUp($mine())->count())
-                ->modifyQueryUsing($comingUp),
+                ->badge(fn (): int => $lists->query(auth()->user(), 'upcoming')->count())
+                ->modifyQueryUsing(fn (Builder $query): Builder => $lists->apply($query, 'upcoming')),
             'done' => Tab::make('Done')->icon('heroicon-o-check-circle')
-                ->modifyQueryUsing($finished),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $lists->apply($query, 'done')),
         ];
     }
 
@@ -259,16 +251,6 @@ class ListMyTasks extends ListRecords
 
     private function makeTodaysDutyTasks(): void
     {
-        $employee = $this->employee();
-
-        if ($employee === null) {
-            return;
-        }
-
-        try {
-            app(DutyScheduler::class)->generateForEmployee($employee, CarbonImmutable::today('Africa/Johannesburg'));
-        } catch (Throwable $exception) {
-            report($exception);
-        }
+        app(MyTasks::class)->prepareToday(auth()->user());
     }
 }

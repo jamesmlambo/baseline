@@ -107,6 +107,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('staff-sign-in:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(20)->by('staff-sign-in-ip:'.$request->ip()),
         ]);
+        RateLimiter::for('staff-send', fn (Request $request): Limit => Limit::perMinute(30)->by('staff-send:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('staff-api', fn (Request $request): Limit => Limit::perMinute(120)->by('staff-api:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('enquiries', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
 

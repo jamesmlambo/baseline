@@ -10,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -37,6 +38,23 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // MP-02: business refusals (TaskManager, StaffMessages …), refused access and unknown records get the
+        // staff apps' {error, message} shape, with the same sentence the web shows.
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (! $request->is('api/staff/*')) {
+                return null;
+            }
+
+            AccessDeniedLogger::handle($exception, $request);
+
+            return match (true) {
+                $exception instanceof InvalidArgumentException => response()->json(['error' => 'refused', 'message' => $exception->getMessage()], 422),
+                $exception instanceof HttpExceptionInterface && $exception->getStatusCode() === 403 => response()->json(['error' => 'forbidden', 'message' => $exception->getMessage() ?: 'You cannot do that.'], 403),
+                $exception instanceof HttpExceptionInterface && $exception->getStatusCode() === 404 => response()->json(['error' => 'not_found', 'message' => 'Not found.'], 404),
+                default => null,
+            };
         });
 
         // SEC-02: record refused access attempts by signed-in users; the normal 403 page still renders.

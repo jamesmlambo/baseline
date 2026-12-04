@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\Staff\AuthController as StaffAuthController;
 use App\Http\Controllers\Api\Staff\DeviceController as StaffDeviceController;
+use App\Http\Controllers\Api\Staff\MessageController as StaffMessageController;
+use App\Http\Controllers\Api\Staff\MyDayController;
+use App\Http\Controllers\Api\Staff\TaskController as StaffTaskController;
 use App\Http\Controllers\Api\Tv\GuestServicesController;
 use App\Http\Controllers\Api\Tv\HomeController;
 use App\Http\Controllers\Api\Tv\InfoController;
@@ -51,5 +54,23 @@ Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
         Route::get('/devices', [StaffDeviceController::class, 'index'])->name('devices.index');
         Route::patch('/devices/current', [StaffDeviceController::class, 'updateCurrent'])->name('devices.current');
         Route::delete('/devices/{device}', [StaffDeviceController::class, 'destroy'])->whereNumber('device')->name('devices.destroy');
+
+        // MP-02: what a staff phone needs first.
+        Route::get('/my-day', [MyDayController::class, 'show'])->name('my-day');
+        Route::get('/alerts', [MyDayController::class, 'alerts'])->name('alerts');
+
+        Route::whereNumber('task')->group(function (): void {
+            Route::get('/tasks', [StaffTaskController::class, 'index'])->name('tasks.index');
+            Route::get('/tasks/{task}', [StaffTaskController::class, 'show'])->name('tasks.show');
+            Route::post('/tasks/{task}/start', [StaffTaskController::class, 'start'])->name('tasks.start');
+            Route::post('/tasks/{task}/progress', [StaffTaskController::class, 'progress'])->name('tasks.progress');
+            Route::post('/tasks/{task}/already-done', [StaffTaskController::class, 'alreadyDone'])->name('tasks.already-done');
+            Route::post('/tasks/{task}/complete', [StaffTaskController::class, 'complete'])->name('tasks.complete');
+        });
+
+        Route::get('/messages', [StaffMessageController::class, 'conversations'])->name('messages.index');
+        Route::get('/messages/people', [StaffMessageController::class, 'people'])->name('messages.people');
+        Route::get('/messages/{person}', [StaffMessageController::class, 'thread'])->whereNumber('person')->name('messages.thread');
+        Route::post('/messages/{person}', [StaffMessageController::class, 'send'])->whereNumber('person')->middleware('throttle:staff-send')->name('messages.send');
     });
 });

@@ -139,6 +139,13 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 - **Every call:** `auth:sanctum` then `AuthenticateStaffDevice` (device still signed in, login still active with a staff role, HTTPS in production, last seen every 5 minutes). A missing or revoked token answers 401 `{"error":"signed_out"}` (`bootstrap/app.php`). Limits: `staff-sign-in` (5 a minute per email, 20 per address), `staff-api` (120 a minute per person).
 - **Output:** `App\Http\Resources\Staff\V1` resources; errors `{error, message}`.
 
+## First staff API features (MP-02, 4 Dec 2026)
+
+- **Moved out of the staff screens into shared services** (the screens now call them, nothing else changed): `MyTasks` (the Today / Coming up / Done queries and making today's duty tasks, from `ListMyTasks`), `MyDay` (the home card data, from the `MyDay` widget), `StaffMessages::roleLabel` (from the Messages page). New `DeviceAlerts` keeps one alert snapshot per device on top of `StaffAlerts`.
+- **Endpoints only call services:** `TaskController` → `TaskManager` (start, setProgress, markAlreadyDone, complete), `MessageController` → `StaffMessages`, `MyDayController` → `MyDay` / `DeviceAlerts`. Policies decide access (`TaskPolicy::view` / `work`, `StaffMessagePolicy::canMessage`).
+- **Errors for the apps** (`bootstrap/app.php`, `api/staff/*` only): `InvalidArgumentException` from a service → 422 `{error: "refused", message}` (the same sentence the web shows), 403 → `{error: "forbidden"}` (still logged by `AccessDeniedLogger`), 404 → `{error: "not_found"}`.
+- **Not yet:** the recurring-duties panel of My tasks and message attachment downloads; idempotency keys on POSTs come with step 5 (sync conventions).
+
 ## Multi-platform audit and plan (owner brief, 4 Dec 2026)
 
 Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
@@ -169,7 +176,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 ### Order of work (each a milestone with tests)
 
 1. **Staff API foundations** (done 4 Dec 2026, MP-01): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
-2. **First staff endpoints** for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
+2. **First staff endpoints** (done 4 Dec 2026, MP-02) for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
 3. **Real time for apps:** token broadcasting auth and the first broadcast events.
 4. **Native push:** FCM driver behind `PushNotifier`, fake until approved.
 5. **Sync conventions:** delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.

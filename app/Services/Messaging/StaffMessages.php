@@ -27,6 +27,16 @@ class StaffMessages
     /**
      * @param  list<UploadedFile>  $attachments
      */
+    /**
+     * How a person is shown in the message list: their job title, or else their roles.
+     */
+    public static function roleLabel(User $user): string
+    {
+        $title = $user->employee?->job_title;
+
+        return filled($title) ? (string) $title : $user->roles->map(fn ($role): string => str_replace('_', ' ', ucfirst((string) $role->name)))->implode(', ');
+    }
+
     public function send(User $from, User $to, string $body, array $attachments = []): StaffMessage
     {
         if (! StaffMessagePolicy::canMessage($from)) {

@@ -489,6 +489,7 @@ One backend for web admin and reception, a future Android/iOS staff app, a futur
 | ID | Requirement |
 |---|---|
 | MP-01 | **Staff API sign-in and devices.** `/api/staff/v1`: sign in with email, password and (where set up or required) the same two-factor code or recovery code as the web; one revocable token per device (Sanctum, only its hash stored); "who am I" with roles; sign out; list own devices, update this device (version, push token kept encrypted), sign out another own device. Deactivating a login stops all its devices. Administrator and Owner see and sign out any device (People → Staff devices). Rate-limited sign-in; HTTPS only in production. |
+| MP-02 | **First staff app features.** Own tasks (Today / Coming up / Done, as on the staff page; start, carry on / pause / blocked / waiting for materials, already done, finish with the same checklist, note, photo and inspection rules), private staff messages (conversations, people, read a conversation and mark it read, send text with PDF or picture attachments), the day card (shift, clock-in, doing now, task counts, unread messages) and alerts (the web's alert kinds; each device hears each alert once, the first check is quiet). Business refusals come back as `{error: "refused", message}` with the web's sentence. |
 
 ## 20. Security, privacy, and non-functional targets
 

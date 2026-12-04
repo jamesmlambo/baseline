@@ -942,7 +942,8 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Audit:** `ARCHITECTURE.md` › Multi-platform audit and plan (what fits, ten gaps, order of work). New project rule: rules in Actions/Services and policies, versioned APIs when a non-web client needs a feature.
 - **Done (step 1):** `laravel/sanctum` 4.5 (MIT, owner approved). `/api/staff/v1`: `POST /sign-in` (email, password, `code` or `recovery_code`, `device{platform, name, app_version, os_version, push_token}`), `GET /me`, `POST /sign-out`, `GET /devices`, `PATCH /devices/current`, `DELETE /devices/{id}` (own devices only). New tables `personal_access_tokens`, `staff_devices`. Admin: People → **Staff devices** (Administrator, Owner) with Sign out.
 - **Tests:** `tests/Feature/StaffApi/StaffSignInTest.php` (8); full suite 849 passed.
-- **Next:** step 2, the first staff endpoints (my tasks, messages, my day, alerts).
+- **Step 2 done (MP-02):** `/api/staff/v1` `GET /tasks?list=today|upcoming|done`, `GET /tasks/{id}`, `POST /tasks/{id}/start|progress|already-done|complete` (complete takes `ticked[]`, `problems[]`, `notes`, up to 3 `photos[]`, `cost_cents`, `supplier`); `GET /messages`, `GET /messages/people`, `GET|POST /messages/{person}` (text and attachments, 30 sends a minute); `GET /my-day`; `GET /alerts`. The staff My tasks page, home card and Messages page now use the same services (`MyTasks`, `MyDay`, `StaffMessages::roleLabel`). Tests: `tests/Feature/StaffApi/StaffWorkTest.php` (5); full suite 854 passed.
+- **Next:** step 3, real time for the apps (token broadcasting auth, first broadcast events).
 - **Note:** `composer require` reported 28 security advisories in 14 already-installed packages (not from Sanctum); `composer audit` lists them. Not changed.
 
 ## Smart TV: holding the screen on the KM7 Plus, verified modes, offline screen (TV-07, TV-20, owner brief 4 Dec 2026)
