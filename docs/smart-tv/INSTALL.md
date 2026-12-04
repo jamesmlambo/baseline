@@ -90,7 +90,7 @@ Then set the mode back to **Compatibility** in the admin. Never root the box and
 | Google TV home switched off (`pm disable-user …launcherx`) | A hidden Google system screen (`setupwraith/.RecoveryActivity`, a built-in app with higher priority than ours) becomes Home instead. Home from our screen passes through it back to us after ~3 s. Home **from YouTube** gets stuck on that hidden screen with YouTube still visible. **Not usable for guests.** |
 | Recovery | `pm enable com.google.android.apps.tv.launcherx` brought the normal Google TV home back at once; nothing else changed. |
 
-So on this box keep the Google TV home switched **on**. Launcher mode still helps (Back stays in our app), but the Home button goes to the Google TV home. Holding the screen fully needs **Managed** mode: as Device Owner the app sets itself as the persistent Home and lock task blocks the Home button, which a normal app cannot do. Switching off the hidden Google recovery screen as well was not tried: it is part of Google's set-up and recovery, and switching it off could leave a box hard to recover.
+That was the first try; the box now uses the setup in *Why Android picks another Home app* below. At the time: keep the Google TV home switched **on**. Launcher mode still helps (Back stays in our app), but the Home button goes to the Google TV home. Holding the screen fully needs **Managed** mode: as Device Owner the app sets itself as the persistent Home and lock task blocks the Home button, which a normal app cannot do. Switching off the hidden Google recovery screen as well was not tried: it is part of Google's set-up and recovery, and switching it off could leave a box hard to recover.
 
 ### Why Android picks another Home app (read-only survey of the KM7 Plus, 4 Dec 2026)
 
@@ -115,21 +115,40 @@ Each Home app declares a priority. Built-in apps may declare a higher one; an in
 
 So `set-home-activity` and the Home role both "succeed" but change nothing. Switching off the whole Google TV home only hands Home to the recovery screen (priority 1, the stuck screen in the table above).
 
-**Proposed next step (needs the owner's approval, not tried yet):** switch off only the two higher-priority *Home entries* for user 0, leaving both Google packages installed and working:
+**What worked on the KM7 Plus (owner approved, 4 Dec 2026):**
+
+| Step | Result |
+|---|---|
+| Switch off only the two Home entries (`pm disable --user 0 …/.home.HomeActivity`) | Refused: "Shell cannot change component state". A release build does not let ADB switch off parts of Google's apps. Nothing changed. |
+| Switch off both Google apps for user 0 (commands below) | Home resolves to `za.co.nyalalodge.tv/.HomeActivity`. |
+| Wi-Fi straight after | The box asked to join the Wi-Fi again; the owner joined from our screen. After that it reconnected by itself after every start. |
+| Home button | Stays on our screen. **Works.** |
+| Restart | Opens Lodge@Nyala. **Works.** |
+| Full power cycle (plug pulled) | Opens Lodge@Nyala and rejoins the Wi-Fi by itself. **Works.** |
 
 ```powershell
-& $adb shell pm disable --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity
-& $adb shell pm disable --user 0 com.google.android.tungsten.setupwraith/.RecoveryActivity
+& $adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+& $adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
 ```
 
-Rollback (puts both back exactly as they were):
+Nothing is uninstalled; accounts and firmware are untouched. The Google TV home (app rows, recommendations) is gone, so guests only see the apps the lodge offers. Set the TV's mode to **Launcher** in the admin; its device page should then say **Launcher: Working**.
+
+**Rollback** (everything back as it was, the Google TV home returns at once):
 
 ```powershell
-& $adb shell pm enable --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity
-& $adb shell pm enable --user 0 com.google.android.tungsten.setupwraith/.RecoveryActivity
+& $adb shell pm enable --user 0 com.google.android.apps.tv.launcherx
+& $adb shell pm enable --user 0 com.google.android.tungsten.setupwraith
 ```
 
-Android's own fallback Home stays, so a broken app update can never leave the box without a Home screen, and network ADB stays on for the rollback. It is only declared working after the admin shows **Launcher: Working** and the guest screen comes back after several restarts and a full power cycle (plug pulled).
+Android's own fallback Home stays, and network ADB stays on. If our app ever breaks, the box may show a blank screen until the rollback is run (or a corrected app is installed) from a laptop on the same network.
+
+**Installing more apps on a box set up like this:** the Google TV home and its app list are gone, but the Play Store still works. Open it from a laptop, then install the app on the TV with the remote and add its package name under Smart TV → TV settings → Entertainment:
+
+```powershell
+& $adb shell am start -a android.intent.action.VIEW -d "market://details?id=com.spotify.tv.android"
+```
+
+Replace the package name with the app's (it is the `id=` in the app's Play Store web address).
 
 ### Opening by itself after a restart (tried on the KM7 Plus, 4 Dec 2026)
 
@@ -141,7 +160,7 @@ The app asks Android to open the guest screen when the box has started and right
 | *Display over other apps* granted by ADB (`appops set za.co.nyalalodge.tv SYSTEM_ALERT_WINDOW allow`, also with `--uid`) | After an update the app reopens itself (**works**). |
 | Then restart the box | Google TV resets that permission to its default during start-up, so the app is blocked again. **Does not survive a restart on this firmware.** |
 
-So on this box only **Managed mode** brings the guest screen back after every restart. Until then, staff open the app after a power cut (or the guest uses the Lodge@Nyala app on the Google TV home).
+So the overlay route does not work on this box. What does: making our app the Home app by switching off the two Google apps (*Why Android picks another Home app* above): restarts and a full power cycle then open Lodge@Nyala.
 
 ### Managed mode (untested)
 
@@ -229,7 +248,7 @@ Run these over ADB (step 1) before choosing a mode, and write the answers on the
 | Problem | Fix |
 |---|---|
 | TV shows "Guest services are offline just now" | Check the box's network (Network settings button on that screen); the Cloud site may take up to ~30 s to wake from hibernation. The TV reconnects by itself. |
-| Home goes to an unexpected screen after the Home entries were switched off | The rollback commands in *Why Android picks another Home app*. |
+| Home goes to an unexpected screen after the Google apps were switched off | The rollback commands in *Why Android picks another Home app*. |
 | TV shows a pairing code again | Its token was revoked or it was unpaired: pair it again. |
 | "This TV is switched off" | It was disabled in the admin: Smart TV → Devices → Enable. |
 | Our screen stuck as Home | Launcher recovery above (`pm enable …launcherx`), or Maintenance → Android settings. |
