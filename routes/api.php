@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Tv\GuestServicesController;
 use App\Http\Controllers\Api\Tv\HomeController;
 use App\Http\Controllers\Api\Tv\InfoController;
 use App\Http\Controllers\Api\Tv\MaintenanceController;
+use App\Http\Controllers\Api\Tv\NewsController;
 use App\Http\Controllers\Api\Tv\PairingController;
 use App\Http\Controllers\Api\Tv\StayController;
 use App\Http\Middleware\AuthenticateTvDevice;
@@ -24,6 +25,7 @@ Route::prefix('tv/v1')->name('api.tv.')->group(function (): void {
         Route::post('/heartbeat', [HomeController::class, 'heartbeat'])->name('heartbeat');
         Route::post('/maintenance', [MaintenanceController::class, 'unlock'])->name('maintenance');
         Route::get('/info', InfoController::class)->name('info');
+        Route::get('/news', NewsController::class)->name('news');
         Route::get('/stay', [StayController::class, 'show'])->name('stay');
         Route::post('/stay', [StayController::class, 'act'])->middleware('throttle:tv-guest-action')->name('stay.act');
         Route::get('/requests', [GuestServicesController::class, 'requests'])->name('requests');

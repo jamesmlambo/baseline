@@ -130,6 +130,11 @@ YouTube can still be used without a Google account. Guests who sign in to YouTub
 - The Wi-Fi screen shows a QR code per network; guests point their phone camera at it to join.
 - Lodge Info shows what is set under Settings (portal welcome, facility hours, emergency contacts, contact details, check-in/out times) and the published, non-DEMO amenities.
 
+## 6b. News & Events
+
+- The tile shows the website's published News & Events posts (not DEMO). Post them as usual under Website → News & events; TVs pick them up within 5 minutes of opening the screen.
+- If the tile is missing, add **News & Events** under Smart TV → TV settings → Home screen tiles (lists saved before 4 Dec 2026 do not include it).
+
 ## 7. HDMI-CEC (untested)
 
 So the box wakes the TV and the TV switches to the box's input:

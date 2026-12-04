@@ -937,6 +937,14 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Limit:** entertainment apps are in one order for all rooms (per room only on/off), not a separate order per room.
 - **Tests:** Laravel `tests/Feature/SmartTv/TvLauncherTest.php` (6), full suite 817 passed. Android 16 unit tests passed.
 
+## Smart TV: News & Events tile, Entertainment chooser (TV-19, TV-08, owner requests 4 Dec 2026)
+
+- **News & Events:** new tile (`TvTile::News`) showing the posts from the website's News & Events page: published, not scheduled for later, not DEMO (the TV has no DEMO label), newest first, up to 20. `GET /api/tv/v1/news` (device token, no stay needed) gives each post's type, title, summary, date (or the event's time and place, Africa/Johannesburg), cover photo URL and the text, turned from the website's rich text into headings, paragraphs and bullets (cleaned with the website's own sanitiser; links, images, scripts and tables are left out). The tile hides itself while there are no posts. Editors keep using Website → News & events; nothing extra to do for the TV.
+- **If the tile does not appear on Cloud:** a home-screen tile list saved before 4 Dec does not include News. Add it under Smart TV → TV settings → Home screen tiles.
+- **Android:** News & Events screen with cards (cover photo or the tile colour and a newspaper icon, type, date, title); choosing one opens the article (title, date and place, summary, text, photo); every part of the article can take focus so the remote scrolls through it; Back returns to the card it came from. Refreshes every 5 minutes.
+- **Entertainment** now always opens the app chooser, even with one app installed, so guests see every app the lodge offers. Spotify shows only when it is in Cloud's Entertainment list (a list saved before 4 Dec has only YouTube).
+- **Tests:** `tests/Feature/SmartTv/TvNewsTest.php` (4); full suite 840 passed. Android 28 unit tests passed. APK installed on the KM7 Plus; News not yet seen on the TV.
+
 ## Smart TV: My Stay (TV-13, owner request 4 Dec 2026)
 
 - **Owner request:** after Wi-Fi (working on the TV), build My Stay next.

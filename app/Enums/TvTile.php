@@ -17,6 +17,7 @@ enum TvTile: string
     case CheckOut = 'check_out';
     case LodgeInfo = 'lodge_info';
     case WiFi = 'wifi';
+    case News = 'news';
 
     public function label(): string
     {
@@ -29,6 +30,7 @@ enum TvTile: string
             self::CheckOut => 'Check Out',
             self::LodgeInfo => 'Lodge Info',
             self::WiFi => 'Wi-Fi',
+            self::News => 'News & Events',
         };
     }
 

@@ -46,6 +46,8 @@ final class TvHome
         $entertainment = $this->settings->entertainmentOnIn($device->room);
         // The Wi-Fi tile only shows once a network name is set (TV settings → Guest Wi-Fi).
         $hasWifi = app(TvInfo::class)->hasWifi();
+        // The News tile only shows while the website has published (non-DEMO) posts.
+        $hasNews = app(TvNews::class)->hasPosts();
         $lodgeName = (string) Setting::get('general.site_name', 'Lodge@Nyala');
 
         return [
@@ -69,7 +71,7 @@ final class TvHome
             'unread_messages' => $stay !== null ? GuestMessage::query()->where('booking_id', $stay->id)->where('direction', GuestMessage::OUT)->whereNull('guest_seen_at')->count() : 0,
             'greeting' => $this->greeting($stay, $lodgeName),
             'tiles' => collect($this->settings->tiles())
-                ->reject(fn (TvTile $tile): bool => ($tile->needsStay() && $stay === null) || ($tile === TvTile::Entertainment && ! $entertainment) || ($tile === TvTile::WiFi && ! $hasWifi))
+                ->reject(fn (TvTile $tile): bool => ($tile->needsStay() && $stay === null) || ($tile === TvTile::Entertainment && ! $entertainment) || ($tile === TvTile::WiFi && ! $hasWifi) || ($tile === TvTile::News && ! $hasNews))
                 ->map(fn (TvTile $tile): array => ['key' => $tile->value, 'label' => $tile->label()])
                 ->values()->all(),
             // TV-08: the TV offers only the ones it has installed, and hides the tile when it has none.
