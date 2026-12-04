@@ -14,9 +14,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 use SensitiveParameter;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -27,7 +29,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, LogsActivity, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, LogsActivity, Notifiable;
 
     /**
      * @var array<string, mixed>
@@ -70,6 +72,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function mailboxes(): BelongsToMany
     {
         return $this->belongsToMany(Mailbox::class);
+    }
+
+    /**
+     * MP-01: phones, tablets and computers signed in to the staff API.
+     *
+     * @return HasMany<StaffDevice, $this>
+     */
+    public function staffDevices(): HasMany
+    {
+        return $this->hasMany(StaffDevice::class);
     }
 
     /**

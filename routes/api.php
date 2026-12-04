@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\Staff\AuthController as StaffAuthController;
+use App\Http\Controllers\Api\Staff\DeviceController as StaffDeviceController;
 use App\Http\Controllers\Api\Tv\GuestServicesController;
 use App\Http\Controllers\Api\Tv\HomeController;
 use App\Http\Controllers\Api\Tv\InfoController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Api\Tv\MaintenanceController;
 use App\Http\Controllers\Api\Tv\NewsController;
 use App\Http\Controllers\Api\Tv\PairingController;
 use App\Http\Controllers\Api\Tv\StayController;
+use App\Http\Middleware\AuthenticateStaffDevice;
 use App\Http\Middleware\AuthenticateTvDevice;
 use Illuminate\Support\Facades\Route;
 
@@ -32,5 +35,21 @@ Route::prefix('tv/v1')->name('api.tv.')->group(function (): void {
         Route::post('/requests', [GuestServicesController::class, 'storeRequest'])->middleware('throttle:tv-guest-action')->name('requests.store');
         Route::get('/messages', [GuestServicesController::class, 'messages'])->name('messages');
         Route::post('/messages', [GuestServicesController::class, 'storeMessage'])->middleware('throttle:tv-guest-action')->name('messages.store');
+    });
+});
+
+/*
+| Staff API (MP-01), under /api/staff/v1, for the future Android/iOS staff app and Windows app. Each signed-in device
+| has its own Sanctum token; every action is still checked against the same policies as the web panels.
+*/
+Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
+    Route::post('/sign-in', [StaffAuthController::class, 'signIn'])->middleware('throttle:staff-sign-in')->name('sign-in');
+
+    Route::middleware(['auth:sanctum', AuthenticateStaffDevice::class, 'throttle:staff-api'])->group(function (): void {
+        Route::get('/me', [StaffAuthController::class, 'me'])->name('me');
+        Route::post('/sign-out', [StaffAuthController::class, 'signOut'])->name('sign-out');
+        Route::get('/devices', [StaffDeviceController::class, 'index'])->name('devices.index');
+        Route::patch('/devices/current', [StaffDeviceController::class, 'updateCurrent'])->name('devices.current');
+        Route::delete('/devices/{device}', [StaffDeviceController::class, 'destroy'])->whereNumber('device')->name('devices.destroy');
     });
 });

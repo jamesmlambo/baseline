@@ -131,6 +131,14 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 
 `public/app.webmanifest` and `public/sw.js` (scope `/`, no page caching) make the panels installable; `/app` (`AppStartController`) picks the dashboard. Devices switch push on through `PushSubscriptionController` (one row per browser endpoint, encrypted). Saving any alert-related model (hooks in `AppServiceProvider`) makes `PushAlerts::somethingChanged()` run the check once after the response (`terminating`); `alerts:push` (every minute, one server) is the backup. Both call `PushAlerts` under a cache lock, which keeps each person's last `StaffAlerts` snapshot in the cache and sends new alerts through `PushNotifier` (`WebPushNotifier` when VAPID keys are set). `StaffAlertCentre` reports every 15 s whether the page is on screen; an on-screen page stores the snapshot it alerted on (so those are not pushed) and blocks pushes for 25 s. A page in the background does not.
 
+## Staff API sign-in and devices (MP-01, 4 Dec 2026)
+
+- **Sanctum 4.5 for tokens only** (owner approved the dependency, 4 Dec 2026): `config/sanctum.php` guard `[]` (no cookie sign-in on the API), token prefix `lnstaff_` (makes leaked tokens easy to spot), no expiry; devices are signed out instead. Token rows use `timestampTz` like the rest of the schema.
+- **One token per device:** `SignInStaffDevice` checks the password, the staff panel rule (`canAccessPanel('staff')`, so inactive logins and logins without a role are refused with the same message) and two-factor, then creates a `staff_devices` row and a token with the single ability `staff:v1`. `RevokeStaffDevice` deletes the token and keeps the row (`revoked_at`).
+- **Two-factor is the web's:** `StaffTwoFactor` uses Filament's `AppAuthentication` with the user's own secret and recovery codes (a code is accepted once). Required for admin panel users and `rolesRequiringTwoFactor`, as on the web; those without it set up are sent to the web first.
+- **Every call:** `auth:sanctum` then `AuthenticateStaffDevice` (device still signed in, login still active with a staff role, HTTPS in production, last seen every 5 minutes). A missing or revoked token answers 401 `{"error":"signed_out"}` (`bootstrap/app.php`). Limits: `staff-sign-in` (5 a minute per email, 20 per address), `staff-api` (120 a minute per person).
+- **Output:** `App\Http\Resources\Staff\V1` resources; errors `{error, message}`.
+
 ## Multi-platform audit and plan (owner brief, 4 Dec 2026)
 
 Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
@@ -160,7 +168,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 
 ### Order of work (each a milestone with tests)
 
-1. **Staff API foundations** (after approving Sanctum): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
+1. **Staff API foundations** (done 4 Dec 2026, MP-01): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
 2. **First staff endpoints** for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
 3. **Real time for apps:** token broadcasting auth and the first broadcast events.
 4. **Native push:** FCM driver behind `PushNotifier`, fake until approved.

@@ -482,6 +482,14 @@ Each room TV shows a Lodge@Nyala guest screen. One Android app (one universal AP
 
 ---
 
+## 19C. Multi-platform staff API (MP, owner brief 4 Dec 2026)
+
+One backend for web admin and reception, a future Android/iOS staff app, a future Windows app and the Android TV room apps. Business rules stay in Actions/Services and policies; clients use versioned JSON APIs (`/api/{client}/v{n}`). Plan and gap table: `ARCHITECTURE.md` › Multi-platform audit and plan.
+
+| ID | Requirement |
+|---|---|
+| MP-01 | **Staff API sign-in and devices.** `/api/staff/v1`: sign in with email, password and (where set up or required) the same two-factor code or recovery code as the web; one revocable token per device (Sanctum, only its hash stored); "who am I" with roles; sign out; list own devices, update this device (version, push token kept encrypted), sign out another own device. Deactivating a login stops all its devices. Administrator and Owner see and sign out any device (People → Staff devices). Rate-limited sign-in; HTTPS only in production. |
+
 ## 20. Security, privacy, and non-functional targets
 
 | ID | Requirement |

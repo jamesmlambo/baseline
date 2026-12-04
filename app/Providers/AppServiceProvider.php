@@ -102,6 +102,12 @@ class AppServiceProvider extends ServiceProvider
         // Every list: sort and search by real (unencrypted) database fields.
         TableColumnDefaults::register();
 
+        // MP-01: staff API sign-in, per email address and per internet address (password and 2FA guessing).
+        RateLimiter::for('staff-sign-in', fn (Request $request): array => [
+            Limit::perMinute(5)->by('staff-sign-in:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(20)->by('staff-sign-in-ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('staff-api', fn (Request $request): Limit => Limit::perMinute(120)->by('staff-api:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('enquiries', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
 
         // Guest portal (GST-02): per-device limits on top of the per-stay limits in PortalAccess.

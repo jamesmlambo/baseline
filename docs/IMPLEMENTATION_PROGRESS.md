@@ -937,6 +937,14 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Limit:** entertainment apps are in one order for all rooms (per room only on/off), not a separate order per room.
 - **Tests:** Laravel `tests/Feature/SmartTv/TvLauncherTest.php` (6), full suite 817 passed. Android 16 unit tests passed.
 
+## Multi-platform: audit and staff API foundations (MP-01, owner brief 4 Dec 2026)
+
+- **Audit:** `ARCHITECTURE.md` › Multi-platform audit and plan (what fits, ten gaps, order of work). New project rule: rules in Actions/Services and policies, versioned APIs when a non-web client needs a feature.
+- **Done (step 1):** `laravel/sanctum` 4.5 (MIT, owner approved). `/api/staff/v1`: `POST /sign-in` (email, password, `code` or `recovery_code`, `device{platform, name, app_version, os_version, push_token}`), `GET /me`, `POST /sign-out`, `GET /devices`, `PATCH /devices/current`, `DELETE /devices/{id}` (own devices only). New tables `personal_access_tokens`, `staff_devices`. Admin: People → **Staff devices** (Administrator, Owner) with Sign out.
+- **Tests:** `tests/Feature/StaffApi/StaffSignInTest.php` (8); full suite 849 passed.
+- **Next:** step 2, the first staff endpoints (my tasks, messages, my day, alerts).
+- **Note:** `composer require` reported 28 security advisories in 14 already-installed packages (not from Sanctum); `composer audit` lists them. Not changed.
+
 ## Smart TV: holding the screen on the KM7 Plus, verified modes, offline screen (TV-07, TV-20, owner brief 4 Dec 2026)
 
 - **Survey (read-only, ADB):** Google TV, Android 14. Two users (the Google sign-in added a TV profile user) and one Google account, so Device Owner is refused; nothing was changed. Our app already holds the Home role, but Android opens the Google TV home anyway: built-in Home entries declare a higher priority (Google TV home 2, Google recovery screen 1) and an installed app is capped at 0. No vendor auto-start tool. Network ADB returns after restarts. Details and the priority table: `docs/smart-tv/INSTALL.md` › *Why Android picks another Home app*.
