@@ -56,7 +56,7 @@ To move or replace a TV: **Revoke token** (it shows a new code) or **Unpair and 
 
 The TV reports what it allows (shown on its device page under *Can do*): `can be home`, `is home`, `device owner`, `lock task`, `overlay permission`, `play services`, plus which approved entertainment apps are installed. Choose the mode from those, not from the brand.
 
-### Launcher mode (untested)
+### Launcher mode (tried on the KM7 Plus, 4 Dec 2026: only partly works on this firmware)
 
 Set the mode to **Launcher** in the admin first and wait for the TV's next check (up to the poll interval); this turns on the app's Home entry. Then:
 
@@ -78,6 +78,17 @@ Many Google TV builds keep their own home (`com.google.android.apps.tv.launcherx
 ```
 
 Then set the mode back to **Compatibility** in the admin. Never root the box and never use an accessibility service to hold the screen.
+
+**What happened on the KM7 Plus (Google TV, Android 14), 4 Dec 2026:**
+
+| Check | Result |
+|---|---|
+| Mode set to Launcher in the admin | The TV switched its Home entry on within one poll. Back on our home screen no longer leaves the app, so Back out of YouTube ends on our screen. **Works.** |
+| `set-home-activity` | Says *Success*, but the Google TV home stays the Home app. |
+| Google TV home switched off (`pm disable-user …launcherx`) | A hidden Google system screen (`setupwraith/.RecoveryActivity`, a built-in app with higher priority than ours) becomes Home instead. Home from our screen passes through it back to us after ~3 s. Home **from YouTube** gets stuck on that hidden screen with YouTube still visible. **Not usable for guests.** |
+| Recovery | `pm enable com.google.android.apps.tv.launcherx` brought the normal Google TV home back at once; nothing else changed. |
+
+So on this box keep the Google TV home switched **on**. Launcher mode still helps (Back stays in our app), but the Home button goes to the Google TV home. Holding the screen fully needs **Managed** mode: as Device Owner the app sets itself as the persistent Home and lock task blocks the Home button, which a normal app cannot do. Switching off the hidden Google recovery screen as well was not tried: it is part of Google's set-up and recovery, and switching it off could leave a box hard to recover.
 
 ### Managed mode (untested)
 
