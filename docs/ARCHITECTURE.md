@@ -206,6 +206,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 3. **Real time for apps** (done 4 Dec 2026, MP-03): token broadcasting auth and the first broadcast events.
 4. **Native push** (done 4 Dec 2026, MP-04): app channel behind `PushNotifier`, log driver until a live provider is approved.
 5. **Sync conventions** (done 4 Dec 2026, MP-05): delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
+6. **Android staff app** (first version 5 Dec 2026, MP-06): separate repo `C:\Projects\lodge-nyala-staff`. `HttpStaffRepository` (Retrofit, kotlinx serialization with defaults sent) maps answers to `Call` results (Done, SignedOut, Refused, Conflict, Offline); `StaffController` holds the state with no Android code and reuses an unsent change's idempotency key on retry; `KeystoreTokenStore` keeps only the staff token, encrypted with an Android Keystore AES key.
 
 Reception and admin stay on the web (Filament). A Windows desktop app would use the staff API; whether it is native or a wrapped web app is decided later.
 
