@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Staff;
 
 use App\Actions\Staff\RevokeStaffDevice;
+use App\Actions\Staff\UpdateStaffDevice;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AuthenticateStaffDevice;
 use App\Http\Requests\Staff\UpdateStaffDeviceRequest;
@@ -31,10 +32,9 @@ class DeviceController extends Controller
         return new JsonResponse(['devices' => StaffDeviceResource::collection($devices)->resolve($request)]);
     }
 
-    public function updateCurrent(UpdateStaffDeviceRequest $request): JsonResponse
+    public function updateCurrent(UpdateStaffDeviceRequest $request, UpdateStaffDevice $update): JsonResponse
     {
-        $device = AuthenticateStaffDevice::device($request);
-        $device->fill($request->validated())->save();
+        $device = $update->handle(AuthenticateStaffDevice::device($request), $request->validated());
 
         return new JsonResponse(['device' => StaffDeviceResource::make($device)->resolve($request)]);
     }

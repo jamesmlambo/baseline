@@ -153,6 +153,13 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 - **Channel sign-in for apps:** `/api/staff/v1/broadcasting/auth` uses Laravel's `BroadcastController` behind `auth:sanctum` and `AuthenticateStaffDevice`; the channel rules stay in `routes/channels.php`. Apps connect with any Pusher-protocol client to the Reverb host.
 - **Fallback:** apps still poll `/alerts` (and the web keeps its 15-second check) when the socket is down.
 
+## Phone push for the staff apps (MP-04, 4 Dec 2026)
+
+- **One notifier, several channels:** `PushNotifier` is now a `CombinedPushNotifier` holding the browser channel (`WebPushNotifier` or the log driver) and `StaffAppPushNotifier`. `PushAlerts` and `DailyReports` are unchanged callers, so every platform gets the same alerts from the same decision point. An alert counts as delivered when any live channel took it; with nothing live, each channel only logs it (as before).
+- **App channel:** sends to the person's devices that are not revoked and have a push token; data carries `kind` (from the alert tag), `url` and `urgent`, never guest details. A token the push service rejects is cleared on the device. The sender is the `AppPushSender` interface; only `LogAppPushSender` exists (`[App push NOT SENT — log driver]`).
+- **Tokens:** set at sign-in (`device.push_token`) or with `PATCH /devices/current` (`UpdateStaffDevice`); either starts the person's alert snapshot so the first push is only for new things. Tokens are encrypted and hidden, and cleared on sign-out or revoke.
+- **Live provider:** FCM (Android and iOS through APNs) needs a Firebase project, a service-account key kept only in server env/Secrets Manager, and possibly a new dependency, so it waits for approval (PENDING_DECISIONS PEND-19).
+
 ## Multi-platform audit and plan (owner brief, 4 Dec 2026)
 
 Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
@@ -185,7 +192,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 1. **Staff API foundations** (done 4 Dec 2026, MP-01): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
 2. **First staff endpoints** (done 4 Dec 2026, MP-02) for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
 3. **Real time for apps** (done 4 Dec 2026, MP-03): token broadcasting auth and the first broadcast events.
-4. **Native push:** FCM driver behind `PushNotifier`, fake until approved.
+4. **Native push** (done 4 Dec 2026, MP-04): app channel behind `PushNotifier`, log driver until a live provider is approved.
 5. **Sync conventions:** delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
 
 Reception and admin stay on the web (Filament). A Windows desktop app would use the staff API; whether it is native or a wrapped web app is decided later.

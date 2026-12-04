@@ -8,6 +8,7 @@ use App\Enums\StaffDevicePlatform;
 use App\Exceptions\StaffSignInRefused;
 use App\Models\StaffDevice;
 use App\Models\User;
+use App\Services\Notifications\PushAlerts;
 use App\Services\Security\StaffTwoFactor;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ final class SignInStaffDevice
     /** The token's ability: everything in staff API v1 that the user's roles and policies allow. */
     public const ABILITY = 'staff:v1';
 
-    public function __construct(private readonly StaffTwoFactor $twoFactor) {}
+    public function __construct(private readonly StaffTwoFactor $twoFactor, private readonly PushAlerts $alerts) {}
 
     /**
      * @param  array{platform: StaffDevicePlatform, name: string, app_version?: ?string, os_version?: ?string, push_token?: ?string}  $device
@@ -73,6 +74,10 @@ final class SignInStaffDevice
             activity('staff_devices')->performedOn($staffDevice)->causedBy($user)
                 ->withProperties(['platform' => $staffDevice->platform->value, 'name' => $staffDevice->name])
                 ->log('Signed in on a staff device');
+
+            if (filled($staffDevice->push_token)) {
+                $this->alerts->remember($user);
+            }
 
             return ['device' => $staffDevice, 'token' => $token->plainTextToken];
         });

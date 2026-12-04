@@ -6,6 +6,7 @@ namespace App\Services\Notifications;
 
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Services\Notifications\AppPush\StaffAppPushNotifier;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
@@ -93,7 +94,8 @@ final class PushAlerts
         try {
             return Cache::lock('push-alerts:run', 60)->block(15, function (): int {
                 $sent = 0;
-                $userIds = PushSubscription::query()->distinct()->pluck('user_id');
+                // Browser push subscriptions and staff phone apps with push switched on (MP-04).
+                $userIds = PushSubscription::query()->distinct()->pluck('user_id')->merge(StaffAppPushNotifier::userIds())->unique();
 
                 foreach (User::query()->whereKey($userIds)->where('is_active', true)->get() as $user) {
                     $sent += $this->runFor($user);

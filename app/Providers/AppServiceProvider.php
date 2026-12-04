@@ -46,6 +46,10 @@ use App\Policies\LeisureCatalogPolicy;
 use App\Policies\OperationsRecordPolicy;
 use App\Policies\PeopleRecordPolicy;
 use App\Policies\WebsiteContentPolicy;
+use App\Services\Notifications\AppPush\AppPushSender;
+use App\Services\Notifications\AppPush\LogAppPushSender;
+use App\Services\Notifications\AppPush\StaffAppPushNotifier;
+use App\Services\Notifications\CombinedPushNotifier;
 use App\Services\Notifications\LogPushNotifier;
 use App\Services\Notifications\PushAlerts;
 use App\Services\Notifications\PushNotifier;
@@ -75,12 +79,15 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // NOTIF-02 (approved 3 Dec 2026): real web push once VAPID keys are set (`php artisan push:keys`), the log driver until then.
+        // MP-04: the same alerts also go to the staff phone app; only the log driver until a provider is approved.
+        $this->app->bind(AppPushSender::class, LogAppPushSender::class);
         $this->app->bind(PushNotifier::class, function (): PushNotifier {
             $keys = (array) config('services.webpush');
-
-            return filled($keys['public_key'] ?? null) && filled($keys['private_key'] ?? null)
+            $browser = filled($keys['public_key'] ?? null) && filled($keys['private_key'] ?? null)
                 ? new WebPushNotifier((string) $keys['public_key'], (string) $keys['private_key'], (string) ($keys['subject'] ?? config('app.url')))
                 : new LogPushNotifier;
+
+            return new CombinedPushNotifier([$browser, new StaffAppPushNotifier(app(AppPushSender::class))]);
         });
 
         // SEC-08: no virus scanner connected yet; uploads are recorded as "not scanned".
