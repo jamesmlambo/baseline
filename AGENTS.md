@@ -21,6 +21,7 @@ Precedence: client decisions in SPEC v5.3 → `FINAL_SPECIFICATION.md` → `MAST
 
 - `declare(strict_types=1)` in every PHP file. PHP enums for statuses, in `app/Enums`.
 - Business logic lives in `app/Actions` and `app/Services`. Keep Filament resources, controllers and Livewire components thin.
+- Multi-platform: web, Android/iOS staff app, Windows desktop and Android TV share one backend. Put rules in Actions/Services, access in policies and shared validation in the Action, so any client can reuse them; expose features through versioned JSON APIs (`/api/{client}/v{n}`) when a non-web client needs them. See `docs/ARCHITECTURE.md` › Multi-platform audit and plan.
 - Policies for every model. Form Requests for HTTP validation.
 - Use requirement IDs from FINAL_SPECIFICATION (e.g. `BOOK-03`) in test names and `docs/REQUIREMENTS_TRACEABILITY.md`.
 

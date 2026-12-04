@@ -130,3 +130,44 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 ## Installable app and push alerts (APP-01, NOTIF-02)
 
 `public/app.webmanifest` and `public/sw.js` (scope `/`, no page caching) make the panels installable; `/app` (`AppStartController`) picks the dashboard. Devices switch push on through `PushSubscriptionController` (one row per browser endpoint, encrypted). Saving any alert-related model (hooks in `AppServiceProvider`) makes `PushAlerts::somethingChanged()` run the check once after the response (`terminating`); `alerts:push` (every minute, one server) is the backup. Both call `PushAlerts` under a cache lock, which keeps each person's last `StaffAlerts` snapshot in the cache and sends new alerts through `PushNotifier` (`WebPushNotifier` when VAPID keys are set). `StaffAlertCentre` reports every 15 s whether the page is on screen; an on-screen page stores the snapshot it alerted on (so those are not pushed) and blocks pushes for 25 s. A page in the background does not.
+
+## Multi-platform audit and plan (owner brief, 4 Dec 2026)
+
+Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
+
+### What already fits
+
+- **Logic is mostly outside the UI:** 37 Actions and 120 Services; booking state changes only through `BookingStateMachine`; money in cents; enums for statuses. Filament screens mostly call these (79 Filament files import an Action or Service).
+- **Authorisation is reusable:** roles are the `StaffRole` enum on spatie/laravel-permission; 50 policies cover the main models. Policies work the same through `Gate` from an API controller.
+- **A versioned device API exists:** `/api/tv/v1` with its own revocable hashed device tokens, per-endpoint rate limits, UUID idempotency keys on every POST and a `stay_key` guard against acting on an ended stay. These patterns carry over to the staff API.
+- **Real time and push have seams:** Reverb is installed with private channels (`App.Models.User.{id}`, mailbox channels); push goes through the `PushNotifier` interface (`WebPushNotifier`); `StaffAlerts` decides centrally who hears what.
+- **Audit trail:** spatie/laravel-activitylog on the models that matter.
+
+### Gaps, and the change each needs
+
+| # | Gap | Change (only when a client needs it, no big-bang rewrite) |
+|---|---|---|
+| 1 | Staff sign-in is session-only, tied to the Filament panels; Filament's 2FA lives in the panel login. | Token sign-in for native and desktop apps: one token per device with abilities, revocable per device. Recommended: `laravel/sanctum` (MIT, first-party), **needs owner approval as a new dependency**. API login checks the same password and the same TOTP secret/recovery codes Filament uses, through one shared service, and requires 2FA for the same roles. |
+| 2 | Some access rules exist only as Filament `canAccess()` / `visible()` closures. | Move each into its policy before the operation gets an endpoint; Filament then calls the policy. |
+| 3 | Writes that bypass Actions: 9 of 16 Create pages and 13 of 16 Edit pages use Filament's default save, 18 Manage pages, 11 files write models directly (Users create/edit with role sync, Mailboxes, Email Centre page, roster patterns, price lists, enquiries, channel exceptions, front-desk log, room counts), about 43 inline table actions. | When an operation is needed by a second client, move it into an Action first (the Filament page then calls it), with tests at the Action level. Plain reference-data CRUD that only admins edit on the web can stay as it is. |
+| 4 | Validation lives in Filament form rules; Form Requests exist only for public/TV HTTP. | Shared rules go into the Action (or a small data object) and throw `ValidationException`; the Form Request for the API and the Filament form both rely on it, so a rule is written once. |
+| 5 | No API Resources; TV payloads are arrays built in Services. | `JsonResource` classes per client and version (`App\Http\Resources\Staff\V1\…`). TV keeps its service payloads (already tested). |
+| 6 | Device records: `tv_devices` (guest TVs, room-bound) and `push_subscriptions` (browser push only). | New `staff_devices` table (new table only): user, platform (android, ios, windows, web), name, app version, push token (encrypted), token id, last seen, revoked at. Admin page to see and revoke a person's devices. TV devices stay separate. |
+| 7 | Push only through Web Push. | Add an FCM driver (Android and iOS) behind `PushNotifier`, **fake/log driver until approved** (no live integrations). `StaffAlerts`/`PushAlerts` stay the single decision point, so every platform gets the same alerts. |
+| 8 | Only mailbox updates are broadcast; staff alerts poll every 15 s. | Allow token-authenticated `/broadcasting/auth` for app clients; add broadcast events per domain as features need them (task assigned, guest request, message). Polling stays as the fallback. |
+| 9 | No offline/sync conventions. | For each syncable list: `GET …?since=<ISO time>` delta lists by `updated_at`, deletions as tombstones (soft deletes or a deletions log), client-generated UUIDs for records created offline, the TV idempotency-key pattern on every POST (generalised as middleware), and a version/`updated_at` check for records edited offline (server wins, conflict returned as 409 with the current copy). |
+| 10 | No written API conventions. | `/api/{client}/v{n}`: `tv` (rooms), `staff` (mobile and desktop share it). JSON errors `{error, message}`; validation errors Laravel's 422 shape; cursor pagination; times ISO-8601 with offset (shown in Africa/Johannesburg); money as integer cents plus currency; breaking changes only in a new version. |
+
+### Order of work (each a milestone with tests)
+
+1. **Staff API foundations** (after approving Sanctum): `/api/staff/v1` login with 2FA, device registration, `me` (user, roles, abilities), logout and revoke, admin list of staff devices, rate limits, tests.
+2. **First staff endpoints** for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
+3. **Real time for apps:** token broadcasting auth and the first broadcast events.
+4. **Native push:** FCM driver behind `PushNotifier`, fake until approved.
+5. **Sync conventions:** delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
+
+Reception and admin stay on the web (Filament). A Windows desktop app would use the staff API; whether it is native or a wrapped web app is decided later.
+
+### Rule for new features
+
+Every new feature puts its rules in an Action or Service, its access in a policy and its validation where all clients share it. Filament, Livewire, controllers and API endpoints only call those. An API endpoint is added when a non-web client needs the feature, without copying logic.
