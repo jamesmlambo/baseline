@@ -50,8 +50,9 @@ class GuestRequests
 
     /**
      * @param  array<int, int>  $quantities  menu_item_id => quantity
+     * @param  array<string, mixed>  $origin  where the order came from (TV-12: source, tv_device_id, room_id, idempotency_key)
      */
-    public function orderMeal(Booking $booking, array $quantities, ?string $notes, bool $chargeToRoom): GuestRequest
+    public function orderMeal(Booking $booking, array $quantities, ?string $notes, bool $chargeToRoom, array $origin = []): GuestRequest
     {
         $quantities = array_filter(array_map('intval', $quantities), fn (int $quantity): bool => $quantity > 0);
 
@@ -97,6 +98,7 @@ class GuestRequests
             'items' => $items,
             'total_cents' => $total,
             'charge_to_room' => $chargeToRoom,
+            ...$origin,
         ]);
 
         $this->kitchen->forMealOrder($request);

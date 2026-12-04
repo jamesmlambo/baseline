@@ -7,15 +7,19 @@ namespace App\Filament\Resources\Bookings\Pages;
 use App\Actions\Bookings\CancelBooking;
 use App\Actions\Bookings\ReinstateBooking;
 use App\Enums\BookingStatus;
+use App\Enums\TvCheckoutMode;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Actions\ReceptionActions;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Models\Booking;
 use App\Services\Bookings\BookingStateMachine;
 use App\Services\Finance\DocumentIssuer;
+use App\Services\SmartTv\TvSettings;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 
 class ViewBooking extends ViewRecord
@@ -51,6 +55,21 @@ class ViewBooking extends ViewRecord
                 ReceptionActions::logEvent()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::portalLink(),
                 ReceptionActions::endPortalAccess()->after(fn () => $this->refreshRecord()),
+                Action::make('tvCheckout')
+                    ->label('TV checkout')
+                    ->icon('heroicon-o-tv')
+                    ->authorize(fn (Booking $record): bool => auth()->user()->can('update', $record))
+                    ->modalDescription('TV-14: how this stay may check out from the room TV. The TV still never checks out a stay that owes money or has a food order open.')
+                    ->fillForm(fn (Booking $record): array => ['tv_checkout_mode' => $record->tv_checkout_mode?->value ?? ''])
+                    ->schema([
+                        Select::make('tv_checkout_mode')->label('Checking out on the TV')->native(false)
+                            ->options(['' => 'As in Smart TV settings ('.app(TvSettings::class)->checkoutMode()->label().')'] + TvCheckoutMode::options()),
+                    ])
+                    ->action(function (Booking $record, array $data): void {
+                        $record->forceFill(['tv_checkout_mode' => TvCheckoutMode::tryFrom((string) ($data['tv_checkout_mode'] ?? ''))])->save();
+                        Notification::make()->success()->title('TV checkout updated')->send();
+                    })
+                    ->after(fn () => $this->refreshRecord()),
             ])->label('Front desk')->button()->icon('heroicon-o-bell')->color('gray'),
             ActionGroup::make([
                 Action::make('quotation')

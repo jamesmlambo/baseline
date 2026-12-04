@@ -10,6 +10,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\TvCheckoutMode;
 use App\Support\Money;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -58,6 +59,8 @@ class Booking extends Model
             'checked_in_at' => 'immutable_datetime',
             'checked_out_at' => 'immutable_datetime',
             'portal_revoked_at' => 'immutable_datetime',
+            // TV-14: null follows the Smart TV setting.
+            'tv_checkout_mode' => TvCheckoutMode::class,
         ];
     }
 

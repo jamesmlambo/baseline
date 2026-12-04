@@ -59,12 +59,12 @@ class CheckOut
     }
 
     /**
-     * CHK-01/02: the guest checks out from the portal. Only allowed when nothing is owed and no
-     * payment is still being verified; otherwise the caller routes the guest to reception.
+     * CHK-01/02, TV-14: the guest checks out from the portal or the room TV. Only allowed when nothing is owed and
+     * no payment is still being verified; otherwise the caller routes the guest to reception.
      *
      * @return array{booking: Booking, keys_outstanding: int}
      */
-    public function byGuest(Booking $booking): array
+    public function byGuest(Booking $booking, string $reason = 'Checked out by the guest from the guest portal'): array
     {
         if ($booking->status !== BookingStatus::CheckedIn) {
             throw new InvalidArgumentException('This stay is not checked in.');
@@ -80,7 +80,7 @@ class CheckOut
             throw new InvalidArgumentException('A payment is still being checked. Please see reception to check out.');
         }
 
-        return $this->complete($booking, 'Checked out by the guest from the guest portal', null);
+        return $this->complete($booking, $reason, null);
     }
 
     /**

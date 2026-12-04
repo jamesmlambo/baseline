@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\Staff\DeviceController as StaffDeviceController;
 use App\Http\Controllers\Api\Staff\MessageController as StaffMessageController;
 use App\Http\Controllers\Api\Staff\MyDayController;
 use App\Http\Controllers\Api\Staff\TaskController as StaffTaskController;
+use App\Http\Controllers\Api\Tv\CheckoutController as TvCheckoutController;
+use App\Http\Controllers\Api\Tv\FoodController as TvFoodController;
 use App\Http\Controllers\Api\Tv\GuestServicesController;
 use App\Http\Controllers\Api\Tv\HomeController;
 use App\Http\Controllers\Api\Tv\InfoController;
@@ -36,6 +38,11 @@ Route::prefix('tv/v1')->name('api.tv.')->group(function (): void {
         Route::get('/news', NewsController::class)->name('news');
         Route::get('/stay', [StayController::class, 'show'])->name('stay');
         Route::post('/stay', [StayController::class, 'act'])->middleware('throttle:tv-guest-action')->name('stay.act');
+        // TV-12: room-service menu and orders; TV-14/15: checkout and feedback.
+        Route::get('/food', [TvFoodController::class, 'show'])->name('food');
+        Route::post('/food', [TvFoodController::class, 'store'])->middleware('throttle:tv-guest-action')->name('food.store');
+        Route::get('/checkout', [TvCheckoutController::class, 'show'])->name('checkout');
+        Route::post('/checkout', [TvCheckoutController::class, 'store'])->middleware('throttle:tv-guest-action')->name('checkout.store');
         Route::get('/requests', [GuestServicesController::class, 'requests'])->name('requests');
         Route::post('/requests', [GuestServicesController::class, 'storeRequest'])->middleware('throttle:tv-guest-action')->name('requests.store');
         Route::get('/messages', [GuestServicesController::class, 'messages'])->name('messages');

@@ -123,6 +123,11 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 - **Home data:** `TvHome::payload` resolves the stay live with `PortalAccess::activeStayForRoom` for the device's own room; no stay data is stored on the device row. Settings live in `Setting` group `tv` (`TvSettings`), hidden from the generic settings list.
 - **Routing:** `routes/api.php` (registered in `bootstrap/app.php`), prefix `api/tv/v1`, rate limiters `tv-pairing`, `tv-pairing-status`, `tv-device` in `AppServiceProvider`.
 
+## Smart TV food and checkout (TV-12, TV-14, TV-15)
+
+- **`TvFood`** builds the menu from `MenuItem` and `MenuCategoryRule::closedAmong`, and places orders through `GuestRequests::orderMeal` with an `$origin` (source tv, device) so the kitchen, invoicing and the portal share one path. Idempotency keys are `tv-{device}-{key}`, with a unique-violation fallback.
+- **`TvCheckout`** reads the mode from `TvSettings::checkoutModeFor($booking)` (`bookings.tv_checkout_mode` overrides the setting; `TvCheckoutMode` enum). It locks the booking row, then either calls `CheckOut::byGuest` (automatic, no blockers) or opens one `GuestRequest` of type Checkout. Answers are cached per device and key for a day, so a replay returns the first answer. Blockers: balance owed, payment pending verification, open meal request.
+- Both refuse with 409 `no_stay` unless the TV sends the current `stay_key`; POSTs use the `tv-guest-action` rate limiter.
 ## Staff sound alerts (NOTIF-01)
 
 `App\Livewire\StaffAlertCentre` is rendered at the end of every admin and staff page (`BODY_END` hook) and polls `check()` every 15 s with `keep-alive`. `App\Services\Notifications\StaffAlerts::snapshot()` returns, per alert kind the user's roles allow, the ids of records that currently need attention; the component keeps the last snapshot and alerts for new ids (no table, nothing stored). It shows a Filament notification and dispatches a browser event `lodge-alert` with one sound (the most important). The sound engine (`resources/views/filament/partials/alert-sounds.blade.php`, `HEAD_END` hook) makes the sounds with Web Audio and keeps per-device settings in localStorage; `sound-switch.blade.php` (`USER_MENU_BEFORE`) is the speaker button.

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\SmartTv;
 
+use App\Enums\TvCheckoutMode;
 use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
+use App\Models\Booking;
 use App\Models\Room;
 use App\Models\Setting;
 use App\Models\User;
@@ -48,6 +50,20 @@ final class TvSettings
 
     public const DEMO_MESSAGE_PRESETS = ['Please call my room', 'Can someone come to my room?', 'Thank you', 'I need a taxi'];
 
+    /** TV-14: reception-approved (default) or automatic checkout from the TV. */
+    public const CHECKOUT_MODE = 'tv.checkout_mode';
+
+    public const FAREWELL_TEXT = 'tv.farewell_text';
+
+    public const FAREWELL_SECONDS = 'tv.farewell_seconds';
+
+    /** The guest portal's own goodbye line, until an admin sets another. */
+    public const DEFAULT_FAREWELL = 'Thank you for staying with us — safe travels!';
+
+    public const MIN_FAREWELL_SECONDS = 5;
+
+    public const MAX_FAREWELL_SECONDS = 120;
+
     public const MIN_POLL_SECONDS = 15;
 
     public const MAX_POLL_SECONDS = 60;
@@ -83,6 +99,33 @@ final class TvSettings
         $stored = Setting::get(self::BACKGROUND_PHOTOS);
 
         return is_array($stored) ? array_values(array_filter($stored, fn (mixed $path): bool => is_string($path) && $path !== '')) : [];
+    }
+
+    public function checkoutMode(): TvCheckoutMode
+    {
+        return TvCheckoutMode::tryFrom((string) Setting::get(self::CHECKOUT_MODE)) ?? TvCheckoutMode::Reception;
+    }
+
+    /**
+     * TV-14: the stay's own choice when reception set one on the booking, otherwise the setting.
+     */
+    public function checkoutModeFor(Booking $stay): TvCheckoutMode
+    {
+        return $stay->tv_checkout_mode ?? $this->checkoutMode();
+    }
+
+    public function farewellText(): string
+    {
+        $stored = Setting::get(self::FAREWELL_TEXT);
+
+        return is_string($stored) && trim($stored) !== '' ? trim($stored) : self::DEFAULT_FAREWELL;
+    }
+
+    public function farewellSeconds(): int
+    {
+        $stored = Setting::get(self::FAREWELL_SECONDS);
+
+        return is_numeric($stored) ? max(self::MIN_FAREWELL_SECONDS, min(self::MAX_FAREWELL_SECONDS, (int) $stored)) : 20;
     }
 
     public function pollSeconds(): int
@@ -191,7 +234,7 @@ final class TvSettings
     }
 
     /**
-     * @param  array{greeting_style: string, tiles: list<string>, background_photos: list<string>, poll_seconds: int, entertainment_apps?: list<array{label: string, package: string}>, entertainment_off_rooms?: list<int>, request_notes?: list<string>, message_presets?: list<string>}  $values
+     * @param  array{greeting_style: string, tiles: list<string>, background_photos: list<string>, poll_seconds: int, entertainment_apps?: list<array{label: string, package: string}>, entertainment_off_rooms?: list<int>, request_notes?: list<string>, message_presets?: list<string>, checkout_mode?: string, farewell_text?: string, farewell_seconds?: int}  $values
      */
     public function save(array $values): void
     {
@@ -212,6 +255,18 @@ final class TvSettings
             if (array_key_exists($field, $values)) {
                 $this->put($key, $label, array_values(array_unique(array_filter(array_map(fn (string $phrase): string => mb_substr(trim($phrase), 0, 80), $values[$field])))), 'list');
             }
+        }
+
+        if (array_key_exists('checkout_mode', $values)) {
+            $this->put(self::CHECKOUT_MODE, 'TV checkout', TvCheckoutMode::from($values['checkout_mode'])->value, 'string');
+        }
+
+        if (array_key_exists('farewell_text', $values)) {
+            $this->put(self::FAREWELL_TEXT, 'TV farewell message', mb_substr(trim((string) $values['farewell_text']), 0, 200), 'string');
+        }
+
+        if (array_key_exists('farewell_seconds', $values)) {
+            $this->put(self::FAREWELL_SECONDS, 'TV farewell shows for (seconds)', max(self::MIN_FAREWELL_SECONDS, min(self::MAX_FAREWELL_SECONDS, (int) $values['farewell_seconds'])), 'integer');
         }
 
         if (array_key_exists('entertainment_off_rooms', $values)) {

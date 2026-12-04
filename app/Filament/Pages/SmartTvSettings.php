@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Enums\StaffRole;
+use App\Enums\TvCheckoutMode;
 use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
 use App\Filament\Resources\TvDevices\TvDeviceResource;
@@ -16,6 +17,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -67,6 +69,9 @@ class SmartTvSettings extends Page
             'request_notes' => $settings->requestNotes(),
             'message_presets' => $settings->messagePresets(),
             'wifi_networks' => app(TvInfo::class)->wifiNetworks(),
+            'checkout_mode' => $settings->checkoutMode()->value,
+            'farewell_text' => $settings->farewellText(),
+            'farewell_seconds' => $settings->farewellSeconds(),
         ]);
     }
 
@@ -110,6 +115,14 @@ class SmartTvSettings extends Page
             Section::make('Requests and messages')->description('What guests ask for is set in Smart TV → Request menu. These are the ready-made phrases they can pick with the remote. The starting phrases are DEMO.')->schema([
                 TagsInput::make('request_notes')->label('Notes a guest can add to a request')->placeholder('Add a note')->nestedRecursiveRules(['max:80']),
                 TagsInput::make('message_presets')->label('Ready-made messages to reception')->placeholder('Add a message')->nestedRecursiveRules(['max:80']),
+            ])->columns(2),
+            Section::make('Check out')->description('TV-14: how guests check out from the room TV. Reception can change this for one stay on the booking (Front desk → TV checkout).')->schema([
+                Select::make('checkout_mode')->label('Checking out on the TV')->options(TvCheckoutMode::options())->required()->native(false)
+                    ->helperText('Either way, the TV never checks out a stay that owes money, has a payment being checked or a food order still open: reception is asked instead.'),
+                TextInput::make('farewell_seconds')->label('Goodbye screen shows for (seconds)')->integer()->required()
+                    ->minValue(TvSettings::MIN_FAREWELL_SECONDS)->maxValue(TvSettings::MAX_FAREWELL_SECONDS),
+                Textarea::make('farewell_text')->label('Goodbye message')->rows(2)->maxLength(200)->columnSpanFull()
+                    ->helperText('Shown on the TV after checkout, over the background photos.'),
             ])->columns(2),
             Section::make('Guest Wi-Fi')
                 ->description(fn (): string => 'Shown on the TV Wi-Fi screen with a QR code that phones scan to join, and on the guest portal. '
@@ -159,6 +172,9 @@ class SmartTvSettings extends Page
             'entertainment_off_rooms' => array_values(array_map('intval', (array) ($data['entertainment_off_rooms'] ?? []))),
             'request_notes' => array_values(array_map('strval', (array) ($data['request_notes'] ?? []))),
             'message_presets' => array_values(array_map('strval', (array) ($data['message_presets'] ?? []))),
+            'checkout_mode' => (string) $data['checkout_mode'],
+            'farewell_text' => (string) ($data['farewell_text'] ?? ''),
+            'farewell_seconds' => (int) $data['farewell_seconds'],
         ]);
 
         app(TvInfo::class)->saveWifi(
