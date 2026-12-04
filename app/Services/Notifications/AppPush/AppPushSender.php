@@ -7,8 +7,8 @@ namespace App\Services\Notifications\AppPush;
 use App\Models\StaffDevice;
 
 /**
- * MP-04: push to the staff phone app (Android and iOS, e.g. through Firebase Cloud Messaging). Only the log
- * driver exists until a live provider is approved (no live integrations); see PENDING_DECISIONS.
+ * MP-04: push to the staff phone app (Android and iOS). `FcmAppPushSender` (Firebase, approved 4 Dec 2026, PEND-19)
+ * when a service-account key is configured, otherwise `LogAppPushSender`.
  */
 interface AppPushSender
 {

@@ -42,4 +42,12 @@ return [
         'subject' => env('VAPID_SUBJECT', env('APP_URL')),
     ],
 
+    // MP-04, PEND-19: Firebase Cloud Messaging for the staff phone app. The service-account key stays out of every
+    // repo: a file path on the laptop, or the whole JSON base64-encoded in a Cloud secret. Unset = log driver.
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'credentials_path' => env('FCM_CREDENTIALS_PATH'),
+        'credentials_base64' => env('FCM_CREDENTIALS_BASE64'),
+    ],
+
 ];

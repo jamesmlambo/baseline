@@ -29,3 +29,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# MP-04: Firebase service-account keys must never be committed
+*firebase-adminsdk*.json
+/firebase*.json

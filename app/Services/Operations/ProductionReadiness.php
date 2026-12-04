@@ -6,6 +6,7 @@ namespace App\Services\Operations;
 
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Notifications\AppPush\AppPushSender;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -49,7 +50,10 @@ class ProductionReadiness
         $add('SMS', config('messaging.sms') === 'log' ? 'fail' : 'ok', 'SMS driver: '.config('messaging.sms').'. With "log" no guest receives codes or messages.');
         $add('WhatsApp', config('messaging.whatsapp') === 'log' ? 'warn' : 'ok', 'WhatsApp driver: '.config('messaging.whatsapp').'.');
         $add('Email', in_array(config('mail.default'), ['log', 'array'], true) ? 'fail' : 'ok', 'Mailer: '.config('mail.default').'.');
-        $add('Web push', 'warn', 'Log driver only until a push provider is approved; daily reports still go by email.');
+        $webPush = filled(config('services.webpush.public_key')) && filled(config('services.webpush.private_key'));
+        $add('Web push', $webPush ? 'ok' : 'warn', $webPush ? 'Browser push keys are set.' : 'No browser push keys (php artisan push:keys); alerts are only logged. Daily reports still go by email.');
+        $appPush = app(AppPushSender::class)->isLive();
+        $add('Staff app push', $appPush ? 'ok' : 'warn', $appPush ? 'Firebase is set up for the staff phone app.' : 'No Firebase key (FCM_CREDENTIALS_BASE64 or FCM_CREDENTIALS_PATH); app pushes are only logged.');
         $add('Channel manager', 'warn', 'Not connected (PEND-07/08). Channel bookings must be entered by hand or blocked via iCal.');
         $add('Virus scanning', 'warn', 'No scanner connected; uploads are marked "not scanned" (SEC-08).');
 
