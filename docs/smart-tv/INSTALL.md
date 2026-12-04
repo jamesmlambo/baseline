@@ -125,6 +125,7 @@ So `set-home-activity` and the Home role both "succeed" but change nothing. Swit
 | Home button | Stays on our screen. **Works.** |
 | Restart | Opens Lodge@Nyala. **Works.** |
 | Full power cycle (plug pulled) | Opens Lodge@Nyala and rejoins the Wi-Fi by itself. **Works.** |
+| App update (`adb install -r`) | Our screen comes straight back. **Works.** |
 
 ```powershell
 & $adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
@@ -142,7 +143,7 @@ Nothing is uninstalled; accounts and firmware are untouched. The Google TV home 
 
 Android's own fallback Home stays, and network ADB stays on. If our app ever breaks, the box may show a blank screen until the rollback is run (or a corrected app is installed) from a laptop on the same network.
 
-**Installing more apps on a box set up like this:** the Google TV home and its app list are gone, but the Play Store still works. Open it from a laptop, then install the app on the TV with the remote and add its package name under Smart TV → TV settings → Entertainment:
+**Installing more apps on a box set up like this:** the Google TV home and its app list are gone, but the Play Store still works. On the TV: open maintenance (hold OK on the lodge name, type the PIN) → **Open the Play Store**, install the app, press Home to come back. Then add its package name under Smart TV → TV settings → Entertainment. From a laptop instead:
 
 ```powershell
 & $adb shell am start -a android.intent.action.VIEW -d "market://details?id=com.spotify.tv.android"
