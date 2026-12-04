@@ -12,7 +12,9 @@ use App\Http\Resources\Staff\V1\TaskResource;
 use App\Models\Task;
 use App\Services\Housekeeping\MyTasks;
 use App\Services\Housekeeping\TaskManager;
+use App\Services\Staff\StaffSync;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,18 +26,40 @@ use Illuminate\Validation\Rule;
  */
 class TaskController extends Controller
 {
-    public function index(Request $request, MyTasks $tasks): JsonResponse
+    /**
+     * MP-05: with `?since=` (the `next_since` from the last sync) the answer is every task of theirs changed since
+     * then, whatever its list, plus the ids that left their list. Without it, one list in full.
+     */
+    public function index(Request $request, MyTasks $tasks, StaffSync $sync): JsonResponse
     {
-        $tab = $request->validate(['list' => ['sometimes', Rule::in(MyTasks::TABS)]])['list'] ?? 'today';
+        $input = $request->validate([
+            'list' => ['sometimes', Rule::in(MyTasks::TABS)],
+            'since' => ['sometimes', 'date'],
+        ]);
+
+        if (isset($input['since'])) {
+            $tasks->prepareToday($request->user());
+            $changes = $sync->tasksSince($request->user(), CarbonImmutable::parse($input['since']));
+
+            return new JsonResponse([
+                'tasks' => TaskResource::collection($changes['tasks'])->resolve($request),
+                'removed' => $changes['removed'],
+                'next_since' => $changes['next_since'],
+                'more' => $changes['more'],
+            ]);
+        }
+
+        $tab = $input['list'] ?? 'today';
 
         if ($tab === 'today') {
             $tasks->prepareToday($request->user());
         }
 
-        $query = $tasks->query($request->user(), $tab)->with('room');
+        $query = $tasks->query($request->user(), $tab)->with(['room', 'asset']);
+        $nextSince = StaffSync::stamp(CarbonImmutable::now());
         $list = $tab === 'done' ? $query->limit(50)->get() : $query->orderByRaw('due_at asc nulls last')->orderBy('id')->get();
 
-        return new JsonResponse(['list' => $tab, 'tasks' => TaskResource::collection($list)->resolve($request)]);
+        return new JsonResponse(['list' => $tab, 'tasks' => TaskResource::collection($list)->resolve($request), 'next_since' => $nextSince]);
     }
 
     public function show(Request $request, Task $task): JsonResponse
@@ -47,16 +71,28 @@ class TaskController extends Controller
 
     public function start(Request $request, Task $task, TaskManager $manager): JsonResponse
     {
+        if ($conflict = $this->conflict($request, $task)) {
+            return $conflict;
+        }
+
         return $this->task($request, $manager->start($task, $request->user()));
     }
 
     public function progress(TaskProgressRequest $request, Task $task, TaskManager $manager): JsonResponse
     {
+        if ($conflict = $this->conflict($request, $task)) {
+            return $conflict;
+        }
+
         return $this->task($request, $manager->setProgress($task, TaskStatus::from($request->input('status')), $request->user(), $request->input('note')));
     }
 
     public function alreadyDone(Request $request, Task $task, TaskManager $manager): JsonResponse
     {
+        if ($conflict = $this->conflict($request, $task)) {
+            return $conflict;
+        }
+
         $note = $request->validate(['note' => ['nullable', 'string', 'max:1000']])['note'] ?? null;
 
         return $this->task($request, $manager->markAlreadyDone($task, $request->user(), $note));
@@ -64,6 +100,10 @@ class TaskController extends Controller
 
     public function complete(CompleteTaskRequest $request, Task $task, TaskManager $manager): JsonResponse
     {
+        if ($conflict = $this->conflict($request, $task)) {
+            return $conflict;
+        }
+
         $cost = $request->filled('cost_cents') ? Money::cents((int) $request->input('cost_cents')) : null;
 
         return $this->task($request, $manager->complete(
@@ -76,6 +116,27 @@ class TaskController extends Controller
             $request->input('supplier'),
             array_values((array) $request->input('problems', [])),
         ));
+    }
+
+    /**
+     * MP-05: an app that sends If-Match with the task's `version` is told when the task changed since it loaded it
+     * (for example reassigned or already finished elsewhere), with the current copy, instead of acting on old data.
+     */
+    private function conflict(Request $request, Task $task): ?JsonResponse
+    {
+        $expected = $request->header('If-Match');
+
+        if ($expected === null || trim($expected, ' "') === StaffSync::version($task)) {
+            return null;
+        }
+
+        Gate::authorize('view', $task);
+
+        return new JsonResponse([
+            'error' => 'conflict',
+            'message' => 'This task changed since you loaded it. Check it and try again.',
+            'task' => TaskResource::make($task->load('room'))->resolve($request),
+        ], 409);
     }
 
     private function task(Request $request, Task $task): JsonResponse

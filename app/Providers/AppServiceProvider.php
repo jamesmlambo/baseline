@@ -57,6 +57,7 @@ use App\Services\Notifications\StaffRealtime;
 use App\Services\Notifications\WebPushNotifier;
 use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
+use App\Services\Staff\StaffSync;
 use App\Support\TableColumnDefaults;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -172,6 +173,9 @@ class AppServiceProvider extends ServiceProvider
         // MP-03: live "fetch again" signals for the staff apps.
         $this->app->scoped(StaffRealtime::class);
         Task::saved(fn (Task $task) => app(StaffRealtime::class)->taskSaved($task));
+        // MP-05: tombstones for the apps' offline copies.
+        Task::saved(fn (Task $task) => app(StaffSync::class)->taskSaved($task));
+        Task::deleted(fn (Task $task) => app(StaffSync::class)->taskDeleted($task));
         StaffMessage::created(fn (StaffMessage $message) => app(StaffRealtime::class)->messageCreated($message));
 
         Event::listen(RoleAttachedEvent::class, function (RoleAttachedEvent $event): void {

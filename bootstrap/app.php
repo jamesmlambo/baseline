@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\StaffSyncRefused;
 use App\Http\Middleware\CaptureCampaign;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\AccessDeniedLogger;
@@ -50,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AccessDeniedLogger::handle($exception, $request);
 
             return match (true) {
+                $exception instanceof StaffSyncRefused => response()->json(['error' => $exception->error, 'message' => $exception->getMessage()], $exception->status),
                 $exception instanceof InvalidArgumentException => response()->json(['error' => 'refused', 'message' => $exception->getMessage()], 422),
                 $exception instanceof HttpExceptionInterface && $exception->getStatusCode() === 403 => response()->json(['error' => 'forbidden', 'message' => $exception->getMessage() ?: 'You cannot do that.'], 403),
                 $exception instanceof HttpExceptionInterface && $exception->getStatusCode() === 404 => response()->json(['error' => 'not_found', 'message' => 'Not found.'], 404),

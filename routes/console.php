@@ -7,7 +7,9 @@ use App\Actions\Housekeeping\GenerateDeepCleans;
 use App\Actions\Housekeeping\RunMaintenanceSchedules;
 use App\Actions\Messaging\RunMessageAutomations;
 use App\Actions\Portal\EscalateGuestRequests;
+use App\Models\ApiIdempotencyKey;
 use App\Models\Mailbox;
+use App\Models\StaffSyncRemoval;
 use App\Services\Channels\ChannelSync;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MailListener;
@@ -107,6 +109,9 @@ Schedule::command('backup:run --only-db')->cron('0 */4 * * *')->timezone('Africa
 Schedule::command('backup:run')->dailyAt('01:30')->timezone('Africa/Johannesburg')->withoutOverlapping()->onOneServer();
 Schedule::command('backup:clean')->dailyAt('03:00')->timezone('Africa/Johannesburg')->onOneServer();
 Schedule::command('backup:monitor')->dailyAt('07:00')->timezone('Africa/Johannesburg')->onOneServer();
+
+// MP-05: staff app retry answers (48 h) and sync tombstones (30 days).
+Schedule::command('model:prune', ['--model' => [ApiIdempotencyKey::class, StaffSyncRemoval::class]])->dailyAt('03:30')->timezone('Africa/Johannesburg')->onOneServer();
 
 Artisan::command('app:production-check', function (ProductionReadiness $readiness): int {
     $results = $readiness->check();

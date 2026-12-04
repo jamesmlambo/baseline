@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\Staff\V1;
 
 use App\Models\Task;
+use App\Services\Staff\StaffSync;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -40,6 +41,8 @@ class TaskResource extends JsonResource
             'housekeeping' => $this->type->isHousekeeping(),
             'can_work' => $user !== null && $user->can('work', $this->resource),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            // MP-05: send back as If-Match when changing the task; a newer server copy gives 409 conflict.
+            'version' => StaffSync::version($this->resource),
         ];
     }
 }

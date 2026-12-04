@@ -12,6 +12,8 @@ use App\Models\StaffMessage;
 use App\Models\User;
 use App\Policies\StaffMessagePolicy;
 use App\Services\Messaging\StaffMessages;
+use App\Services\Staff\StaffSync;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,16 +49,31 @@ class MessageController extends Controller
     /**
      * Reading the conversation marks what the other person sent as read, as on the web.
      */
-    public function thread(Request $request, User $person): JsonResponse
+    public function thread(Request $request, User $person, StaffSync $sync): JsonResponse
     {
         $this->allowed($request);
         $this->reachable($request, $person);
+        $since = $request->validate(['since' => ['sometimes', 'date']])['since'] ?? null;
 
         $this->messages->markRead($request->user(), $person);
+
+        if ($since !== null) {
+            $changes = $sync->messagesSince($request->user(), $person, CarbonImmutable::parse($since));
+
+            return new JsonResponse([
+                'person' => StaffPersonResource::make($person)->resolve($request),
+                'messages' => StaffMessageResource::collection($changes['messages'])->resolve($request),
+                'next_since' => $changes['next_since'],
+                'more' => $changes['more'],
+            ]);
+        }
+
+        $nextSince = StaffSync::stamp(CarbonImmutable::now());
 
         return new JsonResponse([
             'person' => StaffPersonResource::make($person)->resolve($request),
             'messages' => StaffMessageResource::collection($this->messages->thread($request->user(), $person))->resolve($request),
+            'next_since' => $nextSince,
         ]);
     }
 

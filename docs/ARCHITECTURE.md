@@ -160,6 +160,13 @@ The Smart TV app (Android, separate repo `C:\Projects\lodge-nyala-tv`) is a remo
 - **Tokens:** set at sign-in (`device.push_token`) or with `PATCH /devices/current` (`UpdateStaffDevice`); either starts the person's alert snapshot so the first push is only for new things. Tokens are encrypted and hidden, and cleared on sign-out or revoke.
 - **Live provider:** FCM (Android and iOS through APNs) needs a Firebase project, a service-account key kept only in server env/Secrets Manager, and possibly a new dependency, so it waits for approval (PENDING_DECISIONS PEND-19).
 
+## Offline sync and safe retries for the staff apps (MP-05, 4 Dec 2026)
+
+- **Idempotent writes:** `IdempotentRequests` runs on every authenticated staff route. A POST/PATCH/PUT/DELETE with `Idempotency-Key` (8–100 of `A-Za-z0-9_-`, a UUID made once per action, also for actions queued offline) is reserved in `api_idempotency_keys` (unique per user and key) before it runs. Only 2xx answers are kept and replayed (`Idempotent-Replayed: true`); other answers free the key. The request fingerprint covers method, path, fields and uploaded file contents; a different request with a used key gets 422 `idempotency_key_reused`, a retry during the first gets 409 `in_progress`. Kept 48 hours. Without the header nothing changes (web and older clients). The key also serves as the client id for records made offline, so no separate client UUID column was needed.
+- **Delta lists:** `GET /tasks?since=` and `GET /messages/{person}?since=`. Every list answer carries `next_since` (UTC, microseconds, taken before the query). Matching is `updated_at >= since`, so records sharing the exact time are never missed; apps merge by id. Pages of 500 with `more: true` and a `next_since` at the last record. `since` is moved into the app's zone before the query, because the database compares times without a zone.
+- **Tombstones:** `staff_sync_removals` gets a row when a task leaves someone's list (reassigned or deleted, from the Task model events, so every client is covered); the row is cleared if the task comes back to them. Kept 30 days; an older `since` gets 410 `full_sync_needed`. Pruned with `model:prune` daily at 03:30.
+- **Conflicts:** tasks carry `version` (last change to the microsecond). `If-Match: <version>` on start, progress, already-done or complete returns 409 `conflict` with the current task when it changed meanwhile; the server copy wins and the person decides again. The copy is only shown to someone allowed to view the task. Messages are append-only and need no conflict check.
+
 ## Multi-platform audit and plan (owner brief, 4 Dec 2026)
 
 Target clients: web admin and reception (Filament, today), a native Android/iOS staff app, a Windows desktop app, and Android TV room apps (started). The Laravel app stays the one place for business rules; every client talks to it through versioned JSON APIs. The full mobile and desktop apps are **not** being built yet.
@@ -193,7 +200,7 @@ Target clients: web admin and reception (Filament, today), a native Android/iOS 
 2. **First staff endpoints** (done 4 Dec 2026, MP-02) for what a phone needs first: my tasks (list, start, done), staff messages, my day, alerts snapshot. Each reuses the Action the staff panel already uses.
 3. **Real time for apps** (done 4 Dec 2026, MP-03): token broadcasting auth and the first broadcast events.
 4. **Native push** (done 4 Dec 2026, MP-04): app channel behind `PushNotifier`, log driver until a live provider is approved.
-5. **Sync conventions:** delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
+5. **Sync conventions** (done 4 Dec 2026, MP-05): delta lists, tombstones, idempotency middleware, conflict responses, on the endpoints from step 2.
 
 Reception and admin stay on the web (Filament). A Windows desktop app would use the staff API; whether it is native or a wrapped web app is decided later.
 
