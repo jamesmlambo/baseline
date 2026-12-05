@@ -11,11 +11,14 @@ use App\Http\Resources\Staff\V1\StaffPersonResource;
 use App\Models\StaffMessage;
 use App\Models\User;
 use App\Policies\StaffMessagePolicy;
+use App\Services\Messaging\StaffMessageAttachments;
 use App\Services\Messaging\StaffMessages;
 use App\Services\Staff\StaffSync;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * MP-02, MSG-07: private staff messages in the apps, through the same StaffMessages service as the web page.
@@ -85,6 +88,16 @@ class MessageController extends Controller
         $message = $this->messages->send($request->user(), $person, (string) $request->input('body', ''), array_values((array) $request->file('attachments', [])));
 
         return new JsonResponse(['message' => StaffMessageResource::make($message)->resolve($request)], 201);
+    }
+
+    /**
+     * The same rule as the website: only the message's sender and recipient may open its attachment.
+     */
+    public function attachment(Request $request, StaffMessage $message, Media $media, StaffMessageAttachments $attachments): StreamedResponse
+    {
+        $this->allowed($request);
+
+        return $attachments->respond($request->user(), $message, $media, $request->boolean('download'));
     }
 
     private function allowed(Request $request): void

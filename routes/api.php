@@ -84,5 +84,7 @@ Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
         Route::get('/messages/people', [StaffMessageController::class, 'people'])->name('messages.people');
         Route::get('/messages/{person}', [StaffMessageController::class, 'thread'])->whereNumber('person')->name('messages.thread');
         Route::post('/messages/{person}', [StaffMessageController::class, 'send'])->whereNumber('person')->middleware('throttle:staff-send')->name('messages.send');
+        // MSG-07: a picture or PDF sent in a message, for its sender and recipient only.
+        Route::get('/messages/{message}/attachments/{media}', [StaffMessageController::class, 'attachment'])->whereNumber(['message', 'media'])->name('messages.attachment');
     });
 });

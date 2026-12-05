@@ -32,6 +32,8 @@ class StaffMessageResource extends JsonResource
                 'name' => $media->file_name,
                 'type' => $media->mime_type,
                 'size' => $media->size,
+                'image' => str_starts_with((string) $media->mime_type, 'image/'),
+                'url' => route('api.staff.messages.attachment', ['message' => $this->id, 'media' => $media->id]),
             ])->values()->all(),
         ];
     }

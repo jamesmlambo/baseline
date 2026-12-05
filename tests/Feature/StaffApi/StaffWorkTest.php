@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\Housekeeping\TaskManager;
 use App\Services\Messaging\StaffMessages;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2027-06-10 09:00', 'Africa/Johannesburg'));
@@ -118,6 +120,36 @@ it('MP-02 MSG-07 lists every conversation with each person\'s role when there is
         ->assertJsonPath('conversations.0.person.id', $colleague->id)
         ->assertJsonPath('conversations.1.person.id', $manager->id)
         ->assertJsonPath('conversations.1.person.role', StaffMessages::roleLabel($manager));
+});
+
+it('MP-02 MSG-07 opens a picture sent in a message for its sender and recipient only', function (): void {
+    Storage::fake(config('filesystems.default'));
+    $worker = staffUser(StaffRole::MaintenanceWorker);
+    $manager = staffUser(StaffRole::Manager);
+    $outsider = staffUser(StaffRole::HousekeepingWorker);
+    $message = app(StaffMessages::class)->send($manager, $worker, '', [UploadedFile::fake()->image('broken tap.jpg')]);
+    $media = $message->getFirstMedia('attachments');
+    $url = route('api.staff.messages.attachment', ['message' => $message->id, 'media' => $media->id]);
+    $other = app(StaffMessages::class)->send($manager, $worker, 'Another one');
+    $workerApp = workApp($worker);
+    $outsiderApp = workApp($outsider);
+
+    // First, before anyone else's request: someone who is not in the conversation is refused.
+    $this->getJson($url, $outsiderApp)->assertForbidden();
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson(route('api.staff.messages.thread', $manager), $workerApp)->assertOk()
+        ->assertJsonPath('messages.0.attachments.0.image', true)
+        ->assertJsonPath('messages.0.attachments.0.url', $url);
+
+    $this->app['auth']->forgetGuards();
+    $this->get($url, $workerApp)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson($url, $outsiderApp)->assertForbidden();
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson(route('api.staff.messages.attachment', ['message' => $other->id, 'media' => $media->id]), $workerApp)->assertNotFound();
 });
 
 it('MP-02 DASH-01 NOTIF-01 gives the day card and new alerts once per device, starting quietly', function (): void {
