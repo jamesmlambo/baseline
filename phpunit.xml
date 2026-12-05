@@ -35,6 +35,8 @@
         <env name="AI_DRIVER" value="fake"/>
         <env name="VAPID_PUBLIC_KEY" value=""/>
         <env name="VAPID_PRIVATE_KEY" value=""/>
+        <env name="FCM_CREDENTIALS_BASE64" value=""/>
+        <env name="FCM_CREDENTIALS_PATH" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

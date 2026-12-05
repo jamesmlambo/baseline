@@ -104,6 +104,22 @@ it('MP-02 MSG-07 sends a private message, shows it unread to the other person an
     $this->getJson(route('api.staff.messages.thread', User::factory()->create()), $workerApp)->assertNotFound();
 });
 
+it('MP-02 MSG-07 lists every conversation with each person\'s role when there is more than one', function (): void {
+    $worker = staffUser(StaffRole::MaintenanceWorker);
+    $manager = staffUser(StaffRole::Manager);
+    $colleague = staffUser(StaffRole::HousekeepingWorker);
+    $messages = app(StaffMessages::class);
+    $messages->send($manager, $worker, 'Pool pump first, please');
+    $messages->send($colleague, $worker, 'Room 4 tap is dripping');
+
+    $this->getJson(route('api.staff.messages.index'), workApp($worker))->assertOk()
+        ->assertJsonPath('unread', 2)
+        ->assertJsonCount(2, 'conversations')
+        ->assertJsonPath('conversations.0.person.id', $colleague->id)
+        ->assertJsonPath('conversations.1.person.id', $manager->id)
+        ->assertJsonPath('conversations.1.person.role', StaffMessages::roleLabel($manager));
+});
+
 it('MP-02 DASH-01 NOTIF-01 gives the day card and new alerts once per device, starting quietly', function (): void {
     $worker = staffUser(StaffRole::MaintenanceWorker);
     $app = workApp($worker);

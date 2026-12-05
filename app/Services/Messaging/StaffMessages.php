@@ -118,7 +118,7 @@ class StaffMessages
      */
     public function conversationsFor(User $user): Collection
     {
-        $messages = StaffMessage::query()->involving($user->id)->latest('id')->with(['sender', 'recipient', 'media'])->get();
+        $messages = StaffMessage::query()->involving($user->id)->latest('id')->with(['sender.roles', 'sender.employee', 'recipient.roles', 'recipient.employee', 'media'])->get();
 
         return $messages
             ->groupBy(fn (StaffMessage $message): int => $message->sender_id === $user->id ? $message->recipient_id : $message->sender_id)
