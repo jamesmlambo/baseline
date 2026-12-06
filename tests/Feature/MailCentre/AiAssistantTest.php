@@ -286,6 +286,40 @@ it('MAIL-06 works out the departure from a length of stay, so the draft can stil
         ->and(app(MailAssistant::class)->pickDetails($this->conversation, $manager))->toMatchArray(['arrival' => '2026-12-29', 'departure' => null]);
 });
 
+it('MAIL-06 reads dates without a year as the next time they come, including a stay over New Year', function (string $arrival, string $departure, string $expectedArrival, ?string $expectedDeparture): void {
+    switchAiOn();
+    FakeAssistant::reply(json_encode(['arrival' => $arrival, 'departure' => $departure, 'nights' => null, 'adults' => 2, 'children' => null, 'room_wishes' => null, 'booking_reference' => null, 'invoice_number' => null]));
+
+    expect(app(MailAssistant::class)->pickDetails($this->conversation, staffUser(StaffRole::Manager)))
+        ->toMatchArray(['arrival' => $expectedArrival, 'departure' => $expectedDeparture]);
+})->with([
+    'over New Year with one year' => ['2026-12-28', '2026-01-02', '2026-12-28', '2027-01-02'],
+    'January read as this year' => ['2026-01-03', '2026-01-05', '2027-01-03', '2027-01-05'],
+    'just gone, left for staff to check' => ['2026-11-25', '2026-11-27', '2026-11-25', '2026-11-27'],
+    'departure before arrival in the same month' => ['2026-12-20', '2026-12-18', '2026-12-20', null],
+]);
+
+it('MAIL-06 tells the AI today\'s weekday and to use the guest\'s latest dates', function (): void {
+    switchAiOn();
+    FakeAssistant::reply(NO_DETAILS);
+
+    app(MailAssistant::class)->pickDetails($this->conversation, staffUser(StaffRole::Manager));
+
+    expect(FakeAssistant::prompts()[0]->task)->toContain('Today is Thursday 3 December 2026 (2026-12-03)')
+        ->and(FakeAssistant::prompts()[0]->task)->toContain('use the latest');
+});
+
+it('MAIL-06 tells the draft to ask how many people when the guest did not say', function (): void {
+    switchAiOn();
+    financeRoomType();
+    FakeAssistant::reply('{"arrival":"2026-12-12","departure":"2026-12-14","nights":null,"adults":null,"children":null,"room_wishes":null,"booking_reference":null,"invoice_number":null}');
+    FakeAssistant::reply("Dear Thandi,\n\nKind regards");
+
+    app(MailAssistant::class)->draftReply($this->conversation, staffUser(StaffRole::Manager));
+
+    expect(FakeAssistant::prompts()[1]->task)->toContain('the guest did not say how many people');
+});
+
 it('MAIL-06 sorts new emails by itself only when the Administrator turned that on', function (): void {
     switchAiOn();
     FakeAssistant::reply('{"category":"payment","urgent":false,"template":null}');

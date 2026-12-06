@@ -217,3 +217,7 @@ Every new feature puts its rules in an Action or Service, its access in a policy
 ## Panel look (WEB-01, 6 Dec 2026)
 
 Both Filament panels load one theme, `resources/css/filament/admin/theme.css`. Its colours, lines, radii and shadows are `--lodge-*` custom properties with dark-mode values, so a change there restyles both panels. Reusable classes for custom widgets and pages are `lodge-card`, `lodge-hero` (with `-eyebrow`, `-title`, `-text`, `-figures`, `-figure-value`/`-figure-text`, `-action`), `lodge-tile` and `lodge-pill` (`-danger`, `-live`). `lodge-stat-warn`/`-danger`/`-good` tint a stats card through `->extraAttributes()`. New screens should use these and Phosphor duotone icons (`phosphor-<name>-duotone`). If a staff screen uses an icon the Android apps don't know yet, add it to `StaffAppFeatures::APP_ICON_NAMES`.
+
+## Site set-up check (DASH-02, 6 Dec 2026)
+
+Set-up lives in each site's database (mailboxes, AI settings, rooms, contact settings, staff logins), so two sites running the same code can still differ. `App\Services\Operations\SiteSetupCheck::missing()` lists what this site lacks for everyday features. The `SiteSetupGaps` dashboard widget shows that list to the Administrator, Owner and Manager. `ProductionReadiness` is separate: it is the go-live checklist for the server (debug mode, demo data, fake drivers, backups). When a new feature needs set-up on each site before it appears, add a check to `SiteSetupCheck` and a link to `SiteSetupGaps::fixAt()`.

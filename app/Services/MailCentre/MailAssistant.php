@@ -50,6 +50,12 @@ final class MailAssistant
 
     private const CHARACTERS_PER_MESSAGE = 4000;
 
+    /** The longest stay the assistant will look up rooms for. */
+    private const MAX_NIGHTS = 60;
+
+    /** An arrival this many days or fewer in the past is kept as written (the draft asks staff to check it). */
+    private const PAST_DATE_GRACE_DAYS = 14;
+
     private const INSTRUCTIONS = <<<'TEXT'
         You help the reception team of Lodge@Nyala, a guesthouse in South Africa, with guest email.
 
@@ -124,9 +130,9 @@ final class MailAssistant
      */
     public function pickDetails(MailConversation $conversation, User $user): array
     {
-        $today = now()->toDateString();
+        $today = now()->format('l j F Y').' ('.now()->toDateString().')';
         $reply = $this->ask(AiFeature::PickDetails, $conversation->mailbox, $user, $conversation, $this->transcript($conversation),
-            "Pick out the details the guest gave in this conversation. Today is {$today}; write dates as YYYY-MM-DD and work out the year from today. If the guest gave a length of stay instead of a departure date (\"two days from the 29th\", \"3 nights\"), put that number in nights and leave departure null. Use null for anything the guest did not say. Do not guess.",
+            "Pick out the details the guest gave in this conversation. Today is {$today}. Write dates as YYYY-MM-DD. A date without a year is the next time that date comes, on or after today, so a stay from 28 December to 2 January ends in the following year. Work out weekdays and words like \"this Friday\", \"next weekend\" or \"tomorrow\" from today. If the guest gave a length of stay instead of a departure date (\"two days from the 29th\", \"3 nights\"), put that number in nights and leave departure null. If the guest changed their dates or the number of people in a later email, use the latest. Use null for anything the guest did not say, including the number of adults. Do not guess.",
             [
                 'type' => 'object',
                 'properties' => [
@@ -395,7 +401,8 @@ final class MailAssistant
             return 'Availability and prices: could not be looked up; write [please check: availability and price].';
         }
 
-        $stay = "{$arrival->format('j M Y')} to ".CarbonImmutable::parse((string) $details['departure'])->format('j M Y').', '.max(1, (int) ($details['adults'] ?? 2)).' adult(s), '.(int) ($details['children'] ?? 0).' child(ren)';
+        $stay = "{$arrival->format('j M Y')} to ".CarbonImmutable::parse((string) $details['departure'])->format('j M Y').', '.max(1, (int) ($details['adults'] ?? 2)).' adult(s), '.(int) ($details['children'] ?? 0).' child(ren)'
+            .(($details['adults'] ?? null) === null ? ' (the guest did not say how many people: these are for 2 adults, so ask the guest how many will stay)' : '');
 
         if ($results === []) {
             return "Availability for {$stay}: no room type takes this many guests.";
@@ -473,17 +480,32 @@ final class MailAssistant
         $text = fn (string $field, int $max): ?string => $valid($field, ['string']) && trim((string) $data[$field]) !== ''
             ? Str::limit(trim(strip_tags((string) $data[$field])), $max) : null;
 
-        $arrival = $valid('arrival', ['date_format:Y-m-d']) ? (string) $data['arrival'] : null;
-        $departure = $valid('departure', ['date_format:Y-m-d']) ? (string) $data['departure'] : null;
+        $arrival = $valid('arrival', ['date_format:Y-m-d']) ? CarbonImmutable::parse((string) $data['arrival']) : null;
+        $departure = $valid('departure', ['date_format:Y-m-d']) ? CarbonImmutable::parse((string) $data['departure']) : null;
 
-        if ($arrival !== null && $departure !== null && $departure <= $arrival) {
+        // A date without a year read as this year although it has long gone ("3 January", asked in December) means
+        // next year. A date only just gone is kept, so the draft asks staff to check it.
+        if ($arrival !== null && $arrival->isBefore(today()->subDays(self::PAST_DATE_GRACE_DAYS))) {
+            $arrival = $arrival->addYear();
+            $departure = $departure?->addYear();
+        }
+
+        // A stay over New Year written with one year ("28 Dec to 2 Jan" as 2026-12-28 to 2026-01-02) ends the next year.
+        if ($arrival !== null && $departure !== null && $departure->lessThanOrEqualTo($arrival)) {
+            $departure = $departure->addYear();
+        }
+
+        if ($arrival !== null && $departure !== null && ($departure->lessThanOrEqualTo($arrival) || $arrival->diffInDays($departure) > self::MAX_NIGHTS)) {
             $departure = null;
         }
 
         // A length of stay ("two days from the 29th") gives the departure; the date sum is done here, not by the AI.
-        if ($arrival !== null && $departure === null && $valid('nights', ['integer', 'between:1,60'])) {
-            $departure = CarbonImmutable::parse($arrival)->addDays((int) $data['nights'])->toDateString();
+        if ($arrival !== null && $departure === null && $valid('nights', ['integer', 'between:1,'.self::MAX_NIGHTS])) {
+            $departure = $arrival->addDays((int) $data['nights']);
         }
+
+        $arrival = $arrival?->toDateString();
+        $departure = $departure?->toDateString();
 
         return [
             'arrival' => $arrival,

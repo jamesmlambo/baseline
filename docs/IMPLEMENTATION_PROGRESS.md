@@ -1071,3 +1071,10 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Problem:** "I want to book for two days from December 29" gave the draft no rooms: only the arrival date was picked out, and availability needs a departure date.
 - **Fix:** picking out details now also asks for the number of nights when the guest gives a length of stay; the app adds it to the arrival date (the AI does no date sums). A Cloud site also needs its own AI settings (switched on, API key, monthly limit).
 - **Tests:** `AiAssistantTest` (departure from a length of stay; none from 0 nights).
+
+## Safety nets: guest dates and site set-up (MAIL-06, DASH-02, owner request 6 Dec 2026)
+
+- **Why:** two problems found on Cloud on 6 Dec came from situations that will happen again: a guest wrote dates in a way the AI could not turn into a stay, and Cloud lacked set-up that only existed on the laptop.
+- **Dates (MAIL-06):** picking out details now gives the AI today's weekday, and tells it that a date with no year is its next occurrence, to work out "this Friday" or "next weekend" from today, and to use the guest's latest dates and numbers. The app also checks the AI's dates. An arrival more than 14 days in the past moves to next year, together with its departure. A departure that falls on or before the arrival moves to the next year, which handles a stay over New Year. A stay longer than 60 nights is dropped. When the guest gave no number of people, the draft prices for 2 adults and asks the guest how many will stay.
+- **Set-up check (DASH-02):** `SiteSetupCheck` lists what a site is missing: no active mailbox, a mailbox that failed 3 checks in a row, AI assistant off, no active room types, reception phone or email not set, active employees without a login. The `SiteSetupGaps` dashboard widget shows the list under the opening panel to the Administrator, Owner and Manager, with a link to the screen that fixes each item. It is hidden when nothing is missing.
+- **Tests:** `AiAssistantTest` (dates with no year, New Year, a date just gone, departure before arrival, prompt has today's weekday, draft asks how many people), `SiteSetupCheckTest`.
