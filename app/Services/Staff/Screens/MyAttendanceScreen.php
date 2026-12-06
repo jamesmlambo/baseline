@@ -46,7 +46,7 @@ final class MyAttendanceScreen extends StaffAppScreen
                     $day->is_corrected ? 'Corrected: '.$day->correction_reason : null,
                 ])->filter()->implode(' · '),
                 'meta' => $day->hoursLabel(),
-                'badge' => ['label' => $day->status->label(), 'tone' => $this->tone($day->status)],
+                'badge' => ['label' => $day->status->label(), 'tone' => self::tone($day->status->color())],
                 'icon' => 'finger-print',
             ])->all(), empty: 'No clockings on record yet.');
     }
@@ -54,16 +54,5 @@ final class MyAttendanceScreen extends StaffAppScreen
     private function time(?\DateTimeInterface $at): string
     {
         return $at === null ? '—' : $at->setTimezone(new \DateTimeZone('Africa/Johannesburg'))->format('H:i');
-    }
-
-    private function tone(AttendanceStatus $status): ?string
-    {
-        return match ($status->color()) {
-            'success' => 'good',
-            'warning' => 'warn',
-            'danger' => 'urgent',
-            'info' => 'info',
-            default => null,
-        };
     }
 }

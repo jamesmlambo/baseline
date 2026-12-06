@@ -9,8 +9,8 @@ namespace App\Services\Staff\Screens;
  * figures ("stats"), lists of rows, notices and plain text, plus actions (buttons, with an optional form). A new
  * staff feature only needs a server class that fills one of these; the apps need no update to show it.
  *
- * Tones are "good", "warn", "urgent", "info" or null. Field types are text, textarea, date, time, number, select and
- * toggle.
+ * Tones are "good", "warn", "urgent", "info" or null. Field types are text, textarea, date, time, number, phone,
+ * email, select and toggle; an app shows a type it does not know as a text box.
  */
 final class StaffScreen
 {
@@ -19,6 +19,8 @@ final class StaffScreen
 
     /** @var list<array<string, mixed>> */
     private array $actions = [];
+
+    private ?int $refresh = null;
 
     public function __construct(private readonly string $title, private readonly ?string $subtitle = null) {}
 
@@ -34,13 +36,22 @@ final class StaffScreen
 
     /**
      * Rows: title, and optionally id, subtitle, meta (small text on the right), badge {label, tone}, icon (a Heroicon
-     * name), highlight (bool), muted (bool) and actions (each like {@see action()}, run for that row's id).
+     * name), warning (red text, e.g. allergens), highlight (bool), muted
+     * (bool) and actions (each like {@see action()}, run for that row's id).
      *
      * @param  list<array<string, mixed>>  $items
      */
     public function list(array $items, ?string $title = null, string $empty = 'Nothing here yet.'): self
     {
         $this->blocks[] = ['type' => 'list', 'title' => $title, 'empty' => $empty, 'items' => array_values($items)];
+
+        return $this;
+    }
+
+    /** Asks the app to reload the screen every so many seconds while it is open, like a polling web table. */
+    public function refreshEvery(int $seconds): self
+    {
+        $this->refresh = max(10, $seconds);
 
         return $this;
     }
@@ -98,10 +109,10 @@ final class StaffScreen
     }
 
     /**
-     * @return array{title: string, subtitle: string|null, blocks: list<array<string, mixed>>, actions: list<array<string, mixed>>}
+     * @return array{title: string, subtitle: string|null, refresh: int|null, blocks: list<array<string, mixed>>, actions: list<array<string, mixed>>}
      */
     public function toArray(): array
     {
-        return ['title' => $this->title, 'subtitle' => $this->subtitle, 'blocks' => $this->blocks, 'actions' => $this->actions];
+        return ['title' => $this->title, 'subtitle' => $this->subtitle, 'refresh' => $this->refresh, 'blocks' => $this->blocks, 'actions' => $this->actions];
     }
 }

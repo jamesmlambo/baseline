@@ -14,6 +14,11 @@ final class StaffAppScreens
     private const SCREENS = [
         MyShiftsScreen::class,
         MyAttendanceScreen::class,
+        MyLeaveScreen::class,
+        MyDetailsScreen::class,
+        StockScreen::class,
+        InspectionsScreen::class,
+        KitchenScreen::class,
     ];
 
     public function find(string $key): ?StaffAppScreen
