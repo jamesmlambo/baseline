@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Times are saved without an offset, so the database must read them as lodge time. Cloud's Postgres runs on
+            // UTC: without this every saved time was two hours late there (a message sent at 16:52 showed 18:52).
+            'timezone' => env('DB_TIMEZONE', env('APP_TIMEZONE', 'Africa/Johannesburg')),
             // PRIV-05: where pg_dump / psql live (folder, with trailing slash). Empty = on the PATH.
             'dump' => [
                 'dump_binary_path' => env('DB_DUMP_BINARY_PATH', ''),
