@@ -77,8 +77,10 @@ it('MP-04 PEND-19 sends through Firebase with a signed Google sign-in, reusing t
         && $request['message']['token'] === 'phone-token-1'
         && (array) $request['message']['data'] === ['kind' => 'guest_request', 'url' => '/staff', 'urgent' => '1']
         && $request['message']['android']['priority'] === 'high'
+        && $request['message']['android']['notification']['tag'] === 'guest_request'
         && $request['message']['apns']['headers']['apns-priority'] === '10');
-    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'fcm.googleapis.com') && $request['message']['android']['priority'] === 'normal');
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'fcm.googleapis.com') && $request['message']['android']['priority'] === 'normal'
+        && ! isset($request['message']['android']['notification']));
 });
 
 it('MP-04 PEND-19 reports a phone token Firebase no longer knows, so it is forgotten', function (): void {

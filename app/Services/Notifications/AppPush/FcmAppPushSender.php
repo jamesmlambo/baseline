@@ -103,13 +103,30 @@ final class FcmAppPushSender implements AppPushSender
                     'token' => $token,
                     'notification' => ['title' => $title, 'body' => $body],
                     'data' => (object) array_map('strval', $data),
-                    'android' => ['priority' => $urgent ? 'high' : 'normal'],
+                    'android' => $this->androidOptions($urgent, $data['kind'] ?? null),
                     'apns' => [
                         'headers' => ['apns-priority' => $urgent ? '10' : '5'],
                         'payload' => ['aps' => ['sound' => 'default']],
                     ],
                 ],
             ]);
+    }
+
+    /**
+     * MP-04: a push of the same kind replaces the one before (one "new messages" alert, not a pile), and the app can
+     * take it off the phone by its kind once the person has read it in the app.
+     *
+     * @return array{priority: string, notification?: array{tag: string}}
+     */
+    private function androidOptions(bool $urgent, ?string $kind): array
+    {
+        $options = ['priority' => $urgent ? 'high' : 'normal'];
+
+        if ($kind !== null && $kind !== '') {
+            $options['notification'] = ['tag' => $kind];
+        }
+
+        return $options;
     }
 
     /**
