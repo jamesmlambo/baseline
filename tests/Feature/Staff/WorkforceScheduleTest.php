@@ -384,3 +384,22 @@ it('WFM-02 sends an invitation from the Employees screen, and refuses an email a
     expect($employee->fresh()->user?->email)->toBe('valencia@example.test')
         ->and($taken->fresh()->user_id)->toBeNull();
 });
+
+it('WFM-03 puts the supplied timetables to use where they are still untouched drafts, from today, once', function (): void {
+    $this->seed(WorkforceSeeder::class);
+    $dated = WorkSchedule::query()->where('employee_id', employeeNamed('Isaac')->id)->sole();
+    $dated->forceFill(['effective_from' => '2027-07-01'])->save();
+    staffUser(StaffRole::Administrator);
+    $publish = require database_path('migrations/2026_12_23_100006_publish_supplied_staff_timetables.php');
+
+    $publish->up();
+    $publish->up();
+
+    $thato = app(Roster::class)->dayFor(employeeNamed('Thato'), sast('2027-06-15'));
+    expect(WorkSchedule::query()->where('status', WorkSchedule::PUBLISHED)->count())->toBe(6)
+        ->and(WorkSchedule::query()->where('status', WorkSchedule::PUBLISHED)->pluck('effective_from')->map->toDateString()->unique()->all())->toBe(['2027-06-14'])
+        ->and($dated->fresh()->status)->toBe(WorkSchedule::DRAFT)
+        ->and($thato->kind)->toBe('working')
+        ->and($thato->shift->starts_at)->toStartWith('09:00')
+        ->and(app(Roster::class)->dayFor(employeeNamed('Thato'), sast('2027-06-14'))->kind)->toBe('off');
+});
