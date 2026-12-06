@@ -126,19 +126,20 @@ final class MailAssistant
     {
         $today = now()->toDateString();
         $reply = $this->ask(AiFeature::PickDetails, $conversation->mailbox, $user, $conversation, $this->transcript($conversation),
-            "Pick out the details the guest gave in this conversation. Today is {$today}; write dates as YYYY-MM-DD and work out the year from today. Use null for anything the guest did not say. Do not guess.",
+            "Pick out the details the guest gave in this conversation. Today is {$today}; write dates as YYYY-MM-DD and work out the year from today. If the guest gave a length of stay instead of a departure date (\"two days from the 29th\", \"3 nights\"), put that number in nights and leave departure null. Use null for anything the guest did not say. Do not guess.",
             [
                 'type' => 'object',
                 'properties' => [
                     'arrival' => ['type' => ['string', 'null']],
                     'departure' => ['type' => ['string', 'null']],
+                    'nights' => ['type' => ['integer', 'null']],
                     'adults' => ['type' => ['integer', 'null']],
                     'children' => ['type' => ['integer', 'null']],
                     'room_wishes' => ['type' => ['string', 'null']],
                     'booking_reference' => ['type' => ['string', 'null']],
                     'invoice_number' => ['type' => ['string', 'null']],
                 ],
-                'required' => ['arrival', 'departure', 'adults', 'children', 'room_wishes', 'booking_reference', 'invoice_number'],
+                'required' => ['arrival', 'departure', 'nights', 'adults', 'children', 'room_wishes', 'booking_reference', 'invoice_number'],
                 'additionalProperties' => false,
             ]);
 
@@ -477,6 +478,11 @@ final class MailAssistant
 
         if ($arrival !== null && $departure !== null && $departure <= $arrival) {
             $departure = null;
+        }
+
+        // A length of stay ("two days from the 29th") gives the departure; the date sum is done here, not by the AI.
+        if ($arrival !== null && $departure === null && $valid('nights', ['integer', 'between:1,60'])) {
+            $departure = CarbonImmutable::parse($arrival)->addDays((int) $data['nights'])->toDateString();
         }
 
         return [

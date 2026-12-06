@@ -276,6 +276,16 @@ it('MAIL-06 picks out details, drops invalid ones, and staff can start a booking
         ->assertSchemaStateSet(['arrival' => '2026-12-12', 'departure' => '2026-12-14', 'adults' => 2]);
 });
 
+it('MAIL-06 works out the departure from a length of stay, so the draft can still look up rooms', function (): void {
+    switchAiOn();
+    FakeAssistant::reply('{"arrival":"2026-12-29","departure":null,"nights":2,"adults":null,"children":null,"room_wishes":null,"booking_reference":null,"invoice_number":null}');
+    FakeAssistant::reply('{"arrival":"2026-12-29","departure":null,"nights":0,"adults":null,"children":null,"room_wishes":null,"booking_reference":null,"invoice_number":null}');
+    $manager = staffUser(StaffRole::Manager);
+
+    expect(app(MailAssistant::class)->pickDetails($this->conversation, $manager))->toMatchArray(['arrival' => '2026-12-29', 'departure' => '2026-12-31'])
+        ->and(app(MailAssistant::class)->pickDetails($this->conversation, $manager))->toMatchArray(['arrival' => '2026-12-29', 'departure' => null]);
+});
+
 it('MAIL-06 sorts new emails by itself only when the Administrator turned that on', function (): void {
     switchAiOn();
     FakeAssistant::reply('{"category":"payment","urgent":false,"template":null}');

@@ -1065,3 +1065,9 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Problem:** on Cloud a new email was in Gmail but not in the Email Centre, while "Check now" said "1 new email" (that was a Sent message). The Cloud site goes to sleep and restarts the `mail:listen` process. A check stopped in the middle of the first 30-day import never released its folder lock, which lasted 5 minutes, so every check in that time skipped the Inbox.
 - **Fix:** one folder is read for at most `mail_centre.folder_seconds` (40 s) per run; the rest follows on the next run. The folder lock now lasts that long plus 20 s, so a stopped check blocks a folder for about a minute at most.
 - **Tests:** `MailSyncTest` (time limit, carries on next run).
+
+## Email Centre AI: length of stay (MAIL-06, Cloud test 6 Dec 2026)
+
+- **Problem:** "I want to book for two days from December 29" gave the draft no rooms: only the arrival date was picked out, and availability needs a departure date.
+- **Fix:** picking out details now also asks for the number of nights when the guest gives a length of stay; the app adds it to the arrival date (the AI does no date sums). A Cloud site also needs its own AI settings (switched on, API key, monthly limit).
+- **Tests:** `AiAssistantTest` (departure from a length of stay; none from 0 nights).
