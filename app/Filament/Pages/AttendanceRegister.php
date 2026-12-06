@@ -12,7 +12,6 @@ use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
@@ -32,7 +31,7 @@ class AttendanceRegister extends Page
 
     public const MONTH = 'month';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-seal-check-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

@@ -14,7 +14,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
@@ -26,7 +25,7 @@ class TaskChecklistTemplateResource extends Resource
 {
     protected static ?string $model = TaskChecklistTemplate::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedListBullet;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-list-bullets-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
 

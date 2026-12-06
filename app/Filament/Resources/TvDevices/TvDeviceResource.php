@@ -36,7 +36,7 @@ class TvDeviceResource extends Resource
 {
     protected static ?string $model = TvDevice::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTv;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-television-simple-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Smart TV';
 

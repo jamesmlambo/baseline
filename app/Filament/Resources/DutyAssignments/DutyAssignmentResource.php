@@ -35,7 +35,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -54,7 +53,7 @@ class DutyAssignmentResource extends Resource
 
     protected static ?string $model = DutyAssignment::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPathRoundedSquare;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-arrows-clockwise-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

@@ -10,14 +10,14 @@
 @endphp
 <x-filament-panels::page>
     {{-- Who and today's shift --}}
-    <section class="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+    <section class="flex items-center gap-4 lodge-card p-5">
         @if ($photo)
-            <img src="{{ route('staff.photo', $employee) }}" alt="" class="size-14 rounded-full object-cover">
+            <img src="{{ route('staff.photo', $employee) }}" alt="" class="size-14 rounded-full object-cover ring-2 ring-[var(--lodge-gold-400)] ring-offset-2 dark:ring-offset-gray-900">
         @else
-            <span class="flex size-14 items-center justify-center rounded-full bg-primary-50 text-xl font-bold text-primary-700">{{ mb_substr($employee->displayName(), 0, 1) }}</span>
+            <span class="flex size-14 items-center justify-center rounded-full bg-primary-50 font-serif text-2xl text-primary-700 ring-2 ring-[var(--lodge-gold-400)] ring-offset-2 dark:bg-white/10 dark:text-[var(--lodge-gold-200)] dark:ring-offset-gray-900">{{ mb_substr($employee->displayName(), 0, 1) }}</span>
         @endif
         <div class="min-w-0">
-            <p class="text-lg font-semibold">Hello {{ $employee->displayName() }}</p>
+            <p class="font-serif text-2xl">Hello, <em class="text-primary-700 dark:text-[var(--lodge-gold-200)]">{{ $employee->displayName() }}</em></p>
             <p class="text-sm text-gray-600 dark:text-gray-300">
                 Today: {{ $rosterDay->isWorking() ? $rosterDay->shift->timesLabel() : $rosterDay->label() }}
                 @if ($rosterDay->breakLabel()) · {{ $rosterDay->breakLabel() }} @endif
@@ -32,32 +32,32 @@
     {{-- What I am doing now --}}
     @if ($running)
         @php($elapsed = $running->elapsedSeconds())
-        <section class="rounded-2xl p-5 shadow-sm ring-2 {{ $running->status === 'paused' ? 'bg-gray-50 ring-gray-300 dark:bg-gray-800' : ($running->is_break ? 'bg-info-50 ring-info-300 dark:bg-info-950' : 'bg-success-50 ring-success-400 dark:bg-success-950') }}"
+        <section class="{{ $running->status === 'paused' ? 'lodge-card' : 'lodge-hero' }} p-6 sm:p-8"
                  x-data="{ base: {{ $elapsed }}, from: Date.now(), running: {{ $running->status === 'active' ? 'true' : 'false' }}, now: Date.now() }"
                  x-init="setInterval(() => now = Date.now(), 1000)">
-            <p class="text-sm font-medium uppercase tracking-wide text-gray-600 dark:text-gray-300">{{ $running->status === 'paused' ? 'Paused' : 'Now doing' }}</p>
-            <p class="mt-1 text-2xl font-bold">{{ $running->type->name }}</p>
-            @if ($running->whereLabel())<p class="text-lg">{{ $running->whereLabel() }}</p>@endif
-            @if ($running->task)<p class="text-sm text-gray-600 dark:text-gray-300">Task: {{ $running->task->title }}</p>@endif
-            <p class="mt-2 text-sm">Started {{ $running->started_at->setTimezone('Africa/Johannesburg')->format('H:i') }} ·
-                <span class="font-mono text-lg font-semibold" x-text="(() => { const s = base + (running ? Math.floor((now - from) / 1000) : 0); return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); })()"></span>
+            <p>@if ($running->status === 'paused')<span class="lodge-pill bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">Paused</span>@else<span class="lodge-pill lodge-pill-live">{{ $running->is_break ? 'On break' : 'Now doing' }}</span>@endif</p>
+            <p class="lodge-hero-title mt-3">{{ $running->type->name }}</p>
+            @if ($running->whereLabel())<p class="mt-1 text-lg opacity-80">{{ $running->whereLabel() }}</p>@endif
+            @if ($running->task)<p class="text-sm opacity-70">Task: {{ $running->task->title }}</p>@endif
+            <p class="mt-4 flex flex-wrap items-baseline gap-x-3 text-sm opacity-90">Started {{ $running->started_at->setTimezone('Africa/Johannesburg')->format('H:i') }} ·
+                <span class="font-serif text-4xl tabular-nums tracking-tight" x-text="(() => { const s = base + (running ? Math.floor((now - from) / 1000) : 0); return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); })()"></span>
             </p>
 
             <div class="mt-4 grid gap-3">
-                <textarea wire:model="notes" rows="2" placeholder="Notes when you finish (optional)" class="w-full rounded-xl border-gray-300 text-base dark:border-white/10 dark:bg-gray-900"></textarea>
+                <textarea wire:model="notes" rows="2" placeholder="Notes when you finish (optional)" class="w-full rounded-xl border-0 bg-white/90 text-base text-gray-900 ring-1 ring-black/10 placeholder:text-gray-500 focus:ring-2 focus:ring-[var(--lodge-gold-400)] dark:bg-white/10 dark:text-white"></textarea>
                 <div class="grid grid-cols-2 gap-3">
                     @if ($running->status === 'active')
-                        <x-filament::button size="xl" color="gray" icon="heroicon-o-pause" wire:click="pause">Pause</x-filament::button>
+                        <x-filament::button size="xl" color="gray" icon="phosphor-pause-duotone" wire:click="pause">Pause</x-filament::button>
                     @else
-                        <x-filament::button size="xl" color="gray" icon="heroicon-o-play" wire:click="resume">Resume</x-filament::button>
+                        <x-filament::button size="xl" color="gray" icon="phosphor-play-duotone" wire:click="resume">Resume</x-filament::button>
                     @endif
-                    <x-filament::button size="xl" color="success" icon="heroicon-o-check" wire:click="finish">Finish</x-filament::button>
+                    <x-filament::button size="xl" color="success" icon="phosphor-check-bold" wire:click="finish">Finish</x-filament::button>
                 </div>
             </div>
         </section>
     @elseif ($selected)
         {{-- Choosing the details for the chosen activity --}}
-        <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+        <section class="lodge-card p-5 sm:p-6">
             <div class="flex items-center justify-between">
                 <p class="text-xl font-bold">{{ $selected->name }}</p>
                 <x-filament::link wire:click="cancelChoice" tag="button">Change</x-filament::link>
@@ -109,7 +109,7 @@
                 @foreach ($this->knownLocations() as $place)<option value="{{ $place }}">@endforeach
             </datalist>
 
-            <x-filament::button class="mt-5 w-full" size="xl" icon="heroicon-o-play" wire:click="start">
+            <x-filament::button class="mt-5 w-full" size="xl" icon="phosphor-play-duotone" wire:click="start">
                 {{ $selected->isBreak() ? 'Start break' : 'Start activity' }}
             </x-filament::button>
         </section>
@@ -119,8 +119,8 @@
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 @foreach ($this->activityTypes() as $type)
                     <button type="button" wire:click="choose({{ $type->id }})"
-                        class="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-white p-3 text-center text-base font-semibold shadow-sm ring-1 ring-gray-950/5 hover:ring-primary-500 dark:bg-gray-900 dark:ring-white/10">
-                        @if ($type->icon)<x-filament::icon :icon="$type->icon" class="size-7 text-primary-600" />@endif
+                        class="lodge-tile min-h-28 flex-col justify-center text-center text-base font-semibold hover:-translate-y-0.5">
+                        @if ($type->icon)<span class="lodge-tile-icon"><x-filament::icon :icon="$type->icon" /></span>@endif
                         {{ $type->name }}
                     </button>
                 @endforeach
@@ -129,9 +129,9 @@
     @endif
 
     {{-- Today's tasks --}}
-    <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+    <section class="lodge-card p-5">
         <div class="flex items-center justify-between">
-            <h2 class="text-lg font-semibold">My tasks today</h2>
+            <h2 class="font-serif text-xl">My tasks today</h2>
             <x-filament::link :href="url('/staff/my-tasks')">All my tasks</x-filament::link>
         </div>
         <ul class="mt-3 divide-y divide-gray-100 dark:divide-white/5">
@@ -152,12 +152,12 @@
     </section>
 
     {{-- This month --}}
-    <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
-        <h2 class="text-lg font-semibold">My attendance this month</h2>
-        <dl class="mt-3 grid grid-cols-3 gap-3 text-center">
-            <div><dt class="text-xs text-gray-500">Days worked</dt><dd class="text-2xl font-bold">{{ $month['days_worked'] }}</dd></div>
-            <div><dt class="text-xs text-gray-500">Scheduled</dt><dd class="text-2xl font-bold">{{ $month['scheduled_days'] }}</dd></div>
-            <div><dt class="text-xs text-gray-500">Late</dt><dd class="text-2xl font-bold">{{ $month['late_arrivals'] }}</dd></div>
+    <section class="lodge-card p-5">
+        <h2 class="font-serif text-xl">My attendance this month</h2>
+        <dl class="mt-4 grid grid-cols-3 gap-3">
+            <div class="lodge-tile flex-col items-start gap-1"><dt class="lodge-tile-label">Days worked</dt><dd class="font-serif text-3xl tabular-nums">{{ $month['days_worked'] }}</dd></div>
+            <div class="lodge-tile flex-col items-start gap-1"><dt class="lodge-tile-label">Scheduled</dt><dd class="font-serif text-3xl tabular-nums">{{ $month['scheduled_days'] }}</dd></div>
+            <div class="lodge-tile flex-col items-start gap-1"><dt class="lodge-tile-label">Late</dt><dd class="font-serif text-3xl tabular-nums">{{ $month['late_arrivals'] }}</dd></div>
         </dl>
         <x-filament::link class="mt-3" :href="url('/staff/my-attendance')">My attendance history</x-filament::link>
     </section>

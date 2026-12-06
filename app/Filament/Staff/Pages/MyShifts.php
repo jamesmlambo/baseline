@@ -8,14 +8,13 @@ use App\Services\Staff\Roster;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 
 /**
  * EMP-03: an employee's own shifts for the next two weeks.
  */
 class MyShifts extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-calendar-dots-duotone';
 
     protected static ?string $navigationLabel = 'My shifts';
 

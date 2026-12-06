@@ -10,7 +10,6 @@ use App\Services\Staff\Roster;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
@@ -19,7 +18,7 @@ use UnitEnum;
  */
 class RosterWeek extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-calendar-blank-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

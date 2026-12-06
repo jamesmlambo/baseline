@@ -12,7 +12,6 @@ use App\Services\Leisure\KitchenTickets;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -27,7 +26,7 @@ class KitchenTicketResource extends Resource
 
     protected static ?string $slug = 'kitchen';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFire;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-cooking-pot-duotone';
 
     protected static ?string $navigationLabel = 'Kitchen';
 

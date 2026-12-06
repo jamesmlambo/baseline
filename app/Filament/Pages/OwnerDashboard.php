@@ -9,7 +9,6 @@ use App\Services\Reports\ReportMetrics;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
@@ -19,7 +18,7 @@ use UnitEnum;
  */
 class OwnerDashboard extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-chart-line-up-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Reports';
 

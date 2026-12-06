@@ -213,3 +213,7 @@ Reception and admin stay on the web (Filament). A Windows desktop app would use 
 ### Rule for new features
 
 Every new feature puts its rules in an Action or Service, its access in a policy and its validation where all clients share it. Filament, Livewire, controllers and API endpoints only call those. An API endpoint is added when a non-web client needs the feature, without copying logic.
+
+## Panel look (WEB-01, 6 Dec 2026)
+
+Both Filament panels load one theme, `resources/css/filament/admin/theme.css`. Its colours, lines, radii and shadows are `--lodge-*` custom properties with dark-mode values, so a change there restyles both panels. Reusable classes for custom widgets and pages are `lodge-card`, `lodge-hero` (with `-eyebrow`, `-title`, `-text`, `-figures`, `-figure-value`/`-figure-text`, `-action`), `lodge-tile` and `lodge-pill` (`-danger`, `-live`). `lodge-stat-warn`/`-danger`/`-good` tint a stats card through `->extraAttributes()`. New screens should use these and Phosphor duotone icons (`phosphor-<name>-duotone`). If a staff screen uses an icon the Android apps don't know yet, add it to `StaffAppFeatures::APP_ICON_NAMES`.

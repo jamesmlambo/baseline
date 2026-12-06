@@ -10,7 +10,6 @@ use App\Filament\Staff\Resources\Stock\Pages\ListStaffStock;
 use App\Models\StockItem;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +23,7 @@ class StaffStockResource extends Resource
 
     protected static ?string $slug = 'stock';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-package-duotone';
 
     protected static ?string $navigationLabel = 'Stock';
 

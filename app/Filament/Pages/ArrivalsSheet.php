@@ -8,7 +8,6 @@ use App\Enums\StaffRole;
 use App\Services\Reception\ReceptionOverview;
 use BackedEnum;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
@@ -19,7 +18,7 @@ use UnitEnum;
  */
 class ArrivalsSheet extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPrinter;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-printer-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

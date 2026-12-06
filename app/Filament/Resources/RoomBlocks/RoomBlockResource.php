@@ -13,7 +13,6 @@ use App\Models\RoomBlock;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -21,7 +20,7 @@ class RoomBlockResource extends Resource
 {
     protected static ?string $model = RoomBlock::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedNoSymbol;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-prohibit-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Bookings';
 

@@ -26,6 +26,25 @@ use Illuminate\Support\Facades\Auth;
  */
 final class StaffAppFeatures
 {
+    /**
+     * The staff panel draws Phosphor icons; the apps already know these icons by their earlier Heroicon names, so the
+     * API keeps sending those and no app needs an update for the new look.
+     *
+     * @var array<string, string>
+     */
+    private const APP_ICON_NAMES = [
+        'calendar-dots' => 'calendar-days',
+        'chats-circle' => 'chat-bubble-left-right',
+        'clipboard-text' => 'clipboard-document-list',
+        'cooking-pot' => 'fire',
+        'fingerprint' => 'finger-print',
+        'package' => 'archive-box',
+        'play-circle' => 'play-circle',
+        'seal-check' => 'clipboard-document-check',
+        'sun-horizon' => 'sun',
+        'user-circle' => 'user-circle',
+    ];
+
     public function __construct(private readonly StaffAppScreens $screens) {}
 
     /**
@@ -98,6 +117,12 @@ final class StaffAppFeatures
 
         if ($name === null || $name === '') {
             return null;
+        }
+
+        if (str_starts_with($name, 'phosphor-')) {
+            $base = (string) preg_replace('/^phosphor-|-(duotone|fill|bold|light|thin)$/', '', $name);
+
+            return self::APP_ICON_NAMES[$base] ?? $base;
         }
 
         return (string) preg_replace('/^(heroicon-)?[osmc]-/', '', $name);

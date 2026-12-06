@@ -177,8 +177,11 @@ it('MP-07 lists the staff screens a person may use, from the staff panel, and fo
     expect($features->pluck('key'))->toContain('my-tasks', 'messages')->not->toContain('inspections');
     expect($features->firstWhere('key', 'my-tasks'))->toMatchArray([
         'label' => 'My tasks',
+        'icon' => 'clipboard-document-list',
         'url' => route('filament.staff.resources.my-tasks.index'),
     ]);
+    // The web menu draws Phosphor icons; the apps keep getting the icon names they already know.
+    expect($features->firstWhere('key', 'messages')['icon'])->toBe('chat-bubble-left-right');
 
     $worker->assignRole(StaffRole::Inspector->value);
     $this->app['auth']->forgetGuards();

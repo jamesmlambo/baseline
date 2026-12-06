@@ -15,7 +15,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -30,7 +29,7 @@ class GuestMessageResource extends Resource
 {
     protected static ?string $model = GuestMessage::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInbox;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-tray-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

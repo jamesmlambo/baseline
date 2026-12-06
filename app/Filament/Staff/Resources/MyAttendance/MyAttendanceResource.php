@@ -10,7 +10,6 @@ use App\Models\AttendanceDay;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +23,7 @@ class MyAttendanceResource extends Resource
 
     protected static ?string $slug = 'my-attendance';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFingerPrint;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-fingerprint-duotone';
 
     protected static ?string $navigationLabel = 'My attendance';
 

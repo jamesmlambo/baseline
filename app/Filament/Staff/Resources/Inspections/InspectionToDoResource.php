@@ -11,7 +11,6 @@ use App\Filament\Staff\Resources\Inspections\Pages\ListInspectionsToDo;
 use App\Models\Inspection;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +24,7 @@ class InspectionToDoResource extends Resource
 
     protected static ?string $slug = 'inspections';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-seal-check-duotone';
 
     protected static ?string $navigationLabel = 'Inspections';
 

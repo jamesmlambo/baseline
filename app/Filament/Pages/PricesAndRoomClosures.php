@@ -25,7 +25,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -42,7 +41,7 @@ class PricesAndRoomClosures extends Page
 
     private const PERIOD = 'period';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-sliders-horizontal-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Bookings';
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Pages\RoomCalendarPage;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Filament\Resources\GuestRequests\GuestRequestResource;
 use App\Filament\Resources\Payments\PaymentResource;
@@ -25,6 +24,18 @@ class ReceptionStats extends StatsOverviewWidget
 
     protected ?string $pollingInterval = '60s';
 
+    /**
+     * @return array<string, int>
+     */
+    protected function getColumns(): array
+    {
+        return ['@xl' => 5, '!@lg' => 5];
+    }
+
+    /**
+     * Today's arrivals, departures, people in house and free rooms are in the opening panel (LodgeToday); these are
+     * the things that may need someone, tinted only when they do.
+     */
     protected function getStats(): array
     {
         $overview = app(ReceptionOverview::class);
@@ -33,36 +44,37 @@ class ReceptionStats extends StatsOverviewWidget
         $expiring = $overview->holdsExpiringSoon();
         $complaints = $overview->openComplaints();
         $portalWaiting = $overview->guestPortalWaiting();
+        $owing = $overview->guestsWithBalance();
 
         return [
-            Stat::make('Arrivals today', $overview->arrivals()->count())
-                ->icon('heroicon-o-arrow-right-end-on-rectangle'),
-            Stat::make('Departures today', $overview->departures()->count())
-                ->icon('heroicon-o-arrow-left-start-on-rectangle'),
-            Stat::make('In house', $overview->inHouse()->count())
-                ->icon('heroicon-o-home'),
-            Stat::make('Free rooms tonight', $overview->freeRoomsTonight())
-                ->icon('heroicon-o-key')
-                ->description($overview->roomsBlockedToday().' blocked')
-                ->url(RoomCalendarPage::getUrl()),
-            Stat::make('Guests owing money', $overview->guestsWithBalance())
-                ->description('Arriving or in house')
-                ->color($overview->guestsWithBalance() > 0 ? 'warning' : 'success'),
+            Stat::make('Portal requests', $portalWaiting)
+                ->description($portalWaiting > 0 ? 'New requests and unanswered messages' : 'All answered')
+                ->icon('phosphor-bell-ringing-duotone')
+                ->color($portalWaiting > 0 ? 'danger' : 'gray')
+                ->extraAttributes(['class' => $portalWaiting > 0 ? 'lodge-stat-danger' : ''])
+                ->url(GuestRequestResource::getUrl()),
             Stat::make('EFTs to verify', $efts)
                 ->description($exceptions > 0 ? "{$exceptions} payment(s) need attention" : 'No payment problems')
-                ->color($efts + $exceptions > 0 ? 'warning' : 'success')
+                ->icon('phosphor-bank-duotone')
+                ->color($efts + $exceptions > 0 ? 'warning' : 'gray')
+                ->extraAttributes(['class' => $efts + $exceptions > 0 ? 'lodge-stat-warn' : ''])
                 ->url(PaymentResource::getUrl()),
-            Stat::make('Holds expiring in 2 h', $expiring)
+            Stat::make('Guests owing', $owing)
+                ->description('Arriving or in house')
+                ->icon('phosphor-wallet-duotone')
+                ->color($owing > 0 ? 'warning' : 'gray')
+                ->extraAttributes(['class' => $owing > 0 ? 'lodge-stat-warn' : '']),
+            Stat::make('Holds expiring', $expiring)
+                ->description($expiring > 0 ? 'Within 2 hours: confirm or release' : 'None in the next 2 hours')
+                ->icon('phosphor-hourglass-medium-duotone')
                 ->color($expiring > 0 ? 'warning' : 'gray')
+                ->extraAttributes(['class' => $expiring > 0 ? 'lodge-stat-warn' : ''])
                 ->url(BookingResource::getUrl()),
-            Stat::make('Guest portal waiting', $portalWaiting)
-                ->description('New requests and unanswered messages')
-                ->icon('heroicon-o-bell-alert')
-                ->color($portalWaiting > 0 ? 'danger' : 'success')
-                ->url(GuestRequestResource::getUrl()),
-            Stat::make('Open complaints / lost keys', $complaints)
-                ->color($complaints > 0 ? 'danger' : 'success')
+            Stat::make('Complaints & keys', $complaints)
                 ->description($overview->roomsBlockedToday().' room(s) out of service')
+                ->icon('phosphor-warning-diamond-duotone')
+                ->color($complaints > 0 ? 'danger' : 'gray')
+                ->extraAttributes(['class' => $complaints > 0 ? 'lodge-stat-danger' : ''])
                 ->url(RoomBlockResource::getUrl()),
         ];
     }

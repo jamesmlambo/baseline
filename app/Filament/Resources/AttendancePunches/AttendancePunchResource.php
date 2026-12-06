@@ -10,7 +10,6 @@ use App\Filament\Resources\AttendancePunches\Pages\ListAttendancePunches;
 use App\Models\AttendancePunch;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -25,7 +24,7 @@ class AttendancePunchResource extends Resource
 {
     protected static ?string $model = AttendancePunch::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-rows-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

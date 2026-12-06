@@ -19,6 +19,7 @@ use App\Models\Employee;
 use App\Models\WorkActivity;
 use App\Services\Staff\MyDay as MyDayService;
 use App\Services\Staff\RosterDay;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 
@@ -74,24 +75,24 @@ class MyDay extends Widget
     }
 
     /**
-     * The screens this person can open, as big links.
+     * The screens this person can open, as big links, each with the icon its menu entry uses.
      *
-     * @return list<array{label: string, icon: string, url: string, badge: ?string}>
+     * @return list<array{label: string, icon: string|BackedEnum|null, url: string, badge: ?string}>
      */
     public function links(): array
     {
         $unread = $this->unreadMessages();
         $candidates = [
-            [WhatIAmDoing::canAccess(), 'What I Am Doing', 'heroicon-o-play-circle', fn (): string => WhatIAmDoing::getUrl(), null],
-            [MyTaskResource::canAccess(), 'My tasks', 'heroicon-o-clipboard-document-list', fn (): string => MyTaskResource::getUrl('index'), MyTaskResource::getNavigationBadge()],
-            [Messages::canAccess(), 'Messages', 'heroicon-o-chat-bubble-left-right', fn (): string => Messages::getUrl(), $unread > 0 ? (string) $unread : null],
-            [MyShifts::canAccess(), 'My shifts', 'heroicon-o-calendar-days', fn (): string => MyShifts::getUrl(), null],
-            [MyAttendanceResource::canAccess(), 'My attendance', 'heroicon-o-clock', fn (): string => MyAttendanceResource::getUrl('index'), null],
-            [MyLeaveResource::canAccess(), 'My leave', 'heroicon-o-sun', fn (): string => MyLeaveResource::getUrl('index'), null],
-            [InspectionToDoResource::canAccess(), 'Inspections', 'heroicon-o-magnifying-glass', fn (): string => InspectionToDoResource::getUrl('index'), null],
-            [KitchenTicketResource::canAccess(), 'Kitchen', 'heroicon-o-fire', fn (): string => KitchenTicketResource::getUrl('index'), null],
-            [StaffStockResource::canAccess(), 'Stock', 'heroicon-o-archive-box', fn (): string => StaffStockResource::getUrl('index'), null],
-            [MyProfile::canAccess(), 'My details', 'heroicon-o-identification', fn (): string => MyProfile::getUrl(), null],
+            [WhatIAmDoing::canAccess(), 'What I Am Doing', WhatIAmDoing::getNavigationIcon(), fn (): string => WhatIAmDoing::getUrl(), null],
+            [MyTaskResource::canAccess(), 'My tasks', MyTaskResource::getNavigationIcon(), fn (): string => MyTaskResource::getUrl('index'), MyTaskResource::getNavigationBadge()],
+            [Messages::canAccess(), 'Messages', Messages::getNavigationIcon(), fn (): string => Messages::getUrl(), $unread > 0 ? (string) $unread : null],
+            [MyShifts::canAccess(), 'My shifts', MyShifts::getNavigationIcon(), fn (): string => MyShifts::getUrl(), null],
+            [MyAttendanceResource::canAccess(), 'My attendance', MyAttendanceResource::getNavigationIcon(), fn (): string => MyAttendanceResource::getUrl('index'), null],
+            [MyLeaveResource::canAccess(), 'My leave', MyLeaveResource::getNavigationIcon(), fn (): string => MyLeaveResource::getUrl('index'), null],
+            [InspectionToDoResource::canAccess(), 'Inspections', InspectionToDoResource::getNavigationIcon(), fn (): string => InspectionToDoResource::getUrl('index'), null],
+            [KitchenTicketResource::canAccess(), 'Kitchen', KitchenTicketResource::getNavigationIcon(), fn (): string => KitchenTicketResource::getUrl('index'), null],
+            [StaffStockResource::canAccess(), 'Stock', StaffStockResource::getNavigationIcon(), fn (): string => StaffStockResource::getUrl('index'), null],
+            [MyProfile::canAccess(), 'My details', MyProfile::getNavigationIcon(), fn (): string => MyProfile::getUrl(), null],
         ];
 
         return array_values(array_map(

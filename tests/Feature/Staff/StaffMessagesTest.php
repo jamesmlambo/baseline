@@ -123,7 +123,7 @@ it('DASH-01 shows workers their day and links instead of the sign-out card', fun
     $this->actingAs($employee->user);
 
     Livewire::test(MyDay::class)
-        ->assertSee('Hello, Thato')
+        ->assertSeeText('Hello, Thato')
         ->assertSee('shift')
         ->assertSee('1 unread')
         ->assertSee('What I Am Doing')

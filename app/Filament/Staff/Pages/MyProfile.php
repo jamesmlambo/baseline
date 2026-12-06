@@ -17,7 +17,6 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -28,7 +27,7 @@ use Throwable;
  */
 class MyProfile extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserCircle;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-user-circle-duotone';
 
     protected static ?string $navigationLabel = 'My details';
 

@@ -13,7 +13,6 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -27,7 +26,7 @@ class InspectionResource extends Resource
 {
     protected static ?string $model = Inspection::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-seal-check-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Operations';
 

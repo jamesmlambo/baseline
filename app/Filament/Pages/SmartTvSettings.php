@@ -23,7 +23,6 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
@@ -33,7 +32,7 @@ use UnitEnum;
  */
 class SmartTvSettings extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-sliders-horizontal-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Smart TV';
 

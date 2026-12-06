@@ -18,6 +18,7 @@ use App\Filament\Resources\Bookings\RelationManagers\FrontDeskLogsRelationManage
 use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Widgets\ArrivalsToday;
+use App\Filament\Widgets\LodgeToday;
 use App\Filament\Widgets\ReceptionStats;
 use App\Models\Booking;
 use App\Models\FrontDeskLog;
@@ -150,8 +151,16 @@ it('shows the dashboard numbers and today\'s arrivals to reception', function ()
     $this->actingAs(staffUser(StaffRole::Receptionist));
     $booking = confirmedArrival();
 
-    Livewire::test(ReceptionStats::class)->assertOk()->assertSee('Arrivals today');
+    Livewire::test(LodgeToday::class)->assertOk()->assertSee('Arrivals today')->assertSee('1 arrival');
+    Livewire::test(ReceptionStats::class)->assertOk()->assertSee('EFTs to verify');
     Livewire::test(ArrivalsToday::class)->assertCanSeeTableRecords([$booking]);
+});
+
+it('WEB-01 greets other staff on the dashboard without showing them the booking figures', function (): void {
+    $this->actingAs(staffUser(StaffRole::ContentEditor));
+    confirmedArrival();
+
+    Livewire::test(LodgeToday::class)->assertOk()->assertSee('Good')->assertDontSee('Arrivals today')->assertDontSee('1 arrival');
 });
 
 it('renders the room calendar and moves between weeks', function (): void {

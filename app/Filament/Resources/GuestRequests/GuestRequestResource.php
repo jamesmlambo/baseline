@@ -16,7 +16,6 @@ use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -31,7 +30,7 @@ class GuestRequestResource extends Resource
 {
     protected static ?string $model = GuestRequest::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBellAlert;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-bell-ringing-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

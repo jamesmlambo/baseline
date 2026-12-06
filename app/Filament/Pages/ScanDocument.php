@@ -17,7 +17,6 @@ use App\Models\Receipt;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 /**
@@ -27,7 +26,7 @@ use UnitEnum;
  */
 class ScanDocument extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQrCode;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-qr-code-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

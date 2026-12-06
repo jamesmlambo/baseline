@@ -17,7 +17,6 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -34,7 +33,7 @@ class AttendanceDayResource extends Resource
 {
     protected static ?string $model = AttendanceDay::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFingerPrint;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-fingerprint-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

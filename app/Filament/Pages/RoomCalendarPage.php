@@ -9,7 +9,6 @@ use App\Services\Reception\RoomCalendar;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use Throwable;
 use UnitEnum;
@@ -19,7 +18,7 @@ use UnitEnum;
  */
 class RoomCalendarPage extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTableCells;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-grid-nine-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

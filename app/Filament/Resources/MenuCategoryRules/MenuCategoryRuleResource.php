@@ -14,7 +14,6 @@ use Filament\Forms\Components\TimePicker;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
@@ -26,7 +25,7 @@ class MenuCategoryRuleResource extends Resource
 {
     protected static ?string $model = MenuCategoryRule::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-clock-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Leisure';
 

@@ -10,7 +10,6 @@ use App\Filament\Tables\MessageLog;
 use App\Models\Message;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -21,7 +20,7 @@ class MessageResource extends Resource
 {
     protected static ?string $model = Message::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-chats-circle-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

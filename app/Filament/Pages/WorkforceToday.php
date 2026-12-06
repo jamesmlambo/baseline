@@ -19,7 +19,6 @@ use App\Services\Staff\RosterDay;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -32,7 +31,7 @@ use UnitEnum;
  */
 class WorkforceToday extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-users-three-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

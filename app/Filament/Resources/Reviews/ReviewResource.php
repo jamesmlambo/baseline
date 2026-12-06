@@ -13,7 +13,6 @@ use App\Models\Review;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -28,7 +27,7 @@ class ReviewResource extends Resource
 {
     protected static ?string $model = Review::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedStar;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-star-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Website';
 

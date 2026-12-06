@@ -13,7 +13,6 @@ use App\Services\Staff\LeaveManager;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,7 +26,7 @@ class MyLeaveResource extends Resource
 
     protected static ?string $slug = 'my-leave';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSun;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-sun-horizon-duotone';
 
     protected static ?string $navigationLabel = 'My leave';
 

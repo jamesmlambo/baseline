@@ -11,7 +11,6 @@ use App\Services\Messaging\StaffMessages;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -25,7 +24,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 class Messages extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-chats-circle-duotone';
 
     protected static ?string $navigationLabel = 'Messages';
 

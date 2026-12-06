@@ -20,7 +20,6 @@ use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Throwable;
@@ -33,7 +32,7 @@ use Throwable;
  */
 class WhatIAmDoing extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPlayCircle;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-play-circle-duotone';
 
     protected static ?string $navigationLabel = 'What I Am Doing';
 

@@ -71,7 +71,7 @@ class EmailCentre extends Page
 {
     use WithPagination;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedEnvelope;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-envelope-simple-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Front desk';
 

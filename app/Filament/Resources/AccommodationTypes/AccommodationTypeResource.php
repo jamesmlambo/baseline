@@ -15,7 +15,6 @@ use App\Models\AccommodationType;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -23,7 +22,7 @@ class AccommodationTypeResource extends Resource
 {
     protected static ?string $model = AccommodationType::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHomeModern;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-house-line-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Bookings';
 

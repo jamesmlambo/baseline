@@ -26,7 +26,7 @@ class StaffDeviceResource extends Resource
 {
     protected static ?string $model = StaffDevice::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDevicePhoneMobile;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-device-mobile-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'People';
 

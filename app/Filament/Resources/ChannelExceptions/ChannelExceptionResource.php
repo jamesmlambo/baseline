@@ -15,7 +15,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -30,7 +29,7 @@ class ChannelExceptionResource extends Resource
 {
     protected static ?string $model = ChannelException::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedExclamationTriangle;
+    protected static string|BackedEnum|null $navigationIcon = 'phosphor-warning-duotone';
 
     protected static string|UnitEnum|null $navigationGroup = 'Bookings';
 

@@ -33,7 +33,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | BOOK-05 | Source + external reference recorded | Implemented | `bookings` columns | — |
 | WEB-06 | Prices from the rate engine | Tested | `RateCalculator`, public room pages | `InventoryTest`, `PublicSiteTest` |
 | §5.1 | All 20 public pages | Tested | `routes/web.php`, `resources/views/site` | `PublicSiteTest` |
-| WEB-01 | Mobile-first, configurable branding | Implemented (brand tokens in `app.css`; Lodge@Nyala theme for the admin and staff panels in `resources/css/filament/admin/theme.css` + `App\Support\PanelTheme`) | Layout, panel providers | Manual 375 px check; `PanelAccessTest` (WEB-01 panel branding) |
+| WEB-01 | Mobile-first, configurable branding | Implemented (brand tokens in `app.css`; Lodge@Nyala theme for the admin and staff panels in `resources/css/filament/admin/theme.css` + `App\Support\PanelTheme`; Phosphor menu icons, Manrope/Newsreader fonts and the `LodgeToday` dashboard opening panel since 6 Dec 2026) | Layout, panel providers, `LodgeToday`, staff `MyDay` | Manual 375 px and 1440 px check (light and dark); `PanelAccessTest` (WEB-01 panel branding); `ReceptionScreensTest` (WEB-01 dashboard figures by role) |
 | WEB-02 | WCAG 2.1 AA, Lighthouse ≥ 90 | Partly: automated heading/label/alt/contrast checks pass (M13); Lighthouse not run, no screen-reader test | Layout, forms | — |
 | WEB-03 | Responsive images; page and service photo galleries | Tested | `HasWebImages` conversions + srcset | `SpaPageTest`, `RoomHeaderPhotoTest` |
 | WEB-04 | SEO, OG, sitemap, structured data | Tested | Layout, `SitemapController` | `PublicSiteTest` |
