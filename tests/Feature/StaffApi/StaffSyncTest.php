@@ -207,6 +207,11 @@ it('MSG-07 lets the sender delete a message from the app, and the other phone se
         return $app;
     };
 
+    $this->getJson(route('api.staff.messages.thread', ['person' => $colleague]), $as($workerApp))
+        ->assertOk()->assertJsonPath('messages.0.can_delete', true);
+    $this->getJson(route('api.staff.messages.thread', ['person' => $worker]), $as($colleagueApp))
+        ->assertOk()->assertJsonPath('messages.0.can_delete', false);
+
     $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($colleagueApp))->assertForbidden();
 
     $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($workerApp))
