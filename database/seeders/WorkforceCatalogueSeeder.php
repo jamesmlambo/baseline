@@ -152,7 +152,14 @@ class WorkforceCatalogueSeeder extends Seeder
 
     private function duties(TaskDefinition $roomCleaning, TaskDefinition $massageRoom, TaskDefinition $generalHousekeeping, TaskDefinition $laundry, TaskDefinition $pressureWashing, TaskDefinition $roomInspection): void
     {
-        $person = fn (string $first): ?Employee => Employee::query()->whereRaw('lower(first_name) = ?', [strtolower($first)])->first();
+        // Matched like WorkforceSeeder: someone added in the admin with only a full name ("Thato") is the same person.
+        $person = fn (string $first): ?Employee => Employee::query()
+            ->where('is_demo', false)
+            ->where(fn ($query) => $query->whereRaw('lower(first_name) = ?', [strtolower($first)])
+                ->orWhereRaw('lower(full_name) = ?', [strtolower($first)])
+                ->orWhereRaw('lower(full_name) like ?', [strtolower($first).' %']))
+            ->orderBy('id')
+            ->first();
         $start = CarbonImmutable::today('Africa/Johannesburg')->toDateString();
 
         $duty = function (TaskDefinition $definition, ?Employee $employee, array $values) use ($start): void {

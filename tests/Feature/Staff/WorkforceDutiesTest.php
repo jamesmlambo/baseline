@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/StaffTestHelpers.php';
 
+use App\Enums\EmployeeStatus;
 use App\Enums\RoomFeature;
 use App\Enums\StaffRole;
 use App\Enums\TaskStatus;
@@ -697,4 +698,15 @@ it('WFM-23 refuses to make a room task for a room someone else looks after', fun
 
     expect(fn () => app(DutyScheduler::class)->roomTaskNow($theirs, $thato, sast('2027-06-14')))
         ->toThrow(InvalidArgumentException::class, 'not yours');
+});
+
+it('WFM-08 gives the supplied duties to someone added in the admin with only a full name', function (): void {
+    Employee::query()->create(['full_name' => 'Valencia', 'status' => EmployeeStatus::Active]);
+    Employee::query()->create(['full_name' => 'Isaac Demo', 'first_name' => 'Isaac', 'status' => EmployeeStatus::Active, 'is_demo' => true]);
+
+    $this->seed(WorkforceCatalogueSeeder::class);
+    $this->seed(WorkforceCatalogueSeeder::class);
+
+    expect(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('full_name', 'Valencia'))->count())->toBeGreaterThan(0)
+        ->and(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('is_demo', true))->count())->toBe(0);
 });
