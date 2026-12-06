@@ -24,7 +24,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -141,9 +141,11 @@ class EmployeeResource extends Resource
                     ->visible(fn (Employee $record): bool => $record->status === EmployeeStatus::Pending || $record->changes_submitted_at !== null)
                     ->authorize(fn (Employee $record): bool => auth()->user()->can('update', $record))
                     ->modalHeading(fn (Employee $record): string => 'Approve '.$record->displayName())
+                    ->modalDescription('Check every change below before approving. Nothing changes until you approve.')
                     ->schema(fn (Employee $record): array => [
-                        TextEntry::make('changes')->label('Changes the employee asked for')->listWithLineBreaks()->placeholder('No changes — new profile only')
-                            ->state(collect($record->pending_changes ?? [])->map(fn (mixed $value, string $field): string => str_replace('_', ' ', ucfirst($field)).': '.($field === 'photo' ? 'new photo' : ($value ?? '(remove)')))->values()->all()),
+                        ViewEntry::make('changes')->label('Changes the employee asked for')
+                            ->view('filament.employees.pending-changes')
+                            ->state(app(EmployeeProfiles::class)->pendingComparison($record)),
                     ])
                     ->modalSubmitActionLabel('Approve')
                     ->action(fn (Employee $record) => PaymentActions::run(fn () => app(EmployeeProfiles::class)->approve($record, auth()->user()), 'Approved')),

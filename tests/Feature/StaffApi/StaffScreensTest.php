@@ -22,6 +22,7 @@ use App\Models\StockItem;
 use App\Models\User;
 use App\Models\WorkActivity;
 use App\Services\Staff\Attendance\AttendanceCalculator;
+use App\Services\Staff\EmployeeProfiles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -174,6 +175,15 @@ it('MP-08 EMP-01 sends a new profile photo from the app for a manager to approve
     expect($employee->fresh()->pending_changes)->toMatchArray(['photo' => 'new'])
         ->and($employee->fresh()->hasMedia('pending_photo'))->toBeTrue()
         ->and($employee->fresh()->hasMedia('photo'))->toBeFalse();
+
+    $this->getJson(route('api.staff.me'), $app)->assertOk()->assertJsonPath('user.photo_url', null);
+
+    app(EmployeeProfiles::class)->approve($employee->fresh(), staffUser(StaffRole::Manager));
+    $this->app['auth']->forgetGuards();
+    $photoUrl = $this->getJson(route('api.staff.me'), $app)->assertOk()->json('user.photo_url');
+
+    expect($photoUrl)->toStartWith(route('api.staff.me.photo'));
+    $this->get($photoUrl, $app)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
 });
 
 it('MP-08 HK-09 records stock received and used from the app, but not corrections', function (): void {

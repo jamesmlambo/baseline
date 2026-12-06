@@ -32,6 +32,8 @@ class StaffUserResource extends JsonResource
                 ->all(),
             'two_factor' => filled($this->app_authentication_secret),
             'timezone' => 'Africa/Johannesburg',
+            // EMP-01: the approved photo, fetched with this phone's token like message attachments; null when there is none.
+            'photo_url' => ($photo = $this->employee?->getFirstMedia('photo')) !== null ? route('api.staff.me.photo', ['v' => $photo->id]) : null,
         ];
     }
 }

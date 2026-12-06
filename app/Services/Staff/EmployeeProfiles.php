@@ -9,6 +9,7 @@ use App\Enums\StaffRole;
 use App\Models\Employee;
 use App\Models\User;
 use App\Notifications\StaffAlert;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
@@ -43,7 +44,9 @@ class EmployeeProfiles
         }
 
         if ($photoPath !== null) {
-            $employee->addMedia($photoPath)->toMediaCollection('pending_photo', 'local');
+            // The site's main storage, not the server's own disk: on Laravel Cloud that disk is wiped on every deploy.
+            $employee->clearMediaCollection('pending_photo');
+            $employee->addMedia($photoPath)->toMediaCollection('pending_photo', config('filesystems.default'));
             $changes['photo'] = 'new';
         }
 
@@ -61,6 +64,34 @@ class EmployeeProfiles
     }
 
     /**
+     * EMP-01: what the employee asked to change, next to what is on file now, so whoever approves sees every change
+     * (and the new photo) before saying yes. The photo row carries both photos' private addresses.
+     *
+     * @return list<array{field: string, label: string, current: ?string, new: ?string}>
+     */
+    public function pendingComparison(Employee $employee): array
+    {
+        $labels = Employee::PROFILE_REQUIRED + ['middle_names' => 'Middle names', 'preferred_name' => 'Name they go by'];
+        $shown = fn (mixed $value): ?string => match (true) {
+            $value instanceof \DateTimeInterface => $value->format('j F Y'),
+            blank($value) => null,
+            default => (string) $value,
+        };
+
+        return collect($employee->pending_changes ?? [])
+            ->map(fn (mixed $value, string $field): array => $field === 'photo'
+                ? ['field' => 'photo', 'label' => 'Profile photo', 'current' => $employee->photoUrl(), 'new' => $employee->photoUrl(waiting: true)]
+                : [
+                    'field' => $field,
+                    'label' => $labels[$field] ?? str_replace('_', ' ', ucfirst($field)),
+                    'current' => $shown($employee->{$field}),
+                    'new' => $field === 'date_of_birth' && filled($value) ? $shown(CarbonImmutable::parse((string) $value)) : $shown($value),
+                ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Approve a new employee and/or their pending changes.
      */
     public function approve(Employee $employee, User $by): Employee
@@ -71,7 +102,7 @@ class EmployeeProfiles
         $fields = array_intersect_key($changes, array_flip(Employee::SELF_SERVICE_FIELDS));
 
         if (array_key_exists('photo', $changes)) {
-            $employee->getFirstMedia('pending_photo')?->move($employee, 'photo', 'local');
+            $employee->getFirstMedia('pending_photo')?->move($employee, 'photo', config('filesystems.default'));
         }
 
         $employee->forceFill($fields + [

@@ -97,6 +97,17 @@ class Employee extends Model implements HasMedia
         $this->addMediaCollection('pending_photo')->useDisk(config('filesystems.default'))->singleFile()->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
     }
 
+    /**
+     * WFM-01 / EMP-01: the private address of this person's photo (or of the new one waiting for approval), or null
+     * when there is none. The media id is in the address, so a new photo is never shown from an old cached copy.
+     */
+    public function photoUrl(bool $waiting = false): ?string
+    {
+        $photo = $this->getFirstMedia($waiting ? 'pending_photo' : 'photo');
+
+        return $photo === null ? null : route('staff.photo', ['employee' => $this, 'v' => $photo->id] + ($waiting ? ['waiting' => 1] : []));
+    }
+
     public function displayName(): string
     {
         return $this->preferred_name ?: $this->full_name;

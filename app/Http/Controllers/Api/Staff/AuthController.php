@@ -16,6 +16,8 @@ use App\Http\Resources\Staff\V1\StaffUserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * MP-01: staff API v1 sign-in, "who am I" and sign-out. The rules are in SignInStaffDevice and RevokeStaffDevice.
@@ -56,6 +58,22 @@ class AuthController extends Controller
         return new JsonResponse([
             'user' => StaffUserResource::make($request->user()->load('roles'))->resolve($request),
             'device' => StaffDeviceResource::make(AuthenticateStaffDevice::device($request))->resolve($request),
+        ]);
+    }
+
+    /**
+     * EMP-01: this person's own approved photo, for the app's avatar (the web uses the staff.photo route).
+     */
+    public function photo(Request $request): StreamedResponse
+    {
+        $photo = $request->user()->employee?->getFirstMedia('photo');
+
+        abort_if($photo === null, 404);
+
+        return Storage::disk($photo->disk)->response($photo->getPathRelativeToRoot(), null, [
+            'Content-Type' => $photo->mime_type,
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

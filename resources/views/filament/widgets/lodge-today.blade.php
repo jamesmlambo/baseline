@@ -5,12 +5,17 @@
 <x-filament-widgets::widget>
     <section class="lodge-hero p-6 sm:p-8">
         <div class="flex flex-wrap items-start justify-between gap-6">
-            <div class="space-y-3">
-                <p class="lodge-hero-eyebrow">{{ $this->now()->format('l j F') }} · Lodge@Nyala</p>
-                <h2 class="lodge-hero-title">{{ $this->greeting() }}, <em>{{ $this->firstName() }}</em></h2>
-                @if ($figures)
-                    <p class="lodge-hero-text text-sm sm:text-base">{{ $this->summary($figures) }}</p>
+            <div class="flex items-start gap-4 sm:gap-5">
+                @if ($photo = auth()->user()->getFilamentAvatarUrl())
+                    <img src="{{ $photo }}" alt="Your photo" class="size-16 shrink-0 rounded-full object-cover ring-2 ring-[var(--lodge-gold-400)] ring-offset-2 ring-offset-transparent sm:size-20">
                 @endif
+                <div class="space-y-3">
+                    <p class="lodge-hero-eyebrow">{{ $this->now()->format('l j F') }} · Lodge@Nyala</p>
+                    <h2 class="lodge-hero-title">{{ $this->greeting() }}, <em>{{ $this->firstName() }}</em></h2>
+                    @if ($figures)
+                        <p class="lodge-hero-text text-sm sm:text-base">{{ $this->summary($figures) }}</p>
+                    @endif
+                </div>
             </div>
 
             @if ($this->actions() !== [])

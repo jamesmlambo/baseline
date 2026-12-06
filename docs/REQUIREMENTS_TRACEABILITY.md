@@ -111,7 +111,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | HK-08 | Faults, preventive schedules, equipment history, warranties, costs; any task repeating every N days, weeks or months | Tested | `TaskManager::reportFault`, `TaskManager::createRecurring`, `RunMaintenanceSchedules`, `RepeatUnit`, Equipment | `HousekeepingTest`, `HousekeepingScreensTest`, `RecurringTasksTest` |
 | HK-09 | Stock ledger, low-stock alerts | Tested | `StockLedger` | `HousekeepingTest`, `HousekeepingScreensTest` |
 | HK-10 | Restricted lost-property log | Tested | `LostPropertyItemPolicy` | `HousekeepingTest` |
-| EMP-01 | Profiles, self-completed, approved; photo also from the staff app (My details, waits for approval) | Tested | `EmployeeProfiles`, Employees, My details | `PeopleTest`, `PeopleScreensTest`, `StaffScreensTest` (MP-08 EMP-01 photo) |
+| EMP-01 | Profiles, self-completed, approved; photo also from the staff app (My details, waits for approval); approved photo shown as the avatar (web top right, dashboards, staff app); approval shows every change and the new photo first | Tested | `EmployeeProfiles`, Employees, My details | `PeopleTest`, `PeopleScreensTest`, `StaffScreensTest` (MP-08 EMP-01 photo) |
 | EMP-02 | Rosters, leave, holidays, changes, cover | Tested | `Roster`, `LeaveManager`, roster screens | `AttendanceTest`, `PeopleTest`, `PeopleScreensTest` |
 | EMP-03 | Staff see only their own; owner/managers see all | Tested | `PeopleRecordPolicy`, My shifts/leave/attendance | `PeopleTest`, `PeopleScreensTest` |
 | EMP-04 | Off duty never absent; no non-urgent notices | Tested | `AttendanceCalculator`, `StaffAlert::via` | `AttendanceTest` |

@@ -61,6 +61,7 @@ Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
     // MP-05: an Idempotency-Key header makes any write safe to retry.
     Route::middleware(['auth:sanctum', AuthenticateStaffDevice::class, 'throttle:staff-api', IdempotentRequests::class])->group(function (): void {
         Route::get('/me', [StaffAuthController::class, 'me'])->name('me');
+        Route::get('/me/photo', [StaffAuthController::class, 'photo'])->name('me.photo');
         // MP-03: signs the app in to its private Reverb channel (App.Models.User.{id}), same rules as routes/channels.php.
         Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('broadcasting.auth');
         Route::post('/sign-out', [StaffAuthController::class, 'signOut'])->name('sign-out');
