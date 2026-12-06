@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\AuthenticateStaffDevice;
 use App\Services\Notifications\DeviceAlerts;
 use App\Services\Staff\MyDay;
+use App\Services\Staff\StaffAppFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,9 +17,15 @@ use Illuminate\Http\Request;
  */
 class MyDayController extends Controller
 {
-    public function show(Request $request, MyDay $day): JsonResponse
+    /**
+     * The home card, plus MP-07 the features this person may use, so the app follows role changes within one refresh.
+     */
+    public function show(Request $request, MyDay $day, StaffAppFeatures $features): JsonResponse
     {
-        return new JsonResponse(['my_day' => $day->summary($request->user())]);
+        return new JsonResponse([
+            'my_day' => $day->summary($request->user()),
+            'features' => $features->for($request->user()),
+        ]);
     }
 
     /**

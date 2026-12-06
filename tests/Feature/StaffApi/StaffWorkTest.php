@@ -168,3 +168,20 @@ it('MP-02 DASH-01 NOTIF-01 gives the day card and new alerts once per device, st
     $this->getJson(route('api.staff.alerts'), $app)->assertOk()->assertJsonCount(0, 'alerts');
     $this->getJson(route('api.staff.my-day'), $app)->assertOk()->assertJsonPath('my_day.tasks.open', 1);
 });
+
+it('MP-07 lists the staff screens a person may use, from the staff panel, and follows a new role at once', function (): void {
+    $worker = staffUser(StaffRole::MaintenanceWorker);
+    $app = workApp($worker);
+
+    $features = collect($this->getJson(route('api.staff.my-day'), $app)->assertOk()->json('features'));
+    expect($features->pluck('key'))->toContain('my-tasks', 'messages')->not->toContain('inspections');
+    expect($features->firstWhere('key', 'my-tasks'))->toMatchArray([
+        'label' => 'My tasks',
+        'url' => route('filament.staff.resources.my-tasks.index'),
+    ]);
+
+    $worker->assignRole(StaffRole::Inspector->value);
+    $this->app['auth']->forgetGuards();
+
+    expect($this->getJson(route('api.staff.my-day'), $app)->assertOk()->json('features.*.key'))->toContain('inspections');
+});
