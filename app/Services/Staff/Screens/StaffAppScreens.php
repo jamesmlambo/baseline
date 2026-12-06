@@ -19,6 +19,7 @@ final class StaffAppScreens
         StockScreen::class,
         InspectionsScreen::class,
         KitchenScreen::class,
+        WhatIAmDoingScreen::class,
     ];
 
     public function find(string $key): ?StaffAppScreen

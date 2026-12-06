@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
-use App\Enums\TaskStatus;
 use App\Models\ActivityType;
 use App\Models\AttendanceDay;
 use App\Models\Employee;
@@ -15,8 +14,8 @@ use App\Services\Staff\Attendance\AttendanceSummary;
 use App\Services\Staff\Roster;
 use App\Services\Staff\RosterDay;
 use App\Services\Workforce\DutyScheduler;
-use App\Services\Workforce\RoomResponsibilities;
 use App\Services\Workforce\WorkActivities;
+use App\Services\Workforce\WorkdayOverview;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
@@ -110,10 +109,7 @@ class WhatIAmDoing extends Page
      */
     public function rooms(): array
     {
-        $mine = app(RoomResponsibilities::class)->roomsFor($this->employee(), $this->today());
-        $others = Room::query()->where('is_active', true)->whereNotIn('id', $mine->pluck('id'))->orderBy('name')->get();
-
-        return ['mine' => $mine->sortBy('name')->values(), 'others' => $others];
+        return app(WorkdayOverview::class)->rooms($this->employee(), $this->today());
     }
 
     /**
@@ -133,17 +129,7 @@ class WhatIAmDoing extends Page
      */
     public function todaysTasks(): Collection
     {
-        $endOfToday = $this->today()->endOfDay();
-
-        return Task::query()
-            ->where('assigned_to', auth()->id())
-            ->whereIn('status', TaskStatus::openCases())
-            ->where(fn ($query) => $query->whereNull('due_at')->orWhere('due_at', '<=', $endOfToday))
-            ->with('room')
-            ->orderByRaw("case priority when 'urgent' then 0 when 'high' then 1 when 'normal' then 2 else 3 end")
-            ->orderByRaw('due_at is null, due_at')
-            ->limit(30)
-            ->get();
+        return app(WorkdayOverview::class)->todaysTasks(auth()->user(), $this->today());
     }
 
     public function rosterDay(): RosterDay
@@ -209,22 +195,7 @@ class WhatIAmDoing extends Page
             return;
         }
 
-        $type = ActivityType::query()->active()->get()
-            ->first(fn (ActivityType $type): bool => in_array($task->type->value, $type->task_types ?? [], true))
-            ?? ActivityType::query()->active()->where('needs', 'description')->first();
-
-        if ($type === null) {
-            Notification::make()->title('No activity type fits this task. Ask a manager to add one.')->warning()->send();
-
-            return;
-        }
-
-        $this->attempt(fn () => app(WorkActivities::class)->start(auth()->user(), $type, [
-            'task_id' => $task->id,
-            'room_id' => $task->room_id,
-            'location' => $task->location ?? ($type->needs === 'location' ? $task->title : null),
-            'description' => $type->needs === 'description' ? $task->title : null,
-        ]), 'Started');
+        $this->attempt(fn () => app(WorkActivities::class)->startFromTask(auth()->user(), $task), 'Started');
     }
 
     public function pause(): void

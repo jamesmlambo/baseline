@@ -102,6 +102,29 @@ class WorkActivities
         return $activity->load(['type', 'room', 'task']);
     }
 
+    /**
+     * WFM-16: start work straight from one of the person's assigned tasks, under the activity type made for that kind
+     * of task (or the "describe it" type), with the task's room, place or title filled in. Shared by the web and apps.
+     */
+    public function startFromTask(User $by, Task $task): WorkActivity
+    {
+        if ($task->assigned_to !== $by->id) {
+            throw new InvalidArgumentException('That task is not one of your open tasks.');
+        }
+
+        $type = ActivityType::query()->active()->get()
+            ->first(fn (ActivityType $type): bool => in_array($task->type->value, $type->task_types ?? [], true))
+            ?? ActivityType::query()->active()->where('needs', 'description')->first()
+            ?? throw new InvalidArgumentException('No activity type fits this task. Ask a manager to add one.');
+
+        return $this->start($by, $type, [
+            'task_id' => $task->id,
+            'room_id' => $task->room_id,
+            'location' => $task->location ?? ($type->needs === 'location' ? $task->title : null),
+            'description' => $type->needs === 'description' ? $task->title : null,
+        ]);
+    }
+
     public function pause(User $by): WorkActivity
     {
         $activity = $this->mine($by);

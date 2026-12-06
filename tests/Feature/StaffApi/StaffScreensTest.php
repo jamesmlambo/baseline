@@ -13,12 +13,14 @@ use App\Enums\PunchDirection;
 use App\Enums\RoomCleaningStatus;
 use App\Enums\StaffDevicePlatform;
 use App\Enums\StaffRole;
+use App\Models\ActivityType;
 use App\Models\Inspection;
 use App\Models\KitchenTicket;
 use App\Models\LeaveRequest;
 use App\Models\Room;
 use App\Models\StockItem;
 use App\Models\User;
+use App\Models\WorkActivity;
 use App\Services\Staff\Attendance\AttendanceCalculator;
 
 beforeEach(function (): void {
@@ -205,4 +207,47 @@ it('MP-08 LSR-04 runs the kitchen queue from the app, showing allergens, with th
         ->assertOk()->assertJsonCount(0, 'screen.blocks.1.items');
 
     expect($ticket->fresh()->status)->toBe(KitchenTicketStatus::Delivered);
+});
+
+it('MP-08 WFM-15 starts, pauses and finishes work from the app, the same record as the web', function (): void {
+    $user = staffUser(StaffRole::HousekeepingWorker);
+    activeEmployee($user);
+    $room = Room::factory()->create(['name' => 'Demo Room A']);
+    $cleaning = ActivityType::query()->create(['name' => 'Cleaning a room', 'needs' => 'room']);
+    $app = screensApp($user);
+
+    $screen = $this->getJson(route('api.staff.features.show', 'what-i-am-doing'), $app)->assertOk()->json('screen');
+    $start = collect($screen['blocks'])->firstWhere('title', 'Start something')['items'][0]['actions'][0];
+    expect($start['key'])->toBe("start-type-{$cleaning->id}")
+        ->and($start['fields'][0])->toMatchArray(['name' => 'room_id', 'required' => true]);
+
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', $start['key']]), ['values' => []], $app)
+        ->assertUnprocessable()->assertJsonPath('errors.action.0', 'Choose the room.');
+
+    $started = $this->postJson(route('api.staff.features.run', ['what-i-am-doing', $start['key']]), ['values' => ['room_id' => (string) $room->id]], $app)
+        ->assertOk()->assertJsonPath('message', 'Started')->json('screen');
+    expect(collect($started['blocks'])->firstWhere('title', 'Now doing')['items'][0])->toMatchArray(['title' => 'Cleaning a room', 'subtitle' => 'Demo Room A'])
+        ->and(collect($started['actions'])->pluck('key')->all())->toBe(['pause', 'finish']);
+
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', 'pause']), [], $app)->assertOk()->assertJsonPath('screen.actions.0.key', 'resume');
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', 'resume']), [], $app)->assertOk();
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', 'finish']), ['values' => ['notes' => 'All good']], $app)
+        ->assertOk()->assertJsonPath('message', 'Finished: 0 min.');
+
+    expect(WorkActivity::query()->sole())->status->toBe(WorkActivity::FINISHED)->notes->toBe('All good');
+});
+
+it('MP-08 WFM-16 starts work straight from one of today\'s tasks, but not someone else\'s', function (): void {
+    $user = staffUser(StaffRole::HousekeepingWorker);
+    activeEmployee($user);
+    ActivityType::query()->create(['name' => 'Cleaning a room', 'needs' => 'room', 'task_types' => ['checkout_clean']]);
+    $mine = taskFor($user);
+    $theirs = taskFor(staffUser(StaffRole::HousekeepingWorker));
+    $app = screensApp($user);
+
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', 'start-task']), ['item' => (string) $theirs->id], $app)
+        ->assertUnprocessable()->assertJsonPath('errors.action.0', 'That task is not one of your open tasks.');
+
+    $this->postJson(route('api.staff.features.run', ['what-i-am-doing', 'start-task']), ['item' => (string) $mine->id], $app)->assertOk();
+    expect(WorkActivity::query()->sole()->task_id)->toBe($mine->id);
 });
