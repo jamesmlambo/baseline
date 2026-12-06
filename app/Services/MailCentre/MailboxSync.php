@@ -102,7 +102,8 @@ class MailboxSync
 
     private function syncFolder(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
     {
-        $lock = Cache::lock('mail-centre:sync-folder:'.$folder->id, 300);
+        $seconds = max(0, (int) config('mail_centre.folder_seconds', 40));
+        $lock = Cache::lock('mail-centre:sync-folder:'.$folder->id, $seconds + 20);
 
         if (! $lock->get()) {
             // Another run is reading this folder right now.
@@ -125,6 +126,7 @@ class MailboxSync
 
             sort($uids);
             $saved = 0;
+            $stopAt = microtime(true) + $seconds;
 
             foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
                 $remote = $server->fetch($folder->path, $uid);
@@ -135,6 +137,10 @@ class MailboxSync
 
                 $folder->last_uid = max($folder->last_uid, $uid);
                 $folder->save();
+
+                if (microtime(true) >= $stopAt) {
+                    break;
+                }
             }
 
             $folder->forceFill(['last_synced_at' => now()])->save();

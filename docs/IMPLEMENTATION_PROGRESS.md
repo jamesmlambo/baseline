@@ -1059,3 +1059,9 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Why features were missing on Cloud:** Cloud runs the same code, but set-up lives in each site's database. Email Centre needs a mailbox assigned to the person; the staff screens need an employee record; and the staff, timetables, duties, task list and settings were seeded on the laptop only.
 - **Done:** `SiteSetupSeeder` runs the seeders that only add what is missing: roles, settings, website pages, message templates, checklists, channels, workforce and catalogue. Rooms, amenities and photos are left out. Cloud's deploy command runs it after the migrations, so set-up added later reaches Cloud with the code. Mailboxes (password) and staff logins are still entered in each site's admin.
 - **Tests:** `tests/Feature/SiteSetupSeederTest.php`.
+
+## Email Centre: Inbox stuck after a stopped check (MAIL-01, Cloud test 6 Dec 2026)
+
+- **Problem:** on Cloud a new email was in Gmail but not in the Email Centre, while "Check now" said "1 new email" (that was a Sent message). The Cloud site goes to sleep and restarts the `mail:listen` process. A check stopped in the middle of the first 30-day import never released its folder lock, which lasted 5 minutes, so every check in that time skipped the Inbox.
+- **Fix:** one folder is read for at most `mail_centre.folder_seconds` (40 s) per run; the rest follows on the next run. The folder lock now lasts that long plus 20 s, so a stopped check blocks a folder for about a minute at most.
+- **Tests:** `MailSyncTest` (time limit, carries on next run).

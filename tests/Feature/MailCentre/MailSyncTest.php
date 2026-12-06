@@ -205,3 +205,17 @@ it('MAIL-01 finds folders by their usual names on servers without special-use fl
         'inbox' => 'INBOX', 'sent' => 'INBOX.Sent', 'drafts' => 'INBOX.Drafts', 'spam' => 'INBOX.spam', 'trash' => 'INBOX.Trash', 'archive' => 'Old Mail',
     ]);
 });
+
+it('MAIL-01 stops reading a folder after its time limit and carries on from there on the next check', function (): void {
+    config(['mail_centre.folder_seconds' => 0]);
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+
+    $first = app(MailboxSync::class)->run($mailbox, only: MailFolderRole::Inbox);
+    $second = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($first->new_messages)->toBe(1)
+        ->and($second->new_messages)->toBe(1)
+        ->and(MailMessage::query()->count())->toBe(2);
+});

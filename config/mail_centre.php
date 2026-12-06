@@ -13,6 +13,10 @@ return [
     // Most messages saved per folder in one sync run; the rest follow on the next run.
     'batch_size' => (int) env('MAIL_CENTRE_BATCH_SIZE', 200),
 
+    // Longest one folder is read in one run; the rest follow on the next run. Its lock lasts a little longer, so a
+    // check that was stopped half-way (a server going to sleep) blocks that folder for about a minute at most.
+    'folder_seconds' => (int) env('MAIL_CENTRE_FOLDER_SECONDS', 40),
+
     // Back-off after failed syncs: 2, 4, 8 … minutes, never more than this.
     'max_backoff_minutes' => 60,
 
