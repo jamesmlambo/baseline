@@ -1053,3 +1053,9 @@ Clicking or tapping a photo on room pages, the Spa page (treatments and gallery)
 - **Dashboard:** the new `LodgeToday` widget opens the dashboard with a greeting, the day in one sentence, quick links (New booking, Room calendar, Email Centre, each shown only to people who may open it) and four figures: arrivals, departures, in house and free rooms tonight. The figures are shown to front-desk roles only. `ReceptionStats` now has five "needs attention" cards that are tinted only when something is waiting. The Filament account card was removed (sign out stays in the user menu).
 - **Staff panel:** the home card (`MyDay`) uses the same hero and tiles, and each link shows the icon of its menu entry. What I Am Doing uses the same cards, with the running activity shown on the dark hero with a live dot and a large timer.
 - **Tests:** `ReceptionScreensTest` (LodgeToday figures for reception, none for a content editor), `StaffMessagesTest` (DASH-01), `StaffWorkTest` (MP-07 app icon names). Checked in the browser at 1440 px (light and dark) and 375 px.
+
+## Cloud gets the laptop's set-up (owner request 6 Dec 2026)
+
+- **Why features were missing on Cloud:** Cloud runs the same code, but set-up lives in each site's database. Email Centre needs a mailbox assigned to the person; the staff screens need an employee record; and the staff, timetables, duties, task list and settings were seeded on the laptop only.
+- **Done:** `SiteSetupSeeder` runs the seeders that only add what is missing: roles, settings, website pages, message templates, checklists, channels, workforce and catalogue. Rooms, amenities and photos are left out. Cloud's deploy command runs it after the migrations, so set-up added later reaches Cloud with the code. Mailboxes (password) and staff logins are still entered in each site's admin.
+- **Tests:** `tests/Feature/SiteSetupSeederTest.php`.
