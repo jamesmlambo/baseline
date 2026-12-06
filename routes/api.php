@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\Staff\AuthController as StaffAuthController;
 use App\Http\Controllers\Api\Staff\DeviceController as StaffDeviceController;
+use App\Http\Controllers\Api\Staff\FeatureController as StaffFeatureController;
 use App\Http\Controllers\Api\Staff\MessageController as StaffMessageController;
 use App\Http\Controllers\Api\Staff\MyDayController;
 use App\Http\Controllers\Api\Staff\TaskController as StaffTaskController;
@@ -70,6 +71,10 @@ Route::prefix('staff/v1')->name('api.staff.')->group(function (): void {
         // MP-02: what a staff phone needs first.
         Route::get('/my-day', [MyDayController::class, 'show'])->name('my-day');
         Route::get('/alerts', [MyDayController::class, 'alerts'])->name('alerts');
+
+        // MP-08: staff screens the app draws from a description, so new features need no app update.
+        Route::get('/features/{feature}', [StaffFeatureController::class, 'show'])->where('feature', '[a-z0-9-]+')->name('features.show');
+        Route::post('/features/{feature}/actions/{action}', [StaffFeatureController::class, 'run'])->where(['feature' => '[a-z0-9-]+', 'action' => '[a-z0-9-]+'])->name('features.run');
 
         Route::whereNumber('task')->group(function (): void {
             Route::get('/tasks', [StaffTaskController::class, 'index'])->name('tasks.index');

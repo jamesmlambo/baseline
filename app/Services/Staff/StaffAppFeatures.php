@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Staff;
 
 use App\Models\User;
+use App\Services\Staff\Screens\StaffAppScreens;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
@@ -20,12 +21,15 @@ use Illuminate\Support\Facades\Auth;
  * Every page and resource in the /staff panel that this person can open becomes one feature, decided by that screen's
  * own access check (its roles and policies). So giving someone a role, or adding a new screen to the staff panel,
  * changes what their phone shows on its next refresh, with no app update. The app opens features it has a screen for
- * natively and opens the rest on the staff website.
+ * natively and opens the rest on the staff website. MP-08: "screen" is true when the app can draw it from
+ * GET /features/{key}, with no app update.
  */
 final class StaffAppFeatures
 {
+    public function __construct(private readonly StaffAppScreens $screens) {}
+
     /**
-     * @return list<array{key: string, label: string, group: string|null, icon: string|null, url: string}>
+     * @return list<array{key: string, label: string, group: string|null, icon: string|null, url: string, screen: bool}>
      */
     public function for(User $user): array
     {
@@ -69,7 +73,7 @@ final class StaffAppFeatures
     }
 
     /**
-     * @return array{key: string, label: string, group: string|null, icon: string|null, url: string, sort: int}
+     * @return array{key: string, label: string, group: string|null, icon: string|null, url: string, screen: bool, sort: int}
      */
     private function feature(string $slug, mixed $label, mixed $group, mixed $icon, string $url, ?int $sort): array
     {
@@ -79,6 +83,7 @@ final class StaffAppFeatures
             'group' => $group === null ? null : strip_tags((string) ($group instanceof BackedEnum ? $group->value : $group)),
             'icon' => $this->iconName($icon),
             'url' => $url,
+            'screen' => $this->screens->has($slug),
             'sort' => $sort ?? PHP_INT_MAX,
         ];
     }
