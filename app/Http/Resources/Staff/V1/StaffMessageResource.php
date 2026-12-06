@@ -24,9 +24,11 @@ class StaffMessageResource extends JsonResource
         return [
             'id' => $this->id,
             'mine' => $this->sender_id === $request->user()?->id,
-            'body' => $this->body,
+            'body' => $this->isRemoved() ? null : $this->body,
             'sent_at' => $this->created_at?->toIso8601String(),
             'read_at' => $this->read_at?->toIso8601String(),
+            'deleted' => $this->isRemoved(),
+            'can_delete' => $request->user()?->can('delete', $this->resource) ?? false,
             'attachments' => $this->getMedia('attachments')->map(fn (Media $media): array => [
                 'id' => $media->id,
                 'name' => $media->file_name,

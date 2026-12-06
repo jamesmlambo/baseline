@@ -42,7 +42,13 @@ class StaffMessage extends Model implements HasMedia
         return [
             'body' => 'encrypted',
             'read_at' => 'datetime',
+            'removed_at' => 'datetime',
         ];
+    }
+
+    public function isRemoved(): bool
+    {
+        return $this->removed_at !== null;
     }
 
     /**

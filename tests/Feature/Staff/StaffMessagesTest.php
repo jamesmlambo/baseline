@@ -195,3 +195,43 @@ it('MSG-07 lets only the sender and the recipient open an attachment', function 
     auth()->logout();
     $this->get($url)->assertForbidden();
 });
+
+it('MSG-07 lets the sender delete a message for both people: the text and files are gone and the chat says so', function (): void {
+    Storage::fake(config('filesystems.default'));
+    $thato = staffUser(StaffRole::HousekeepingWorker);
+    $valencia = staffUser(StaffRole::HousekeepingWorker);
+    $message = app(StaffMessages::class)->send($thato, $valencia, 'Wrong room, sorry', [pdfFile('roster.pdf')]);
+
+    $this->actingAs($thato);
+    Livewire::test(Messages::class, ['with' => $valencia->id])
+        ->assertSee('Delete')
+        ->call('deleteMessage', $message->id)
+        ->assertSee('Message deleted')
+        ->assertDontSee('Wrong room, sorry')
+        ->assertDontSee('roster.pdf');
+
+    $message->refresh();
+    expect($message->isRemoved())->toBeTrue()
+        ->and($message->body)->toBe('')
+        ->and($message->getMedia('attachments'))->toBeEmpty()
+        ->and(app(StaffMessages::class)->unreadCount($valencia))->toBe(0)
+        ->and(DB::table('activity_log')->where('event', 'staff_message_deleted')->value('description'))->toBe('Message deleted')
+        ->and(DB::table('activity_log')->where('event', 'staff_message_deleted')->value('properties'))->not->toContain('Wrong room');
+
+    $this->actingAs($valencia);
+    Livewire::test(Messages::class, ['with' => $thato->id])->assertSee('Message deleted')->assertDontSee('Wrong room, sorry');
+});
+
+it('MSG-07 does not let the recipient or anyone else delete a message', function (): void {
+    $thato = staffUser(StaffRole::HousekeepingWorker);
+    $valencia = staffUser(StaffRole::HousekeepingWorker);
+    $manager = staffUser(StaffRole::Manager);
+    $message = app(StaffMessages::class)->send($thato, $valencia, 'Towels please');
+
+    $this->actingAs($valencia);
+    Livewire::test(Messages::class, ['with' => $thato->id])->assertDontSee('wire:click="deleteMessage', false)->call('deleteMessage', $message->id);
+
+    expect(fn () => app(StaffMessages::class)->delete($manager, $message))->toThrow(AuthorizationException::class)
+        ->and($message->fresh()->isRemoved())->toBeFalse()
+        ->and($message->fresh()->body)->toBe('Towels please');
+});

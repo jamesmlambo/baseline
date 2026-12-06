@@ -51,11 +51,12 @@ abstract class StaffAppScreen
     /**
      * @param  array<string, mixed>  $values
      * @param  array<string, mixed>  $rules
+     * @param  array<string, string>  $messages
      * @return array<string, mixed>
      */
-    protected function validate(array $values, array $rules): array
+    protected function validate(array $values, array $rules, array $messages = []): array
     {
-        return Validator::make($values, $rules)->validate();
+        return Validator::make($values, $rules, $messages)->validate();
     }
 
     protected function refuse(string $message = 'That button is not available here.'): never

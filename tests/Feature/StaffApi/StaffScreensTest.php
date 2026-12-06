@@ -22,6 +22,8 @@ use App\Models\StockItem;
 use App\Models\User;
 use App\Models\WorkActivity;
 use App\Services\Staff\Attendance\AttendanceCalculator;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->travelTo(sast('2027-06-14 23:30'));
@@ -149,6 +151,29 @@ it('MP-08 EMP-01 sends changed details from the app for a manager to approve, wi
 
     expect($employee->fresh()->pending_changes)->toMatchArray(['phone' => '+27825550000', 'surname' => 'Demo'])
         ->and($employee->fresh()->phone)->toBeNull();
+});
+
+it('MP-08 EMP-01 sends a new profile photo from the app for a manager to approve, with the web\'s photo rules', function (): void {
+    Storage::fake('local');
+    $user = staffUser(StaffRole::HousekeepingWorker);
+    $employee = activeEmployee($user);
+    $app = screensApp($user);
+    $run = route('api.staff.features.run', ['my-profile', 'photo']);
+
+    $screen = $this->getJson(route('api.staff.features.show', 'my-profile'), $app)->assertOk()->json('screen');
+    expect(collect($screen['actions'])->firstWhere('key', 'photo')['fields'][0]['type'])->toBe('photo');
+
+    $this->post($run, ['values' => ['photo' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf')]], $app + ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('photo');
+    $this->post($run, ['values' => ['photo' => UploadedFile::fake()->image('me.jpg')->size(5000)]], $app + ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('photo');
+
+    $this->post($run, ['values' => ['photo' => UploadedFile::fake()->image('me.jpg', 600, 600)]], $app + ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('message', 'Photo sent for approval');
+
+    expect($employee->fresh()->pending_changes)->toMatchArray(['photo' => 'new'])
+        ->and($employee->fresh()->hasMedia('pending_photo'))->toBeTrue()
+        ->and($employee->fresh()->hasMedia('photo'))->toBeFalse();
 });
 
 it('MP-08 HK-09 records stock received and used from the app, but not corrections', function (): void {

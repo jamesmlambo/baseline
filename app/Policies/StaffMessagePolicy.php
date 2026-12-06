@@ -34,9 +34,12 @@ class StaffMessagePolicy
         return false;
     }
 
+    /**
+     * MSG-07: only the sender deletes a message, for both people, at any time (owner decision 6 Dec 2026).
+     */
     public function delete(User $user, StaffMessage $message): bool
     {
-        return false;
+        return $message->sender_id === $user->id && ! $message->isRemoved() && self::canMessage($user);
     }
 
     public static function canMessage(User $user): bool

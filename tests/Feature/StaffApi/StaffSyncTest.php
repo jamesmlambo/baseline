@@ -12,6 +12,7 @@ use App\Models\StaffSyncRemoval;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\Housekeeping\TaskManager;
+use App\Services\Messaging\StaffMessages;
 use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {
@@ -190,4 +191,34 @@ it('MP-05 does not show someone else\'s task in a conflict answer', function ():
 
     $this->postJson(route('api.staff.tasks.start', $theirs), [], syncApp($worker) + ['If-Match' => '1'])
         ->assertForbidden()->assertJsonMissingPath('task');
+});
+
+it('MSG-07 lets the sender delete a message from the app, and the other phone sees it deleted on its next check', function (): void {
+    $worker = staffUser(StaffRole::HousekeepingWorker);
+    $colleague = staffUser(StaffRole::MaintenanceWorker);
+    $workerApp = syncApp($worker);
+    $colleagueApp = syncApp($colleague);
+    $outsiderApp = syncApp(staffUser(StaffRole::KitchenStaff));
+    $message = app(StaffMessages::class)->send($worker, $colleague, 'Room 4 needs towels');
+    $since = now()->subSecond()->toIso8601String();
+    $as = function (array $app): array {
+        app('auth')->forgetGuards();
+
+        return $app;
+    };
+
+    $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($colleagueApp))->assertForbidden();
+
+    $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($workerApp))
+        ->assertOk()
+        ->assertJsonPath('message.deleted', true)
+        ->assertJsonPath('message.body', null)
+        ->assertJsonPath('message.can_delete', false);
+
+    $this->getJson(route('api.staff.messages.thread', ['person' => $worker, 'since' => $since]), $as($colleagueApp))
+        ->assertOk()
+        ->assertJsonPath('messages.0.id', $message->id)
+        ->assertJsonPath('messages.0.deleted', true);
+
+    $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($outsiderApp))->assertNotFound();
 });

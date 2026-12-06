@@ -163,6 +163,25 @@ class Messages extends Page
         }
     }
 
+    /**
+     * MSG-07: the sender deletes their message for both people (the button asks first).
+     */
+    public function deleteMessage(int $messageId): void
+    {
+        $message = StaffMessage::query()->involving((int) auth()->id())->find($messageId);
+
+        if ($message === null) {
+            return;
+        }
+
+        try {
+            app(StaffMessages::class)->delete(auth()->user(), $message);
+            Notification::make()->success()->title('Message deleted')->send();
+        } catch (AuthorizationException $exception) {
+            Notification::make()->danger()->title('Not deleted')->body($exception->getMessage())->send();
+        }
+    }
+
     public static function roleLabel(User $user): string
     {
         return StaffMessages::roleLabel($user);

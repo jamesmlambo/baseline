@@ -90,6 +90,29 @@ class StaffMessages
     }
 
     /**
+     * MSG-07: the sender deletes their message for both people. The text is emptied and the files are removed, so
+     * nothing of it can be read any more; the chat shows "Message deleted" in its place. The activity log keeps only
+     * that a message was deleted, never what it said.
+     */
+    public function delete(User $by, StaffMessage $message): StaffMessage
+    {
+        if (! $by->can('delete', $message)) {
+            throw new AuthorizationException($message->isRemoved() ? 'That message is already deleted.' : 'You can only delete messages you sent.');
+        }
+
+        DB::transaction(function () use ($message): void {
+            $message->clearMediaCollection('attachments');
+            $message->forceFill(['body' => '', 'removed_at' => now()])->save();
+        });
+
+        activity('messaging')->causedBy($by)->performedOn($message)->event('staff_message_deleted')
+            ->withProperties(['recipient_id' => $message->recipient_id])
+            ->log('Message deleted');
+
+        return $message;
+    }
+
+    /**
      * PDF and pictures only, checked from the file's content (not its name), at most five of 10 MB each.
      *
      * @param  list<UploadedFile>  $attachments
@@ -125,7 +148,7 @@ class StaffMessages
             ->map(fn (Collection $thread): array => [
                 'person' => $thread->first()->sender_id === $user->id ? $thread->first()->recipient : $thread->first()->sender,
                 'last' => $thread->first(),
-                'unread' => $thread->where('recipient_id', $user->id)->whereNull('read_at')->count(),
+                'unread' => $thread->where('recipient_id', $user->id)->whereNull('read_at')->whereNull('removed_at')->count(),
             ])
             ->values();
     }
@@ -151,7 +174,7 @@ class StaffMessages
 
     public function unreadCount(User $user): int
     {
-        return StaffMessage::query()->where('recipient_id', $user->id)->whereNull('read_at')->count();
+        return StaffMessage::query()->where('recipient_id', $user->id)->whereNull('read_at')->whereNull('removed_at')->count();
     }
 
     /**

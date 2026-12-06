@@ -29,7 +29,7 @@
                                 @endif
                             </span>
                             <span class="block truncate text-sm font-normal text-gray-500">
-                                {{ $conversation['last']->sender_id === auth()->id() ? 'You: ' : '' }}{{ filled($conversation['last']->body) ? \Illuminate\Support\Str::limit($conversation['last']->body, 60) : 'Attachment' }}
+                                {{ $conversation['last']->sender_id === auth()->id() ? 'You: ' : '' }}{{ $conversation['last']->isRemoved() ? 'Message deleted' : (filled($conversation['last']->body) ? \Illuminate\Support\Str::limit($conversation['last']->body, 60) : 'Attachment') }}
                             </span>
                             <span class="block text-xs font-normal text-gray-400">{{ $conversation['last']->created_at->setTimezone('Africa/Johannesburg')->format('D j M H:i') }}</span>
                         </button>
@@ -46,7 +46,9 @@
                     @forelse ($this->thread() as $message)
                         @php($mine = $message->sender_id === auth()->id())
                         <div @class(['max-w-[80%] rounded-lg px-3 py-2', 'self-end bg-primary-50 dark:bg-primary-500/10' => $mine, 'self-start bg-gray-100 dark:bg-white/5' => ! $mine])>
-                            @if (filled($message->body))
+                            @if ($message->isRemoved())
+                                <p class="text-sm italic text-gray-500">Message deleted</p>
+                            @elseif (filled($message->body))
                                 <p class="whitespace-pre-line text-sm">{{ $message->body }}</p>
                             @endif
                             @foreach ($message->getMedia('attachments') as $file)
@@ -65,7 +67,12 @@
                             @endforeach
                             <p class="mt-1 text-xs text-gray-500">
                                 {{ $message->created_at->setTimezone('Africa/Johannesburg')->format('D j M H:i') }}
-                                @if ($mine) · {{ $message->read_at ? 'Read' : 'Sent' }} @endif
+                                @if ($mine && ! $message->isRemoved()) · {{ $message->read_at ? 'Read' : 'Sent' }} @endif
+                                @can('delete', $message)
+                                    · <button type="button" class="text-gray-500 underline-offset-2 hover:text-danger-600 hover:underline"
+                                        wire:click="deleteMessage({{ $message->id }})"
+                                        wire:confirm="Delete this message for you and {{ $person->name }}? This cannot be undone.">Delete</button>
+                                @endcan
                             </p>
                         </div>
                     @empty

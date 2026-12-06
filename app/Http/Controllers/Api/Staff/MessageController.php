@@ -91,6 +91,17 @@ class MessageController extends Controller
     }
 
     /**
+     * MSG-07: the sender deletes their message for both people; anyone else gets the web's refusal as a 403.
+     */
+    public function destroy(Request $request, StaffMessage $message): JsonResponse
+    {
+        $this->allowed($request);
+        abort_unless(in_array($request->user()->id, [$message->sender_id, $message->recipient_id], true), 404);
+
+        return new JsonResponse(['message' => StaffMessageResource::make($this->messages->delete($request->user(), $message))->resolve($request)]);
+    }
+
+    /**
      * The same rule as the website: only the message's sender and recipient may open its attachment.
      */
     public function attachment(Request $request, StaffMessage $message, Media $media, StaffMessageAttachments $attachments): StreamedResponse

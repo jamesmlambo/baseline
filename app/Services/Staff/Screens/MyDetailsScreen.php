@@ -9,12 +9,12 @@ use App\Models\Employee;
 use App\Models\User;
 use App\Services\Staff\EmployeeProfiles;
 use App\Support\PhoneNumbers;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
  * MP-08 / EMP-01: the person's own details, as on the staff website's My details. Changes go through EmployeeProfiles
- * and wait for a manager's approval. The photo is still changed on the website, until the app can send pictures in a
- * form.
+ * and wait for a manager's approval, the photo too (sent as a form upload in values[photo], as on the website).
  */
 final class MyDetailsScreen extends StaffAppScreen
 {
@@ -68,17 +68,32 @@ final class MyDetailsScreen extends StaffAppScreen
             ];
         }
 
-        if ($missing !== [] && in_array('Photo', $missing, true)) {
-            $screen->notice('Add your photo on the staff website, under My details.', 'info');
-        }
+        $rows[] = [
+            'id' => 'photo',
+            'title' => 'Profile photo',
+            'subtitle' => match (true) {
+                array_key_exists('photo', $pending) => 'New photo sent',
+                $employee->hasMedia('photo') => 'Added',
+                default => 'Not given',
+            },
+            'muted' => ! $employee->hasMedia('photo') && ! array_key_exists('photo', $pending),
+            'badge' => array_key_exists('photo', $pending) ? ['label' => 'Waiting for approval', 'tone' => 'warn'] : null,
+        ];
 
         return $screen
             ->list($rows)
-            ->action('save', 'Change my details', $this->fields($employee));
+            ->action('save', 'Change my details', $this->fields($employee))
+            ->action('photo', $employee->hasMedia('photo') ? 'Change my photo' : 'Add my photo', [
+                StaffScreen::field('photo', 'Profile photo', 'photo', required: true, help: 'A clear photo of your face. Only managers see it.'),
+            ], 'secondary');
     }
 
     public function handle(User $user, string $action, ?string $item, array $values): string
     {
+        if ($action === 'photo') {
+            return $this->photo($user, $values);
+        }
+
         if ($action !== 'save') {
             $this->refuse();
         }
@@ -109,6 +124,23 @@ final class MyDetailsScreen extends StaffAppScreen
         $changes = array_intersect_key($data, array_flip(array_keys($values)));
 
         return $this->attempt(fn () => $this->profiles->submit($employee, $changes, null, $user), 'Sent for approval');
+    }
+
+    /**
+     * The same photo rules as the website's My details upload.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function photo(User $user, array $values): string
+    {
+        $data = $this->validate($values, [
+            'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096'],
+        ], ['photo.required' => 'Choose a photo first.']);
+
+        /** @var UploadedFile $photo */
+        $photo = $data['photo'];
+
+        return $this->attempt(fn () => $this->profiles->submit($user->employee()->firstOrFail(), [], (string) $photo->getRealPath(), $user), 'Photo sent for approval');
     }
 
     /**
