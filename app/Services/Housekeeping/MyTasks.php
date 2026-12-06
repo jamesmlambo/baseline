@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Housekeeping;
 
 use App\Enums\TaskStatus;
+use App\Models\DutyAssignment;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\Staff\Roster;
 use App\Services\Workforce\DutyScheduler;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +23,10 @@ final class MyTasks
 {
     public const TABS = ['today', 'upcoming', 'done'];
 
-    public function __construct(private readonly DutyScheduler $duties) {}
+    /** How many days ahead the Coming up list shows planned duties. */
+    public const PLANNED_DAYS = 7;
+
+    public function __construct(private readonly DutyScheduler $duties, private readonly Roster $roster) {}
 
     /**
      * Makes today's tasks for the person's recurring duties now, so the work is there even if the 05:00 run has
@@ -40,6 +45,50 @@ final class MyTasks
         } catch (Throwable $exception) {
             report($exception);
         }
+    }
+
+    /**
+     * WFM-21: the recurring duties planned for this person's coming working days. They only become tasks on the
+     * morning of each day, so without this "Coming up" looks empty for someone whose work is all recurring.
+     *
+     * @return list<array{date: string, day: string, shift: string, duties: list<array{label: string, time: ?string}>}>
+     */
+    public function planned(User $user, int $days = self::PLANNED_DAYS): array
+    {
+        $employee = $user->employee()->first();
+
+        if ($employee === null) {
+            return [];
+        }
+
+        $planned = [];
+
+        for ($offset = 1; $offset <= $days; $offset++) {
+            $date = self::today()->addDays($offset);
+            $day = $this->roster->dayFor($employee, $date);
+
+            if (! $day->isWorking()) {
+                continue;
+            }
+
+            $duties = $this->duties->dutiesHeldBy($employee, $date)
+                ->filter(fn (DutyAssignment $duty): bool => $duty->fallsOn($date))
+                ->map(fn (DutyAssignment $duty): array => [
+                    'label' => $duty->label(),
+                    'time' => $duty->time_of_day !== null ? substr((string) $duty->time_of_day, 0, 5) : null,
+                ])
+                ->values()
+                ->all();
+
+            $planned[] = [
+                'date' => $date->toDateString(),
+                'day' => $offset === 1 ? 'Tomorrow' : $date->format('l j M'),
+                'shift' => $day->shift->timesLabel(),
+                'duties' => $duties,
+            ];
+        }
+
+        return $planned;
     }
 
     /**

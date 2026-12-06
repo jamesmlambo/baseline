@@ -7,7 +7,10 @@ use App\Enums\RoomCleaningStatus;
 use App\Enums\StaffDevicePlatform;
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
+use App\Models\DutyAssignment;
 use App\Models\Room;
+use App\Models\TaskCategory;
+use App\Models\TaskDefinition;
 use App\Models\User;
 use App\Services\Housekeeping\TaskManager;
 use App\Services\Messaging\StaffMessages;
@@ -187,4 +190,26 @@ it('MP-07 lists the staff screens a person may use, from the staff panel, and fo
     $this->app['auth']->forgetGuards();
 
     expect($this->getJson(route('api.staff.my-day'), $app)->assertOk()->json('features.*.key'))->toContain('inspections');
+});
+
+it('WFM-21 MP-02 shows the duties planned for a worker\'s coming working days under Coming up', function (): void {
+    require_once __DIR__.'/../Staff/StaffTestHelpers.php';
+    $worker = staffUser(StaffRole::HousekeepingWorker);
+    $employee = activeEmployee($worker, 'Valencia');
+    rosterOn($employee, dayShift(), [5, 6]);
+    $definition = TaskDefinition::query()->create(['name' => 'Laundry', 'task_type' => TaskType::Laundry, 'task_category_id' => TaskCategory::query()->create(['name' => 'Laundry'])->id]);
+    DutyAssignment::query()->create(['task_definition_id' => $definition->id, 'employee_id' => $employee->id, 'starts_on' => '2027-06-01', 'frequency' => 'weekdays', 'weekdays' => [4, 5], 'time_of_day' => '10:30']);
+    $app = workApp($worker);
+    $noEmployee = workApp(staffUser(StaffRole::MaintenanceWorker));
+
+    app('auth')->forgetGuards();
+    $this->getJson(route('api.staff.tasks.index', ['list' => 'upcoming']), $app)->assertOk()
+        ->assertJsonCount(0, 'tasks')
+        ->assertJsonPath('planned', [
+            ['date' => '2027-06-11', 'day' => 'Tomorrow', 'shift' => '08:00–16:00', 'duties' => [['label' => 'Laundry', 'time' => '10:30']]],
+            ['date' => '2027-06-12', 'day' => 'Saturday 12 Jun', 'shift' => '08:00–16:00', 'duties' => []],
+        ]);
+    $this->getJson(route('api.staff.tasks.index'), $app)->assertOk()->assertJsonPath('planned', []);
+    app('auth')->forgetGuards();
+    $this->getJson(route('api.staff.tasks.index', ['list' => 'upcoming']), $noEmployee)->assertOk()->assertJsonPath('planned', []);
 });

@@ -59,7 +59,12 @@ class TaskController extends Controller
         $nextSince = StaffSync::stamp(CarbonImmutable::now());
         $list = $tab === 'done' ? $query->limit(50)->get() : $query->orderByRaw('due_at asc nulls last')->orderBy('id')->get();
 
-        return new JsonResponse(['list' => $tab, 'tasks' => TaskResource::collection($list)->resolve($request), 'next_since' => $nextSince]);
+        return new JsonResponse([
+            'list' => $tab,
+            'tasks' => TaskResource::collection($list)->resolve($request),
+            'planned' => $tab === 'upcoming' ? $tasks->planned($request->user()) : [],
+            'next_since' => $nextSince,
+        ]);
     }
 
     public function show(Request $request, Task $task): JsonResponse
