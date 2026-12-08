@@ -221,3 +221,13 @@ Both Filament panels load one theme, `resources/css/filament/admin/theme.css`. I
 ## Site set-up check (DASH-02, 6 Dec 2026)
 
 Set-up lives in each site's database (mailboxes, AI settings, rooms, contact settings, staff logins), so two sites running the same code can still differ. `App\Services\Operations\SiteSetupCheck::missing()` lists what this site lacks for everyday features. The `SiteSetupGaps` dashboard widget shows that list to the Administrator, Owner and Manager. `ProductionReadiness` is separate: it is the go-live checklist for the server (debug mode, demo data, fake drivers, backups). When a new feature needs set-up on each site before it appears, add a check to `SiteSetupCheck` and a link to `SiteSetupGaps::fixAt()`.
+
+## Memory and background work (OPS-MEM, 8 Dec 2026)
+
+The production server is small, so memory is treated as a design limit.
+
+- Every extra PHP process costs about 65 MB before it does any work. Scheduled tasks therefore run inside the scheduler (`$inProcess('command')` in `routes/console.php`), not through `Schedule::command()`. Use `Schedule::command()` only for rare, heavy work that is better kept apart (backups).
+- A scheduled task must finish well inside a minute. `MemoryWatch` logs any that takes 45 seconds or pushes the scheduler past 96 MB.
+- A never-ending process must call `MemoryWatch::longRunningShouldRecycle()` in its loop so it reports its size and restarts itself instead of growing.
+- Clients fetch one thing at a time. A phone or TV that fires several requests at once makes the server start that many web workers.
+- Read large files as streams. Do not load a whole upload, email or export into a PHP string.

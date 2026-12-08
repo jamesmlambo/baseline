@@ -163,7 +163,7 @@ it('REP-03 retries a failed email with a growing gap, up to five tries', functio
 });
 
 it('REP-05 schedules guest escalations separately from the daily report', function (): void {
-    $commands = collect(app(Schedule::class)->events())->map(fn ($event): string => (string) $event->command)->implode("\n");
+    $commands = collect(app(Schedule::class)->events())->map(fn ($event): string => (string) ($event->command ?? $event->description))->implode("\n");
 
     expect($commands)->toContain('portal:escalate')->toContain('reports:daily');
 });

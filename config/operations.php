@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * OPS-MEM: memory monitoring. The server is small, so anything heavy is written to the log with its name.
+ */
+return [
+
+    'memory' => [
+        // A page or API call that used this much is logged (0 switches it off).
+        'web_warn_mb' => (int) env('MEMORY_WEB_WARN_MB', 64),
+
+        // A scheduled task that pushed the scheduler to this much is logged (0 switches it off). The scheduler
+        // itself starts at about 65 MB.
+        'console_warn_mb' => (int) env('MEMORY_CONSOLE_WARN_MB', 96),
+
+        // Work this long is logged too: a scheduled task over a minute overlaps the next scheduler run.
+        'slow_seconds' => (int) env('MEMORY_SLOW_SECONDS', 45),
+
+        // A never-ending process (mail:listen) stops itself at this size so it is started fresh (0 = never).
+        'recycle_mb' => (int) env('MEMORY_RECYCLE_MB', 160),
+
+        // How often a never-ending process writes its size to the log.
+        'report_minutes' => (int) env('MEMORY_REPORT_MINUTES', 60),
+    ],
+
+];

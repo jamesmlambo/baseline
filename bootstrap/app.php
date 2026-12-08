@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exceptions\StaffSyncRefused;
 use App\Http\Middleware\CaptureCampaign;
+use App\Http\Middleware\RecordHeavyRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\AccessDeniedLogger;
 use Illuminate\Auth\AuthenticationException;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->preventRequestForgery(except: ['webhooks/*']);
         $middleware->web(append: [CaptureCampaign::class]);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(RecordHeavyRequests::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

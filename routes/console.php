@@ -14,6 +14,7 @@ use App\Services\Channels\ChannelSync;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MailListener;
 use App\Services\Notifications\PushAlerts;
+use App\Services\Operations\MemoryWatch;
 use App\Services\Operations\ProductionReadiness;
 use App\Services\Privacy\RetentionReview;
 use App\Services\Reports\DailyReports;
@@ -21,10 +22,21 @@ use App\Services\Staff\Attendance\AttendanceCalculator;
 use App\Services\Workforce\DutyScheduler;
 use App\Services\Workforce\WorkActivities;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Sleep;
 use Minishlink\WebPush\VAPID;
+
+/*
+ * OPS-MEM: runs a scheduled command inside the scheduler's own process. Schedule::command() starts a second copy
+ * of the whole application for every task (about 65 MB each on top of the scheduler's own 65 MB), every minute,
+ * which is what filled the 512 MB server. The task name stays the command name, so overlap and one-server locks
+ * work as before. Backups keep their own process: they are rare and are better kept apart.
+ */
+$inProcess = fn (string $command): CallbackEvent => Schedule::call(
+    fn (MemoryWatch $watch): mixed => $watch->measure($command, fn (): int => Artisan::call($command)),
+)->name($command);
 
 Artisan::command('bookings:release-expired-holds', function (ReleaseExpiredHolds $action): void {
     $count = $action->handle();
@@ -47,7 +59,7 @@ Artisan::command('alerts:push', function (PushAlerts $alerts): void {
     $this->info($alerts->run().' push alert(s) sent.');
 })->purpose('Send new staff alerts as web push to devices with alerts switched on');
 
-Schedule::command('alerts:push')
+$inProcess('alerts:push')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
@@ -71,17 +83,17 @@ Artisan::command('push:keys {--force : Replace keys that are already set (every 
     return 0;
 })->purpose('Create the web push (VAPID) keys and write them to .env');
 
-Schedule::command('portal:escalate')
+$inProcess('portal:escalate')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('bookings:release-expired-holds')
+$inProcess('bookings:release-expired-holds')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('messages:run-automations')
+$inProcess('messages:run-automations')
     ->everyFiveMinutes()
     ->withoutOverlapping()
     ->onOneServer();
@@ -164,7 +176,7 @@ Artisan::command('channels:sync', function (ChannelSync $sync): void {
 })->purpose('Sync enabled channels and record each attempt (CHN-01/04)');
 
 // Scheduled reconciliation (CHN-04). With no channel manager connected each run is logged as "not connected".
-Schedule::command('channels:sync')
+$inProcess('channels:sync')
     ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->onOneServer();
@@ -176,24 +188,24 @@ Artisan::command('reports:daily', function (DailyReports $reports): void {
 })->purpose('Generate and deliver the daily owner report after the configured time, and retry failed deliveries (REP-03)');
 
 // Checked every minute so a missed 17:00 run catches up; it generates and sends once per day.
-Schedule::command('reports:daily')
+$inProcess('reports:daily')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('attendance:derive')
+$inProcess('attendance:derive')
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('housekeeping:deep-cleans')
+$inProcess('housekeeping:deep-cleans')
     ->mondays()
     ->at('06:00')
     ->timezone('Africa/Johannesburg')
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('maintenance:run-schedules')
+$inProcess('maintenance:run-schedules')
     ->dailyAt('06:05')
     ->timezone('Africa/Johannesburg')
     ->withoutOverlapping()
@@ -204,7 +216,7 @@ Artisan::command('workforce:generate-duties {--date= : Date (YYYY-MM-DD); defaul
     $this->info('Created '.count($scheduler->generateFor($date))." duty task(s) for {$date->toDateString()}.");
 })->purpose('Turn recurring duties into the day\'s tasks (WFM-11); safe to run more than once');
 
-Schedule::command('workforce:generate-duties')
+$inProcess('workforce:generate-duties')
     ->dailyAt('05:00')
     ->timezone('Africa/Johannesburg')
     ->withoutOverlapping()
@@ -214,7 +226,7 @@ Artisan::command('workforce:flag-long-activities', function (WorkActivities $act
     $this->info("Flagged {$activities->flagLongRunning()} long-running activit(ies) for review.");
 })->purpose('Tell managers about What I Am Doing activities left running too long (WFM-15)');
 
-Schedule::command('workforce:flag-long-activities')
+$inProcess('workforce:flag-long-activities')
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
@@ -244,7 +256,9 @@ Artisan::command('mail:listen {--mailbox= : The mailbox (ID); needed when more t
         });
     }
 
-    $shouldStop = fn (): bool => $stop || ($stopAt !== null && now()->greaterThanOrEqualTo($stopAt));
+    // OPS-MEM: if the listener ever grows too big it stops cleanly and is started fresh by the server.
+    $watch = app(MemoryWatch::class);
+    $shouldStop = fn (): bool => $stop || ($stopAt !== null && now()->greaterThanOrEqualTo($stopAt)) || $watch->longRunningShouldRecycle('mail:listen');
     $find = fn () => Mailbox::query()->where('is_active', true)
         ->when($this->option('mailbox') !== null, fn ($query) => $query->whereKey((int) $this->option('mailbox')))
         ->get();
@@ -279,7 +293,7 @@ Artisan::command('mail:listen {--mailbox= : The mailbox (ID); needed when more t
     return 0;
 })->purpose('Deliver new email to the Email Centre the moment it arrives (MAIL-05, IMAP IDLE)');
 
-Schedule::command('mail:sync')
+$inProcess('mail:sync')
     ->everyTwoMinutes()
     ->withoutOverlapping(10)
     ->onOneServer();
