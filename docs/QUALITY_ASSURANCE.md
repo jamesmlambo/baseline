@@ -19,10 +19,10 @@ production. Pushing to the website's review branch redeploys the staging site, a
 |---|---|---|
 | Staff app | All 5 jobs pass | Nothing |
 | TV app | All 5 jobs pass | Nothing |
-| Website | 3 of 7 jobs pass (secret scan, production build, change detection) | Dependency audit fails on 40 real advisories (D-01). Formatting, static analysis and tests cannot install their packages on GitHub because of a dead download address in the lock file (D-02). All three pass on the laptop. |
+| Website | All 7 jobs pass (since the package update, commit `bb2e640`) | Nothing. Before the update, 4 jobs failed (D-01, D-02). |
 
-Both website failures need an owner decision, because each is fixed by changing dependencies, which the project
-rules reserve for the owner. They are described in section 7.
+The owner approved the package update on 8 December 2026; it resolved both website failures. The update, the
+advisories it closed and the checks made on it are in `docs/DEPENDENCY_UPGRADE_REPORT.md`.
 
 ## 2. Tools configured
 
@@ -30,11 +30,11 @@ rules reserve for the owner. They are described in section 7.
 
 | Tool | What it does here | Result |
 |---|---|---|
-| **Larastan 3.16 / PHPStan 2.4** | Static analysis of `app`, `bootstrap/app.php`, `config`, `database`, `routes` at **level 5 of 10** | Laptop: passes. 168 existing findings recorded in a baseline; none is a functional defect (section 7, D-05). |
-| **Laravel Pint 1.x** (already installed) | Formatting check only (`pint --test`); never rewrites | Laptop: passes, no file needs reformatting |
-| **Composer audit** (built in) | Known vulnerabilities and abandoned packages, read from `composer.lock` | **Fails: 40 advisories in 15 packages** (D-01). No abandoned packages. |
+| **Larastan 3.16 / PHPStan 2.4** | Static analysis of `app`, `bootstrap/app.php`, `config`, `database`, `routes` at **level 5 of 10** | Passes on GitHub and the laptop, against a baseline of 168 existing findings that are technical debt still to be worked off (section 7, D-05). |
+| **Laravel Pint 1.x** (already installed) | Formatting check only (`pint --test`); never rewrites | Passes on GitHub and the laptop |
+| **Composer audit** (built in) | Known vulnerabilities and abandoned packages, read from `composer.lock` | Passes: 0 advisories (40 before the update, D-01). One development-only package is abandoned and is a written exception (D-07). |
 | **npm audit** (built in) | Same for JavaScript packages | Passes: 0 vulnerabilities |
-| **Pest 4** (already installed) | The existing suite, on PostgreSQL | Laptop: 994 passed, 0 failed, 5,056 assertions |
+| **Pest 4** (already installed) | The existing suite, on PostgreSQL | GitHub (Linux, ImageMagick on): 996 passed, 0 failed, 0 skipped, 5,059 assertions. Laptop: 994 of 994 before two picture tests were added. |
 | **Gitleaks 8.30.1** | Secrets in any commit | Passes: 116 commits, 3 findings, all three read and confirmed to be test values |
 | **Production build** | `composer install --no-dev`, `npm ci`, `npm run build`, route and view caches | Passes on GitHub (32 s) |
 
@@ -155,14 +155,14 @@ Measured job times from the first full runs (cold caches):
 | Staff app | 7 s | 4 min 40 s | 3 min 25 s | 5 min 44 s | 17 |
 | TV app | 7 s | 3 min 46 s | 3 min 5 s | 3 min 39 s | 14 |
 | TV app, second run (warm cache) | 7 s | 3 min 34 s | 2 min 27 s | 2 min 58 s | 12 |
-| Website | 8 s + 9 s | not yet run on GitHub (D-02) | not yet run on GitHub (D-02) | 32 s | free (public repository) |
+| Website | 7 s + 20 s | 19 s (formatting 43 s) | 5 min 38 s | 21 s | free (public repository) |
 
 ## 7. Existing defects found
 
 Severity is the implementer's judgement. "Genuine" means the tool is right; "false positive" means the code is
 correct and the tool cannot see why.
 
-### D-01. High. Genuine. 40 published security advisories in the website's PHP packages
+### D-01. High. Genuine. 40 published security advisories in the website's PHP packages. **Fixed on the review branch (`bb2e640`); production still runs the old versions.**
 
 `composer audit` on `composer.lock`. Production runs these versions. No package is abandoned.
 
@@ -184,7 +184,7 @@ bypass and the login email disclosure concern the admin panel directly.
 13.43 to 13.45), on the review branch, then the full suite, staging, review, and only then `main`. Not done:
 upgrades need the owner's approval.
 
-### D-02. Medium. Genuine. `composer.lock` points at a download address that no longer exists
+### D-02. Medium. Genuine. `composer.lock` points at a download address that no longer exists. **Fixed on the review branch (`bb2e640`).**
 
 `laravel/cloud-cli` v0.7.9 (development only) is locked to `github.com/laravel/cloud-cli` at commit `4a99065`.
 That project's source has moved to `laravel/cloud-cli-php`; the old address now answers 404. Effect: a fresh
@@ -236,6 +236,22 @@ Worth a small tidy-up, none urgent:
 | `app/Services/MailCentre/Server/ImapMailServer.php:200` | A `catch` for an exception type the analyser believes cannot be thrown | Leave: the mail library does throw it; its code lacks the annotations |
 | `config/media-library.php:122` | Names a class from a paid add-on that is not installed | Leave: it is the package's published default and is never loaded |
 | `database/seeders/StagingSeeder.php:167` | `??` on a variable that always exists | Remove the `??` |
+
+### D-07. Low. Genuine. The Laravel Cloud command-line package is marked abandoned
+
+Found after the update. Packagist marks `laravel/cloud-cli` (development only) as abandoned in favour of an npm
+package. It still works at 0.7.10 and is never installed on a server. It is a written exception in
+`composer.json` (`config.audit.ignore-abandoned`) so the audit still fails on any other abandoned package.
+**Smallest correction:** move to the npm tool when convenient; that adds an npm development dependency and
+needs approval.
+
+### A note on the baselines: they are technical debt, not resolved findings
+
+The 168 PHPStan findings, the 21 Android Lint findings (15 staff, 6 TV) and the 25 Kotlin compiler warnings
+(12 staff, 13 TV) that sit in baseline files are **still there in the code**. The baselines only stop them from
+hiding new findings. A green check means "nothing new", not "nothing wrong". They should be worked off in
+small batches (section 8, "Raising the bar over time"), starting with the genuine ones in D-05 and D-06, and
+the independent reviewer should treat each baseline file as an open list.
 
 ### D-06. Low. Android lint and compiler findings recorded in baselines
 
@@ -315,11 +331,12 @@ See `QUALITY.md` in each app repository. In short: `bash quality/check-source-ru
 
 Things to know before switching it on:
 
-- **The private app repositories cannot have branch protection on the GitHub Free plan.** GitHub answered
-  "upgrade or make public" when their protection settings were read. The choices are GitHub Pro (a paid
+- **The private app repositories cannot have branch protection on the GitHub Free plan.** GitHub's billing page
+  lists protected branches and required status checks as not included in GitHub Free. The choices are GitHub Pro (a paid
   subscription, so the owner's decision), or keeping the rule by habit: merge only when the run is green.
 - The website repository is public, so protection there is free.
-- Do not make the website's checks required until D-01 and D-02 are resolved, or nothing can be merged.
+- D-01 and D-02 are resolved on the review branch, so the website's checks can now be made required without
+  blocking merges. That is still the owner's decision; nothing has been switched on.
 - A job that is skipped because only documentation changed counts as passed for a required check.
 - Also free and worth switching on in each repository's settings, with approval: GitHub secret scanning with
   push protection (public repository), and Dependabot alerts (all three).
@@ -336,18 +353,23 @@ worker was added.
 
 At 30 code pushes a month to each app: about 930 minutes, under half the allowance. At 60 each the allowance
 would be reached. When it is used up, GitHub stops running jobs on private repositories until the next month;
-it does not charge unless a spending limit above zero has been set on the account. The plan was inferred from
-GitHub's replies (branch protection refused on private repositories); the billing page itself could not be read
-with the laptop's sign-in, so the owner should confirm it under Settings › Billing.
+it does not charge unless a spending limit above zero has been set on the account.
+
+**Verified on GitHub's billing pages on 8 December 2026:** the account is on **GitHub Free** ($0.00 a month),
+which includes **2,000 Actions minutes a month**. Actual use so far, all from today's set-up: 5 runs in the two
+private repositories, **53 billed minutes** by job (22 staff app, 31 TV app), about 2.7% of the allowance.
+GitHub's usage page showed $0.30 gross and **$0 billed** for 8 December, and noted that its figures lag. The
+website repository used 34 job-minutes over its first 5 runs, which are free because it is public.
 
 If minutes ever run short, the cheapest saving is to merge the Android tests and build into one job (each job
 rounds up to a whole minute and pays its own Gradle start-up); that is roughly 4 billed minutes per push.
 
 ## 11. Remaining limitations
 
-- **The website's formatting, static-analysis and test jobs have not yet run on GitHub** (D-02). They pass on
-  the laptop (Windows, PHP 8.5.13, PostgreSQL 18.4). The GitHub runner adds the ImageMagick extension, which the
-  laptop does not have, so the first real run may behave differently in the picture-cleaning tests.
+- The admin panel screens were not exercised on staging after the package update, because every admin account
+  must first set up two-step sign-in (`docs/DEPENDENCY_UPGRADE_REPORT.md` section 8).
+- Whether Laravel Cloud's servers have ImageMagick is still unknown; the ImageMagick route is now tested on
+  GitHub's runner only.
 - Tests are not analysed by PHPStan (`tests/` is outside its paths).
 - Static analysis at level 5 does not check missing type declarations (level 6) or possibly-null access (level 8).
 - No Kotlin formatter (ktlint or similar): it would be a new Gradle dependency, which needs approval.
@@ -375,6 +397,8 @@ Each part is its own commit so it can be reviewed separately.
 | Website | `8720ead` | Test safety guard |
 | Website | `80a126b` | Gitleaks rules and reviewed exceptions |
 | Website | `7d674a8`, `d7d2221` | Workflow; placeholder backup address |
+| Website | `bb2e640` | Package update (see `DEPENDENCY_UPGRADE_REPORT.md`) |
+| Website | `5d19c87`, `d0fa7c8` | Two picture tests for ImageMagick, and their correction |
 | Staff app | `b3546b5`, `efe656e`, `2067ce3`, `2db3cba` | Checks and baselines; Gitleaks rules; workflow; executable wrapper and `QUALITY.md` |
 | TV app | `4c6dafb`, `44c86fa`, `59f9b9f`, `5b73d01`, `ef7c818` | Same, plus the icon-folder lint check switched off |
 

@@ -1114,3 +1114,7 @@ Report: `docs/CODE_REVIEW_VERIFICATION_2.md`. Answer, with the status of every i
 ## Automated quality checks (8 Dec 2026)
 
 Larastan (level 5, existing findings baselined), Pint check, Composer and npm audits, Gitleaks, a test-database safety guard and a GitHub Actions workflow were added on `review/code-review-fixes`; the staff and TV apps got lint, warning, manifest, source-rule, dependency and secret checks on `review/quality-checks`. Both apps pass on GitHub. The website’s dependency audit fails on 40 real advisories and three jobs cannot install packages because of a dead lock-file address; both wait for the owner’s approval of dependency updates. Full detail, results and costs: `docs/QUALITY_ASSURANCE.md`.
+
+## PHP packages updated, checks green on GitHub (8 Dec 2026)
+
+With the owner’s approval, `composer update` within the existing version limits (commit `bb2e640`): 0 advisories left of 40, and the dead lock-file address is gone. All 7 website jobs pass on GitHub’s Linux runner at `d0fa7c8`: 996 tests, with ImageMagick. Staging runs the updated branch and was checked by script; the admin panel screens were not, because no staging admin account has two-step sign-in set up. Production still runs the old packages on `main` (`08e2cc1`); nothing was merged. The PHPStan, Android Lint and Kotlin baselines are technical debt, not resolved findings. Detail: `docs/DEPENDENCY_UPGRADE_REPORT.md` and `docs/QUALITY_ASSURANCE.md`.
