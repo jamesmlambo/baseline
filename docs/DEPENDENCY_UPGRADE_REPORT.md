@@ -7,7 +7,7 @@ run and observed; anything not run says so. Statuses are the implementer's claim
 - Approved by the owner on 8 December 2026 ("Update all packages").
 - Nothing was merged into `main`. Production was only read (metrics and the `/up` health page). No paid service
   was added.
-- Production still runs `main` at `08e2cc1` with the old package versions.
+- Production ran `main` at `08e2cc1` with the old package versions while this report was written. **Update, later on 8 December 2026:** the package update alone was released to production as `8c45ef4` (section on urgent mitigation). The rest of the review branch is not released.
 
 ## 1. Summary
 
@@ -200,7 +200,14 @@ Branch `release/dependency-security-update`, one commit (`8c45ef4`) on top of `m
 | Full test suite, `main`'s code on the updated packages (Windows laptop, PostgreSQL test database, no ImageMagick) | 945 passed, 0 failed, 4,838 assertions. `main` has fewer tests than the review branch. |
 | Migrations | None |
 
-Not done on this branch, and to be weighed before it is merged:
+**Released to production on 8 December 2026, at the owner's request.** `main` was fast-forwarded from `08e2cc1`
+to `8c45ef4` (one commit, no force push). Laravel Cloud deployed it by push and the deployment succeeded at
+11:43 UTC. Checked straight afterwards, without signing in to production: `/up`, the home page, `/rooms`,
+`/sitemap.xml`, and the admin and staff sign-in pages answer 200; the admin panel, the staff API and the TV API
+refuse a request without sign-in (401); the sign-in page loads Filament's 5.12.5 assets. No signed-in production
+screen was exercised. To undo: revert commit `8c45ef4` on `main` and push; there is no migration to reverse.
+
+The points below were open when it was merged; the owner released with them known:
 
 - **GitHub Actions did not run on it.** The workflow exists only on the review branch, so the Linux and
   ImageMagick result (section 5) covers the review branch's code, not this exact combination.
@@ -215,7 +222,7 @@ Not done on this branch, and to be weighed before it is merged:
   as it does on the review branch; the admin panel screens were therefore not exercised here either. What ran
   on staging is not byte-for-byte the release branch: it carried the extra gate code. The temporary branch was
   deleted from GitHub afterwards, with the owner's approval.
-- Merging it into `main` deploys production at once (push-to-deploy). That step is the owner's.
+- Merging it into `main` deploys production at once (push-to-deploy).
 - When the review branch is merged later, `composer.lock` will conflict; take the review branch's file.
 
 Interim measures that need no deployment, if the owner prefers to wait:

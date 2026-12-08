@@ -162,7 +162,7 @@ Measured job times from the first full runs (cold caches):
 Severity is the implementer's judgement. "Genuine" means the tool is right; "false positive" means the code is
 correct and the tool cannot see why.
 
-### D-01. High. Genuine. 40 published security advisories in the website's PHP packages. **Fixed on the review branch (`bb2e640`); production still runs the old versions.**
+### D-01. High. Genuine. 40 published security advisories in the website's PHP packages. **Fixed on the review branch (`bb2e640`) and released to production on its own on 8 December 2026 (`8c45ef4` on `main`).**
 
 `composer audit` on `composer.lock`. Production runs these versions. No package is abandoned.
 
