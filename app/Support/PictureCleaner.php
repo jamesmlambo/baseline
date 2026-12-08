@@ -320,6 +320,9 @@ final class PictureCleaner
             }
 
             $image->stripImage();
+            // The picture is already turned the right way up; with no orientation left, ImageMagick adds no
+            // orientation block of its own to a PNG.
+            $image->setImageOrientation(Imagick::ORIENTATION_UNDEFINED);
             // A PNG is written with no date, text or other side blocks.
             $image->setOption('png:exclude-chunk', 'all');
             $written = $image->writeImage($format.':'.$path);
