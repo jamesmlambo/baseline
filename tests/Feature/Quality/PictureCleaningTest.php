@@ -259,8 +259,8 @@ it('QA-02 with ImageMagick, shrinks a picture over the pixel budget and leaves n
         ->not->toContain('XMP-SECRET-OWNER')
         ->not->toContain('IPTC-SECRET-CAPTION')
         ->not->toContain('Exif')
-        // It is resized to fit a 2,560-pixel side, whatever the budget, and is still a readable picture.
-        ->and(max(array_slice((array) getimagesize($path), 0, 2)))->toBeGreaterThan(0)->toBeLessThanOrEqual(2560);
+        // It is saved inside the pixel budget itself, never larger than it was, and is still a readable picture.
+        ->and(PictureCleaner::pixels($path))->toBeGreaterThan(0)->toBeLessThanOrEqual(1000);
 })->skip(! extension_loaded('imagick'), 'ImageMagick not available');
 
 it('QA-02 makes the web sizes of a stored picture without any GPS, XMP or IPTC data, whichever picture tool the server has', function (): void {
@@ -281,4 +281,253 @@ it('QA-02 makes the web sizes of a stored picture without any GPS, XMP or IPTC d
 
             return str_contains($contents, 'GPS-SECRET-LOCATION') || str_contains($contents, 'Exif');
         })->all())->toBe([]);
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+/**
+ * A disk that looks like the given driver but whose writes go through the given closure.
+ *
+ * @param  Closure(string, string): void  $write  receives the path and the contents, and the folder as its scope
+ */
+function misbehavingDisk(string $disk, string $driver, Closure $write): string
+{
+    $root = sys_get_temp_dir().'/misbehaving-'.bin2hex(random_bytes(4));
+    config(["filesystems.disks.{$disk}" => $driver === 's3'
+        ? ['driver' => 's3', 'key' => 'x', 'secret' => 'x', 'region' => 'auto', 'bucket' => $disk]
+        : ['driver' => 'local', 'root' => $root]]);
+    $adapter = new class($root, $write) extends LocalFilesystemAdapter
+    {
+        public function __construct(string $root, private Closure $write)
+        {
+            parent::__construct($root);
+        }
+
+        public function writeStream(string $path, $contents, Config $config): void
+        {
+            $this->write($path, ($this->write)($path, (string) stream_get_contents($contents)), $config);
+        }
+
+        public function write(string $path, string $contents, Config $config): void
+        {
+            parent::write($path, $contents, $config);
+        }
+    };
+    Storage::set($disk, new FilesystemAdapter(new Flysystem($adapter), $adapter, ['driver' => $driver, 'root' => $root, 'throw' => false]));
+
+    return $root;
+}
+
+it('VERIFY-3 R3-02 refuses a picture, and keeps no record of it, when a local disk answers false instead of failing loudly', function (): void {
+    misbehavingDisk('public', 'local', fn (string $path, string $contents): string => throw UnableToWriteFile::atLocation($path, 'the disk is full'));
+    $type = AccommodationType::factory()->create();
+
+    expect(fn () => $type->addMedia(jpegCarrying([]))->toMediaCollection('gallery'))->toThrow(PictureRefused::class);
+
+    expect($type->fresh()->getMedia('gallery'))->toBeEmpty()
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('VERIFY-3 R3-02 refuses a picture whose stored copy is not the cleaned copy, and removes the part-written file', function (string $driver, Closure $spoil): void {
+    misbehavingDisk('public', $driver, $spoil);
+    $type = AccommodationType::factory()->create();
+    $announced = false;
+    Event::listen(MediaHasBeenAddedEvent::class, function () use (&$announced): void {
+        $announced = true;
+    });
+
+    expect(fn () => $type->addMedia(jpegCarrying([]))->toMediaCollection('gallery'))->toThrow(PictureRefused::class);
+
+    // Nothing was told the picture exists, and neither a record nor a file is left.
+    expect($announced)->toBeFalse()
+        ->and($type->fresh()->getMedia('gallery'))->toBeEmpty()
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+})->with([
+    'a bucket that stored only part of it' => ['s3', fn (string $path, string $contents): string => substr($contents, 0, 100)],
+    'a bucket that stored different bytes of the same length' => ['s3', fn (string $path, string $contents): string => strrev($contents)],
+    'a local disk that stored only part of it' => ['local', fn (string $path, string $contents): string => substr($contents, 0, 100)],
+])->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('VERIFY-3 R3-02 keeps the profile photo already waiting when storage does not take its replacement', function (): void {
+    Storage::fake('local');
+    $user = staffUser(StaffRole::HousekeepingWorker);
+    $employee = activeEmployee($user);
+    $profiles = app(EmployeeProfiles::class);
+
+    $profiles->submit($employee, [], jpegCarrying([]), $user);
+    $waiting = $employee->fresh()->getFirstMedia('pending_photo');
+    $kept = (string) Storage::disk($waiting->disk)->get($waiting->getPathRelativeToRoot());
+    $root = Storage::disk($waiting->disk)->path('');
+
+    // From now on the disk takes nothing new, and says so only by answering false.
+    $adapter = new class($root) extends LocalFilesystemAdapter
+    {
+        public function writeStream(string $path, $contents, Config $config): void
+        {
+            throw UnableToWriteFile::atLocation($path, 'the disk is full');
+        }
+    };
+    Storage::set($waiting->disk, new FilesystemAdapter(new Flysystem($adapter), $adapter, ['driver' => 'local', 'root' => $root, 'throw' => false]));
+
+    expect(fn () => $profiles->submit($employee->fresh(), [], jpegCarrying([[0xE1, "Exif\0\0".gpsExifBlock()]]), $user))->toThrow(PictureRefused::class);
+
+    $after = $employee->fresh();
+
+    expect($after->getMedia('pending_photo'))->toHaveCount(1)
+        ->and($after->getFirstMedia('pending_photo')->is($waiting))->toBeTrue()
+        ->and((string) Storage::disk($waiting->disk)->get($waiting->getPathRelativeToRoot()))->toBe($kept);
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('VERIFY-3 R3-02 removes a Smart TV background whose stored copy is not the cleaned copy', function (): void {
+    misbehavingDisk('public', 'local', fn (string $path, string $contents): string => substr($contents, 0, 50));
+    $upload = new UploadedFile(jpegCarrying([]), 'lodge.jpg', 'image/jpeg', null, true);
+
+    expect(fn () => PictureCleaner::storeCleaned($upload, 'public', 'tv/backgrounds'))->toThrow(PictureRefused::class)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('VERIFY-3 R3-03 works out a saved size that fits the pixel budget and the longest side, keeps the shape and never enlarges', function (int $budget, int $width, int $height): void {
+    config(['operations.images.max_pixels' => $budget]);
+
+    [$savedWidth, $savedHeight] = PictureCleaner::sizeWithinBudget($width, $height);
+
+    expect($savedWidth * $savedHeight)->toBeLessThanOrEqual($budget)
+        ->and(max($savedWidth, $savedHeight))->toBeLessThanOrEqual(2560)
+        ->and($savedWidth)->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual($width)
+        ->and($savedHeight)->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual($height);
+
+    // The shape is kept to within the one pixel that rounding costs.
+    if (min($savedWidth, $savedHeight) > 20) {
+        expect(abs($savedWidth / $savedHeight - $width / $height))->toBeLessThan(0.05 * $width / $height);
+    }
+})->with([
+    'a 24-megapixel camera photo, default budget' => [12_000_000, 6000, 4000],
+    'a 50-megapixel phone photo, default budget' => [12_000_000, 8160, 6120],
+    'a tall panorama' => [12_000_000, 3000, 20000],
+    'a budget below the longest-side size' => [2_000_000, 6000, 4000],
+    'a very small budget' => [1000, 40, 30],
+    'a budget of one pixel' => [1, 40, 30],
+    'a one-pixel-high strip' => [1000, 9000, 1],
+]);
+
+it('VERIFY-3 R3-03 leaves the size alone when a picture is already inside both limits', function (): void {
+    config(['operations.images.max_pixels' => 12_000_000]);
+
+    expect(PictureCleaner::sizeWithinBudget(1600, 1200))->toBe([1600, 1200])
+        ->and(PictureCleaner::sizeWithinBudget(0, 1200))->toBe([0, 0]);
+});
+
+it('VERIFY-3 R3-03 with ImageMagick, saves an over-budget picture inside the budget, of every type, and never larger', function (string $mime, Closure $picture): void {
+    config(['operations.images.max_pixels' => 1000]);
+    $path = $picture();
+
+    // 40 x 30 is 1,200 pixels: over this budget, so this takes the ImageMagick route.
+    PictureCleaner::clean($path, $mime);
+
+    [$width, $height] = array_slice((array) getimagesize($path), 0, 2);
+
+    expect($width * $height)->toBeGreaterThan(0)->toBeLessThanOrEqual(1000)
+        ->and($width)->toBeLessThanOrEqual(40)
+        ->and($height)->toBeLessThanOrEqual(30)
+        ->and(PictureInspector::inspect($path, $mime))->toBe(['metadata' => false, 'animated' => false])
+        ->and((string) file_get_contents($path))->not->toContain('SECRET');
+})->with([
+    'JPEG' => ['image/jpeg', fn (): string => jpegCarrying([[0xE1, "Exif\0\0".gpsExifBlock().'GPS-SECRET-LOCATION']])],
+    'PNG' => ['image/png', fn (): string => pngCarrying([['tEXt', "Comment\0OWNER-SECRET-NAME"], ['eXIf', gpsExifBlock()]])],
+    'WebP' => ['image/webp', fn (): string => webpCarryingExif()],
+])->skip(! extension_loaded('imagick') || ! function_exists('imagewebp'), 'ImageMagick not available');
+
+it('VERIFY-3 R3-03 treats everything besides the picture as carried data: comments, unknown blocks, text and bytes after the end', function (): void {
+    $jpeg = (string) file_get_contents(jpegCarrying([]));
+    $png = (string) file_get_contents(pngCarrying([]));
+    $webpPath = tempnam(sys_get_temp_dir(), 'pic').'.webp';
+    imagewebp(imagecreatetruecolor(40, 30), $webpPath);
+    $webp = (string) file_get_contents($webpPath);
+    $gifPath = tempnam(sys_get_temp_dir(), 'pic').'.gif';
+    imagegif(imagecreatetruecolor(40, 30), $gifPath);
+    $gif = (string) file_get_contents($gifPath);
+
+    $verdict = function (string $bytes, string $mime): array {
+        $path = tempnam(sys_get_temp_dir(), 'inspect');
+        file_put_contents($path, $bytes);
+
+        return PictureInspector::inspect($path, $mime);
+    };
+    $clean = ['metadata' => false, 'animated' => false];
+
+    // What the picture library itself writes is clean, for every type.
+    expect($verdict($jpeg, 'image/jpeg'))->toBe($clean)
+        ->and($verdict($png, 'image/png'))->toBe($clean)
+        ->and($verdict($webp, 'image/webp'))->toBe($clean)
+        ->and($verdict($gif, 'image/gif'))->toBe($clean);
+
+    // JPEG: a comment, an application block of an unknown kind, bytes after the end, and a file cut short.
+    expect(PictureInspector::inspect(jpegCarrying([[0xFE, 'Taken at 12 Hidden Street']]), 'image/jpeg')['metadata'])->toBeTrue()
+        ->and(PictureInspector::inspect(jpegCarrying([[0xE5, 'PRIVATE-MAKER-NOTE']]), 'image/jpeg')['metadata'])->toBeTrue()
+        ->and($verdict($jpeg.'HIDDEN-AFTER-THE-END', 'image/jpeg')['metadata'])->toBeTrue()
+        ->and($verdict(substr($jpeg, 0, -2), 'image/jpeg')['metadata'])->toBeTrue();
+
+    // PNG: plain text under any name, a date, an unknown block, bytes after the end, and a file cut short.
+    expect(PictureInspector::inspect(pngCarrying([['tEXt', "Author\0A Real Person"]]), 'image/png')['metadata'])->toBeTrue()
+        ->and(PictureInspector::inspect(pngCarrying([['tIME', pack('nCCCCC', 2026, 12, 8, 10, 0, 0)]]), 'image/png')['metadata'])->toBeTrue()
+        ->and(PictureInspector::inspect(pngCarrying([['prVt', 'something']]), 'image/png')['metadata'])->toBeTrue()
+        ->and($verdict($png.'HIDDEN-AFTER-THE-END', 'image/png')['metadata'])->toBeTrue()
+        ->and($verdict(substr($png, 0, -6), 'image/png')['metadata'])->toBeTrue();
+
+    // WebP: a stated size that is not the real size (a hidden tail, or a missing end), and an unknown block.
+    $unknown = $webp.'JUNK'.pack('V', 4).'DATA';
+    expect($verdict($webp.'HIDDEN-AFTER-THE-END', 'image/webp')['metadata'])->toBeTrue()
+        ->and($verdict(substr($webp, 0, -10), 'image/webp')['metadata'])->toBeTrue()
+        ->and($verdict(substr($unknown, 0, 4).pack('V', strlen($unknown) - 8).substr($unknown, 8), 'image/webp')['metadata'])->toBeTrue();
+
+    // GIF (never re-encoded): a comment, an application block that is not the repeat count, XMP, bytes after the
+    // end, and a file cut short. The repeat count alone is allowed.
+    $body = substr($gif, 0, -1);
+    expect($verdict($body."!\xFE\x0CHIDDEN-OWNER\0;", 'image/gif')['metadata'])->toBeTrue()
+        ->and($verdict($body."!\xFF\x0BXMP DataXMP\x03abc\0;", 'image/gif')['metadata'])->toBeTrue()
+        ->and($verdict($body."!\xFF\x0BPRIVATEAPP1\x03abc\0;", 'image/gif')['metadata'])->toBeTrue()
+        ->and($verdict($gif.'HIDDEN-AFTER-THE-END', 'image/gif')['metadata'])->toBeTrue()
+        ->and($verdict($body, 'image/gif')['metadata'])->toBeTrue()
+        ->and($verdict($body."!\xFF\x0BNETSCAPE2.0\x03\x01\0\0\0;", 'image/gif')['metadata'])->toBeFalse();
+})->skip(! function_exists('imagewebp') || ! function_exists('imagegif'), 'GD with WebP and GIF needed');
+
+it('VERIFY-3 R3-03 refuses a chat GIF that carries a comment, and one over the size limit', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'pic').'.gif';
+    imagegif(imagecreatetruecolor(40, 30), $path);
+    $gif = (string) file_get_contents($path);
+
+    PictureCleaner::clean($path, 'image/gif');
+
+    file_put_contents($path, substr($gif, 0, -1)."!\xFE\x0CHIDDEN-OWNER\0;");
+    expect(fn () => PictureCleaner::clean($path, 'image/gif'))->toThrow(PictureRefused::class);
+
+    file_put_contents($path, $gif);
+    config(['operations.images.refuse_pixels' => 1000]);
+    expect(fn () => PictureCleaner::clean($path, 'image/gif'))->toThrow(PictureRefused::class);
+})->skip(! function_exists('imagegif'), 'GD with GIF needed');
+
+it('VERIFY-3 R3-03 makes the web sizes of a stored picture with no EXIF, XMP, IPTC or comment in any of them', function (): void {
+    cleaningDisk();
+    config(['media-library.queue_conversions_by_default' => false]);
+    $type = AccommodationType::factory()->create();
+
+    $media = $type->addMedia(jpegCarrying([
+        [0xE1, "Exif\0\0".gpsExifBlock().'GPS-SECRET-LOCATION'],
+        [0xE1, "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>XMP-SECRET-OWNER</x:xmpmeta>"],
+        [0xED, "Photoshop 3.0\0".'IPTC-SECRET-CAPTION'],
+        [0xFE, 'COMMENT-SECRET-NOTE'],
+    ]))->toMediaCollection('gallery');
+
+    $files = collect(Storage::disk('public')->allFiles());
+
+    expect($media->getGeneratedConversions()->filter()->isNotEmpty())->toBeTrue()
+        ->and($files->count())->toBeGreaterThan(1);
+
+    // Every stored file, the original and each generated size, is read with the structural check and searched.
+    foreach ($files as $file) {
+        $local = tempnam(sys_get_temp_dir(), 'stored');
+        file_put_contents($local, Storage::disk('public')->get($file));
+        $mime = (string) mime_content_type($local);
+
+        expect(PictureInspector::inspect($local, $mime))->toBe(['metadata' => false, 'animated' => false], $file)
+            ->and((string) file_get_contents($local))->not->toContain('SECRET', $file);
+    }
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');

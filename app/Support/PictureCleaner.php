@@ -29,7 +29,7 @@ final class PictureCleaner
 
     private const FORMATS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
-    /** Longest side of a picture that had to be shrunk to stay inside the budget. */
+    /** Longest side of a picture that had to be shrunk; it is also kept inside the pixel budget. */
     private const SHRUNK_SIDE = 2560;
 
     private const DEFAULT_BUDGET = 12_000_000;
@@ -50,7 +50,14 @@ final class PictureCleaner
     public static function clean(string $path, string $mime): void
     {
         if ($mime === 'image/gif') {
-            // Only accepted as a private chat attachment. It is not re-encoded, so one carrying extra data is refused.
+            $pixels = self::pixels($path);
+
+            if ($pixels <= 0 || $pixels > self::ceiling()) {
+                throw new PictureRefused(self::refusal($pixels) ?? 'This picture is too large. Please send a smaller one.');
+            }
+
+            // Only accepted as a private chat attachment. It is not re-encoded, so every block in it is read and
+            // one carrying anything besides the picture is refused.
             if (PictureInspector::inspect($path, $mime)['metadata']) {
                 throw new PictureRefused('This picture carries hidden details that cannot be removed. Please send it as a JPEG or PNG.');
             }
@@ -89,8 +96,11 @@ final class PictureCleaner
         clearstatcache(true, $path);
         $result = PictureInspector::inspect($path, $mime);
 
-        // Confirmed from the saved file itself, whichever tool wrote it.
-        if (self::pixels($path) <= 0 || $result['metadata'] || $result['animated']) {
+        $saved = self::pixels($path);
+
+        // Confirmed from the saved file itself, whichever tool wrote it: it is a picture, it is inside the pixel
+        // budget, and nothing besides the picture is in it.
+        if ($saved <= 0 || self::overBudget($saved) || $result['metadata'] || $result['animated']) {
             throw new PictureRefused('This picture could not be cleaned safely. Please try another picture.');
         }
     }
@@ -106,7 +116,8 @@ final class PictureCleaner
         $working = (string) tempnam(sys_get_temp_dir(), 'picture_');
 
         try {
-            if (file_put_contents($working, $file->get()) === false) {
+            // Copied as a stream with a limit, so the upload is never held in memory whole.
+            if (! self::copyWithLimit((string) $file->getRealPath(), $working)) {
                 throw new PictureRefused('This picture could not be processed. Please try again or use another picture.');
             }
 
@@ -115,6 +126,13 @@ final class PictureCleaner
             $stored = Storage::disk($disk)->putFileAs($directory, new File($working), $file->hashName());
 
             if (! is_string($stored)) {
+                throw new PictureRefused('This picture could not be saved. Please try again.');
+            }
+
+            // What is in storage must be the cleaned copy, byte for byte.
+            if (! self::storedMatches($disk, $stored, $working)) {
+                rescue(fn () => Storage::disk($disk)->delete($stored));
+
                 throw new PictureRefused('This picture could not be saved. Please try again.');
             }
 
@@ -155,6 +173,63 @@ final class PictureCleaner
         return is_array($size) ? (int) $size[0] * (int) $size[1] : 0;
     }
 
+    /**
+     * The size a picture over the budget is saved at: the same shape, no side longer than the longest allowed, no
+     * more pixels than the budget, and never larger than it already is.
+     *
+     * @return array{0: int, 1: int} width and height
+     */
+    public static function sizeWithinBudget(int $width, int $height): array
+    {
+        if ($width <= 0 || $height <= 0) {
+            return [0, 0];
+        }
+
+        $scale = min(1.0, self::SHRUNK_SIDE / max($width, $height), sqrt(self::budget() / ($width * $height)));
+        $target = [max(1, (int) floor($width * $scale)), max(1, (int) floor($height * $scale))];
+
+        // Rounding can only make it smaller, except for a sliver one pixel wide: step down until it fits.
+        while (self::budget() < $target[0] * $target[1] && max($target) > 1) {
+            $target[$target[0] >= $target[1] ? 0 : 1]--;
+        }
+
+        return $target;
+    }
+
+    /**
+     * Whether the file at this path on the disk is exactly the local file: same length, same contents.
+     */
+    public static function storedMatches(string $disk, string $storedPath, string $localPath): bool
+    {
+        try {
+            $storage = Storage::disk($disk);
+            clearstatcache(true, $localPath);
+
+            if (! $storage->exists($storedPath) || $storage->size($storedPath) !== filesize($localPath)) {
+                return false;
+            }
+
+            $stream = $storage->readStream($storedPath);
+
+            if (! is_resource($stream)) {
+                return false;
+            }
+
+            try {
+                $stored = hash_init('sha256');
+                hash_update_stream($stored, $stream);
+
+                return hash_equals((string) hash_file('sha256', $localPath), hash_final($stored));
+            } finally {
+                fclose($stream);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
+    }
+
     public static function overBudget(int $pixels): bool
     {
         return $pixels > self::budget();
@@ -173,6 +248,28 @@ final class PictureCleaner
         $ceiling = (int) config('operations.images.refuse_pixels');
 
         return $ceiling > 0 ? $ceiling : self::DEFAULT_CEILING;
+    }
+
+    /** The most bytes of an upload that are copied for cleaning; pictures are limited to less where they are chosen. */
+    private const MAX_UPLOAD_BYTES = 40 * 1024 * 1024;
+
+    private static function copyWithLimit(string $from, string $to): bool
+    {
+        $source = $from !== '' ? @fopen($from, 'rb') : false;
+        $target = @fopen($to, 'wb');
+
+        try {
+            if (! is_resource($source) || ! is_resource($target)) {
+                return false;
+            }
+
+            $copied = stream_copy_to_stream($source, $target, self::MAX_UPLOAD_BYTES + 1);
+
+            return $copied !== false && $copied > 0 && $copied <= self::MAX_UPLOAD_BYTES;
+        } finally {
+            is_resource($source) && fclose($source);
+            is_resource($target) && fclose($target);
+        }
     }
 
     /**
@@ -211,8 +308,20 @@ final class PictureCleaner
             }
 
             $image->autoOrient();
-            $image->thumbnailImage(self::SHRUNK_SIDE, self::SHRUNK_SIDE, true);
+            [$width, $height] = self::sizeWithinBudget($image->getImageWidth(), $image->getImageHeight());
+
+            if ($width < 1 || $height < 1) {
+                return false;
+            }
+
+            // Only ever made smaller: a picture already inside both limits keeps its size.
+            if ($width < $image->getImageWidth() || $height < $image->getImageHeight()) {
+                $image->thumbnailImage($width, $height, false);
+            }
+
             $image->stripImage();
+            // A PNG is written with no date, text or other side blocks.
+            $image->setOption('png:exclude-chunk', 'all');
             $written = $image->writeImage($format.':'.$path);
             $image->clear();
 
