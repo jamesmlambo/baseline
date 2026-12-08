@@ -34,12 +34,17 @@ class LogProvider implements MessageProvider
 
     public function send(string $to, string $body, ?string $providerTemplateId = null): ProviderReceipt
     {
-        if (! app()->environment('local')) {
-            $to = Str::mask($to, '•', 0, max(0, mb_strlen($to) - 3));
-            $body = (string) preg_replace('/\d{4,}/', '••••', $body);
+        if (app()->environment('local')) {
+            Log::info("[{$this->channel->label()} NOT SENT — log driver] to {$to}: {$body}");
+        } else {
+            // Away from a developer's own machine the log never holds what was written or who it was for:
+            // a message carries the guest's name, stay dates and their private booking link.
+            Log::info("[{$this->channel->label()} NOT SENT — log driver]", [
+                'to' => Str::mask($to, '•', 0, max(0, mb_strlen($to) - 3)),
+                'characters' => mb_strlen($body),
+                'template' => $providerTemplateId,
+            ]);
         }
-
-        Log::info("[{$this->channel->label()} NOT SENT — log driver] to {$to}: {$body}");
 
         return new ProviderReceipt('log_'.Str::lower(Str::random(16)), Money::zero(), delivered: true);
     }

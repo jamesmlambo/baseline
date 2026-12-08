@@ -21,6 +21,7 @@ use App\Services\Messaging\ProviderReceipt;
 use App\Support\Money;
 use Database\Seeders\MessageTemplateSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 
@@ -172,4 +173,20 @@ it('MSG-02 bumps the template version when the wording changes, and records it o
     expect($template->fresh()->version)->toBe(2)
         ->and($message->template_version)->toBe(2)
         ->and($message->body)->toBe('Go well, Lerato!');
+});
+
+it('REVIEW H-01 never writes the message text or the recipient to the log outside a developer machine', function (): void {
+    Log::spy();
+
+    farewellTo('082 555 0101');
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context = []): bool {
+        $written = $message.json_encode($context);
+
+        return str_contains($message, 'NOT SENT')
+            && ! str_contains($written, 'Lerato')
+            && ! str_contains($written, 'Thank you for staying')
+            && ! str_contains($written, '555')
+            && $context['characters'] > 0;
+    })->once();
 });
