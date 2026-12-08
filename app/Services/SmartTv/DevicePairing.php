@@ -56,6 +56,9 @@ final class DevicePairing
         return ['pairing_id' => $pairing->public_id, 'code' => $code, 'secret' => $secret, 'expires_at' => $pairing->expires_at];
     }
 
+    /** How long a paired TV has to collect its token (it asks every 5 seconds). */
+    public const COLLECT_MINUTES = 2;
+
     /**
      * Staff pair the TV showing $code with a room. Throws when the code is unknown, expired or already used.
      */
@@ -125,6 +128,15 @@ final class DevicePairing
 
             if ($pairing->tv_device_id === null) {
                 return $pairing->isExpired() ? ['status' => 'expired'] : ['status' => 'waiting'];
+            }
+
+            // The token waits only a short while after pairing. A TV that comes for it later gets nothing, and the
+            // token that was never handed over stops working, so no usable device is left without an owner.
+            if ($pairing->paired_at === null || $pairing->paired_at->lt(now()->subMinutes(self::COLLECT_MINUTES))) {
+                $pairing->forceFill(['token_ciphertext' => null, 'collected_at' => now()])->save();
+                TvDevice::query()->whereKey($pairing->tv_device_id)->update(['token_hash' => null, 'revoked_at' => now()]);
+
+                return ['status' => 'expired'];
             }
 
             $token = Crypt::decryptString((string) $pairing->token_ciphertext);

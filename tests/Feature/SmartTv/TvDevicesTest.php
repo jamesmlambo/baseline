@@ -281,3 +281,25 @@ it('TV-07 shows a selected mode as working only once the TV reports it is in tha
 
     Livewire::actingAs(staffUser(StaffRole::Manager))->test(ListTvDevices::class)->assertSee('Working');
 });
+
+it('REVIEW M-08 hands the token only to a TV that collects it soon after pairing, and cancels a token nobody collected', function (): void {
+    $pairing = app(DevicePairing::class);
+    $manager = staffUser(StaffRole::Manager);
+
+    $prompt = $pairing->start([]);
+    $pairing->pair($prompt['code'], Room::factory()->create(), 'TV', TvInstallType::Box, $manager);
+    $this->travel(1)->minutes();
+    $collected = $pairing->collect($prompt['pairing_id'], $prompt['secret']);
+
+    expect($collected['status'])->toBe('paired')
+        ->and(TvDevice::query()->find($collected['device_id'])->canConnect())->toBeTrue();
+
+    $late = $pairing->start([]);
+    $device = $pairing->pair($late['code'], Room::factory()->create(), 'TV 2', TvInstallType::Box, $manager);
+    $this->travel(DevicePairing::COLLECT_MINUTES + 1)->minutes();
+
+    expect($pairing->collect($late['pairing_id'], $late['secret']))->toBe(['status' => 'expired'])
+        ->and($pairing->collect($late['pairing_id'], $late['secret']))->toBe(['status' => 'expired'])
+        ->and($device->fresh()->canConnect())->toBeFalse()
+        ->and($device->fresh()->token_hash)->toBeNull();
+});
