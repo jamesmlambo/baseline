@@ -25,4 +25,13 @@ return [
         'report_minutes' => (int) env('MEMORY_REPORT_MINUTES', 60),
     ],
 
+    'images' => [
+        // OPS-MEM: the largest picture (width x height) opened in full. Opening costs about 5 bytes a pixel, so
+        // 12 million pixels is about 60 MB. A bigger one is shrunk without opening it in full, or refused; it is never kept uncleaned.
+        'max_pixels' => (int) env('IMAGE_MAX_PIXELS', 12_000_000),
+
+        // A picture over this is refused outright, with a plain message, whatever software is installed.
+        'refuse_pixels' => (int) env('IMAGE_REFUSE_PIXELS', 80_000_000),
+    ],
+
 ];

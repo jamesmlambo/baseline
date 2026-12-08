@@ -12,6 +12,7 @@ use App\Filament\Resources\TvDevices\TvDeviceResource;
 use App\Models\TvDevice;
 use App\Services\SmartTv\TvInfo;
 use App\Services\SmartTv\TvSettings;
+use App\Support\StoredPicture;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -161,6 +162,12 @@ class SmartTvSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+
+        // SEC-08: a photo added just now is cleaned of camera and location data before the TVs are told about it.
+        // One that cannot be cleaned is removed and the save stops with the reason.
+        foreach (array_diff(array_map('strval', (array) ($data['background_photos'] ?? [])), app(TvSettings::class)->backgroundPhotos()) as $added) {
+            StoredPicture::clean('public', $added);
+        }
 
         app(TvSettings::class)->save([
             'greeting_style' => (string) $data['greeting_style'],
