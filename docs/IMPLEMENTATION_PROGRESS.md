@@ -1110,3 +1110,7 @@ Report: `docs/CODE_REVIEW_VERIFICATION_2.md`. Answer, with the status of every i
 - **Staff phones (MP-01, MP-04).** A push address is written only by `ClaimPushAddress`, in its lock. An earlier session on the same phone is signed out for good. A phone whose owner is no longer staff, or that has not been used for `STAFF_DEVICE_IDLE_DAYS` (60), is signed out.
 - **Email Centre (MAIL-01).** New table `mail_held_messages`: emails that were too large or not handed over, kept by folder, numbering and number, asked for again on later runs and counted on the Mailboxes list.
 - **Not verified.** ImageMagick on Cloud, a real IMAP server, real phones and a real TV. These are for the staging environment.
+
+## Automated quality checks (8 Dec 2026)
+
+Larastan (level 5, existing findings baselined), Pint check, Composer and npm audits, Gitleaks, a test-database safety guard and a GitHub Actions workflow were added on `review/code-review-fixes`; the staff and TV apps got lint, warning, manifest, source-rule, dependency and secret checks on `review/quality-checks`. Both apps pass on GitHub. The website’s dependency audit fails on 40 real advisories and three jobs cannot install packages because of a dead lock-file address; both wait for the owner’s approval of dependency updates. Full detail, results and costs: `docs/QUALITY_ASSURANCE.md`.
