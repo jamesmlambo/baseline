@@ -116,6 +116,7 @@ then reads it back.
 | R4-04 Email Centre timing and locking | Blocks **switching the Email Centre's mail listener on** in production, not the merge itself: until it has run against a real mailbox on staging, webmail stays the place of record. |
 | R4-05 and R4-06 on real devices | Block **giving the new apps to staff and putting them on guest TVs**. Unit tests pass; no phone or TV has been tested. |
 | Backup restore from a Cloud archive | Never done. Without it there is no proven way back from lost data. |
+| Task, review and work-activity photos | Stored on the instance's own disk on Cloud, which a deployment clears (seen on staging, 8 December 2026). They must move to a storage bucket before staff rely on them. |
 | Branch protection on `main` | Not switched on (needs the owner's approval). Until it is, nothing technical stops a direct push. |
 | `mail_held_messages` migration and its way back | To be rehearsed on staging before the merge. |
 | Memory under load on the 512 MB instance | Not measured with real upload, email and scheduler peaks together. |

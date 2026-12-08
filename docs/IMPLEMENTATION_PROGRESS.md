@@ -1128,3 +1128,17 @@ With the owner’s approval, `composer update` within the existing version limit
 - Verified on GitHub's Linux runner with ImageMagick: all jobs and the release gate pass (1036 tests). The production commit run there fails two photo-data tests (finding N-1 in the response).
 - Verified on staging: two-step sign-in with a real authenticator code for the made-up administrator, 87 admin pages, staff panel, staff and TV APIs.
 - Still open: phones, TV, real IMAP, Cloud's ImageMagick, restore drill, branch protection, database history of one day.
+
+## Fourth independent verification answered (8 Dec 2026)
+
+`docs/CODE_REVIEW_VERIFICATION_4.md` kept as received; answered in `docs/CODE_REVIEW_RESPONSE_5.md`. Production stays on `8c45ef4`; nothing merged into `main`; the photo hotfix is not released.
+
+- Photo-privacy hotfix (N-1) prepared from `8c45ef4` on local branch `hotfix/photo-privacy` (`bf2801f`): 10 files, no package or migration change. Not on GitHub yet, so not checked there.
+- Fixed in source: R4-01 (checks describe the commit they checked out, no skipping), R4-02 (one bounded upload copy, verified cleanup), R4-03 (exact block shapes, GIF limits), R4-04 (Email Centre forward-only clock, turns, writes only while holding the folder), R4-07 (staging seeder refuses any other database), R4-08 (exceptions pinned by content, test guard for read/write servers), R4-05 and R4-06 in the app repositories.
+- Read on production with permission: ImageMagick, GD and EXIF installed, 256 MB PHP limit, `pg_dump` present; 35 backup archives, newest 8 Dec 16:00; one day of point-in-time recovery. No archive restored.
+- Staging cannot reach production: different clusters, servers, passwords, buckets and keys; staging's credentials refused by production's server.
+- Verified on staging with made-up records: bookings, invoices, credit note, payment, check-in and check-out, attendance and corrections, staff tasks, staff messages, photographs (small, broken, 12-megapixel), TV pairing, guest requests and messages.
+- Verified on GitHub: website `a0a72d1` all jobs green (1,098 tests with ImageMagick); staff app `75d60d4` and TV app `b216869` green.
+- Written: `docs/DEVICE_TEST_PROCEDURES.md`, `docs/RELEASE_CHECKLIST.md`.
+- Found: task, review and work-activity photos are stored on the instance's own disk on Cloud and would be lost at a deployment; production reports its environment name as `staging`.
+- Still open: hotfix on GitHub and owner's approval, phones, TV, real IMAP, restore drill, branch protection, inventory of stored pictures.
