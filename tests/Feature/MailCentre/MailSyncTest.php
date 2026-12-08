@@ -251,3 +251,41 @@ it('REVIEW H-05 leaves an email under the size limit exactly as it was', functio
         ->and($message->attachments()->count())->toBeGreaterThan(0)
         ->and($message->attachments()->first()->size)->toBeGreaterThan(0);
 });
+
+it('REVIEW M-02 asks again for a listed email the server did not hand over, instead of skipping it', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $uid = $inbox->fresh()->last_uid + 1;
+    FakeMailServer::withholdFetches($mailbox->address, 'INBOX', $uid, 1);
+
+    $first = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($first->new_messages)->toBe(0)
+        ->and($inbox->fresh()->last_uid)->toBe($uid - 1);
+
+    $second = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($second->new_messages)->toBe(1)
+        ->and($inbox->fresh()->last_uid)->toBe($uid);
+});
+
+it('REVIEW M-02 moves past an email that stays missing, so one deleted message cannot block the folder', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $uid = $inbox->fresh()->last_uid + 1;
+    FakeMailServer::withholdFetches($mailbox->address, 'INBOX', $uid, 99);
+
+    foreach (range(1, MailboxSync::MISSING_MESSAGE_TRIES) as $run) {
+        app(MailboxSync::class)->run($mailbox->fresh());
+    }
+
+    expect($inbox->fresh()->last_uid)->toBe($uid);
+});

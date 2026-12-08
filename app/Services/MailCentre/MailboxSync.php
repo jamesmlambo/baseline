@@ -100,6 +100,17 @@ class MailboxSync
         return $run;
     }
 
+    /** How many runs ask again for a listed message the server did not hand over, before moving past it. */
+    public const MISSING_MESSAGE_TRIES = 3;
+
+    private function mayStillArrive(MailFolder $folder, int $uid): bool
+    {
+        $key = "mail-centre:missing:{$folder->id}:{$uid}";
+        Cache::add($key, 0, now()->addDay());
+
+        return Cache::increment($key) < self::MISSING_MESSAGE_TRIES;
+    }
+
     private function syncFolder(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
     {
         $seconds = max(0, (int) config('mail_centre.folder_seconds', 40));
@@ -130,6 +141,12 @@ class MailboxSync
 
             foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
                 $remote = $server->fetch($folder->path, $uid);
+
+                // The server listed this message a moment ago but did not hand it over. It may have been deleted,
+                // or the server may just not be ready: the next runs ask again before it is passed over for good.
+                if ($remote === null && $this->mayStillArrive($folder, $uid)) {
+                    break;
+                }
 
                 if ($remote !== null && $this->store->save($mailbox, $folder, $folder->role, $uid, $remote->raw, $remote->flags) !== null) {
                     $saved++;

@@ -21,7 +21,16 @@ final class FakeMailServer implements MailServer
      */
     private static array $store = [];
 
+    /** @var array<string, int> fetches left that return nothing for a listed message, keyed "address|path|uid" */
+    private static array $unavailable = [];
+
     private bool $connected = false;
+
+    /** The next $times fetches of this message return nothing although it is still listed. */
+    public static function withholdFetches(string $address, string $path, int $uid, int $times): void
+    {
+        self::$unavailable["{$address}|{$path}|{$uid}"] = $times;
+    }
 
     public function __construct(private readonly string $address) {}
 
@@ -33,6 +42,7 @@ final class FakeMailServer implements MailServer
     public static function reset(): void
     {
         self::$store = [];
+        self::$unavailable = [];
     }
 
     /**
@@ -190,6 +200,12 @@ final class FakeMailServer implements MailServer
         self::$store[$this->address]['log'][] = ['action' => 'fetch', 'path' => $path, 'uid' => $uid];
 
         if ($message === null) {
+            return null;
+        }
+
+        if ((self::$unavailable["{$this->address}|{$path}|{$uid}"] ?? 0) > 0) {
+            self::$unavailable["{$this->address}|{$path}|{$uid}"]--;
+
             return null;
         }
 
