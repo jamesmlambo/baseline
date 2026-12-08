@@ -21,10 +21,13 @@ final class UpdateStaffDevice
      */
     public function handle(StaffDevice $device, #[SensitiveParameter] array $data): StaffDevice
     {
+        $address = $data['push_token'] ?? null;
+        unset($data['push_token']);
+
         $device->fill($data)->save();
 
-        if (filled($data['push_token'] ?? null)) {
-            $this->claim->handle($device);
+        // The address is only ever written by the claim, in its turn; never here, ahead of it.
+        if (filled($address) && $this->claim->handle($device, (string) $address)) {
             $this->alerts->remember($device->user);
         }
 

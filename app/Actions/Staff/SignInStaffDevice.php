@@ -63,7 +63,6 @@ final class SignInStaffDevice
                 'name' => $device['name'],
                 'app_version' => $device['app_version'] ?? null,
                 'os_version' => $device['os_version'] ?? null,
-                'push_token' => $device['push_token'] ?? null,
                 'last_seen_at' => now(),
             ]);
 
@@ -75,8 +74,7 @@ final class SignInStaffDevice
                 ->withProperties(['platform' => $staffDevice->platform->value, 'name' => $staffDevice->name])
                 ->log('Signed in on a staff device');
 
-            if (filled($staffDevice->push_token)) {
-                $this->claim->handle($staffDevice);
+            if (filled($device['push_token'] ?? null) && $this->claim->handle($staffDevice, (string) $device['push_token'])) {
                 $this->alerts->remember($user);
             }
 

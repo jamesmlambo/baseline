@@ -21,6 +21,8 @@ final class RevokeStaffDevice
         }
 
         DB::transaction(function () use ($device, $by): void {
+            // In turn with any push address being claimed, so a late update cannot give this device one back.
+            ClaimPushAddress::takeTurn();
             $device->token()->delete();
             $device->forceFill(['revoked_at' => now(), 'personal_access_token_id' => null, 'push_token' => null])->save();
 

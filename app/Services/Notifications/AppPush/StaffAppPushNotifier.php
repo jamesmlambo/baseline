@@ -58,7 +58,9 @@ final class StaffAppPushNotifier implements PushNotifier
      */
     public static function devicesFor(int $userId): array
     {
-        return StaffDevice::query()->where('user_id', $userId)->whereNull('revoked_at')->whereNotNull('push_token')->get()->all();
+        // Only for someone who is still active staff: a deactivated account gets nothing, even before its phone is signed out.
+        return StaffDevice::query()->where('user_id', $userId)->whereNull('revoked_at')->whereNotNull('push_token')
+            ->whereHas('user', fn ($user) => $user->where('is_active', true))->get()->all();
     }
 
     /**

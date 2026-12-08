@@ -35,6 +35,14 @@ return [
     ],
 
     // The test copy of the site only: all three are set in the staging environment's hosting settings, nowhere else.
+    /*
+     | MP-01: a staff phone that has not used the app for this many days is signed out and must sign in again.
+     | This also ends sign-ins a phone could never report (signed out with no signal, then wiped). 0 switches it off.
+     */
+    'staff_devices' => [
+        'idle_days' => (int) env('STAFF_DEVICE_IDLE_DAYS', 60),
+    ],
+
     'staging' => [
         'enabled' => (bool) env('STAGING_SITE', false),
         // Asked for by the browser before any page is shown (user name: staging).

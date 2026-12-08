@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Actions\Staff\RevokeStaffDevice;
 use App\Actions\Staff\SignInStaffDevice;
 use App\Models\StaffDevice;
 use App\Models\User;
@@ -38,7 +39,14 @@ final class AuthenticateStaffDevice
             ? StaffDevice::query()->where('personal_access_token_id', $token->getKey())->whereNull('revoked_at')->first()
             : null;
 
-        if ($device === null || ! $token->can(SignInStaffDevice::ABILITY) || ! $user->canAccessPanel(Filament::getPanel('staff'))) {
+        // A phone whose owner is no longer staff, or that has not been used for a long time, is signed out for good
+        // here: its token is removed and it stops getting alerts, instead of only being turned away each time.
+        if ($device !== null && (! $user->canAccessPanel(Filament::getPanel('staff')) || self::leftUnused($device))) {
+            app(RevokeStaffDevice::class)->handle($device, $user);
+            $device = null;
+        }
+
+        if ($device === null || ! $token->can(SignInStaffDevice::ABILITY)) {
             return new JsonResponse(['error' => 'signed_out', 'message' => 'This device is signed out. Please sign in again.'], 401);
         }
 
@@ -49,6 +57,15 @@ final class AuthenticateStaffDevice
         $request->attributes->set(self::ATTRIBUTE, $device);
 
         return $next($request);
+    }
+
+    /** MP-01: a sign-in nobody has used for this long is treated as abandoned (a phone lost, sold or handed on). */
+    private static function leftUnused(StaffDevice $device): bool
+    {
+        $days = (int) config('operations.staff_devices.idle_days');
+        $lastUsed = $device->last_seen_at ?? $device->created_at;
+
+        return $days > 0 && $lastUsed !== null && $lastUsed->lt(now()->subDays($days));
     }
 
     public static function device(Request $request): StaffDevice
