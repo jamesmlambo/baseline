@@ -204,8 +204,17 @@ Not done on this branch, and to be weighed before it is merged:
 
 - **GitHub Actions did not run on it.** The workflow exists only on the review branch, so the Linux and
   ImageMagick result (section 5) covers the review branch's code, not this exact combination.
-- **It has not been deployed anywhere.** Staging follows the review branch. Pointing staging at this branch for
-  a check is a Laravel Cloud setting change and needs the owner's go-ahead.
+- **Staging ran it once, with the staging gate added (8 December 2026, owner approved).** The release branch has
+  no staging password gate, because that code is only on the review branch, and Laravel Cloud's own password
+  protection is not available on the current plan. So a temporary branch, `staging-check/dependency-release`
+  (`d576b11`), was made: the release branch plus the two staging commits (gate, no-index, banner, made-up
+  accounts). Staging was pointed at it, deployed successfully, checked, then put back on
+  `review/code-review-fixes` and redeployed. Result: **23 of 24 checks passed**: the access refusal, public
+  pages, staff sign-in and 12 staff pages, the worker refused the admin user list, the Android API (12 of 12)
+  and the TV API. The one failure is the administrator sign-in, which stops at two-step sign-in set-up exactly
+  as it does on the review branch; the admin panel screens were therefore not exercised here either. What ran
+  on staging is not byte-for-byte the release branch: it carried the extra gate code. The temporary branch is
+  still on GitHub and is not for merging.
 - Merging it into `main` deploys production at once (push-to-deploy). That step is the owner's.
 - When the review branch is merged later, `composer.lock` will conflict; take the review branch's file.
 
