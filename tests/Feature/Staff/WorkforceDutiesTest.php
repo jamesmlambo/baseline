@@ -710,3 +710,26 @@ it('WFM-08 gives the supplied duties to someone added in the admin with only a f
     expect(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('full_name', 'Valencia'))->count())->toBeGreaterThan(0)
         ->and(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('is_demo', true))->count())->toBe(0);
 });
+
+it('REVIEW H-03 leaves duties unassigned when a first name fits two employees, instead of picking the first', function (): void {
+    Employee::query()->create(['full_name' => 'Valencia', 'status' => EmployeeStatus::Active]);
+    Employee::query()->create(['full_name' => 'Valencia Mokoena', 'first_name' => 'Valencia', 'status' => EmployeeStatus::Active]);
+
+    $seeder = app(WorkforceCatalogueSeeder::class);
+    $seeder->run();
+
+    expect(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('full_name', 'like', 'Valencia%'))->count())->toBe(0)
+        ->and($seeder->ambiguousPeople)->toContain('Valencia');
+});
+
+it('REVIEW H-03 never gives duties to someone who has left, and still finds the one person working here', function (): void {
+    $left = Employee::query()->create(['full_name' => 'Valencia', 'status' => EmployeeStatus::Inactive]);
+    $working = Employee::query()->create(['full_name' => 'Valencia Dube', 'first_name' => 'Valencia', 'status' => EmployeeStatus::Active]);
+
+    $seeder = app(WorkforceCatalogueSeeder::class);
+    $seeder->run();
+
+    expect(DutyAssignment::query()->where('employee_id', $left->id)->count())->toBe(0)
+        ->and(DutyAssignment::query()->where('employee_id', $working->id)->count())->toBeGreaterThan(0)
+        ->and($seeder->ambiguousPeople)->not->toContain('Valencia');
+});

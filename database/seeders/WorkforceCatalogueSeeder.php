@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\EmployeeStatus;
 use App\Enums\RoomFeature;
 use App\Enums\TaskType;
 use App\Models\ActivityType;
@@ -67,6 +68,9 @@ class WorkforceCatalogueSeeder extends Seeder
 
     /** @var list<string> */
     public array $unmatchedRooms = [];
+
+    /** @var list<string> First names that fit more than one employee, so their duties were not attached. */
+    public array $ambiguousPeople = [];
 
     public function run(): void
     {
@@ -153,13 +157,25 @@ class WorkforceCatalogueSeeder extends Seeder
     private function duties(TaskDefinition $roomCleaning, TaskDefinition $massageRoom, TaskDefinition $generalHousekeeping, TaskDefinition $laundry, TaskDefinition $pressureWashing, TaskDefinition $roomInspection): void
     {
         // Matched like WorkforceSeeder: someone added in the admin with only a full name ("Thato") is the same person.
-        $person = fn (string $first): ?Employee => Employee::query()
-            ->where('is_demo', false)
-            ->where(fn ($query) => $query->whereRaw('lower(first_name) = ?', [strtolower($first)])
-                ->orWhereRaw('lower(full_name) = ?', [strtolower($first)])
-                ->orWhereRaw('lower(full_name) like ?', [strtolower($first).' %']))
-            ->orderBy('id')
-            ->first();
+        // Exactly one person still working here, or nobody: with two people of the same first name (or one who has
+        // left) the duties are left for management instead of going to whoever was added first.
+        $person = function (string $first): ?Employee {
+            $matches = Employee::query()
+                ->where('is_demo', false)
+                ->where('status', '!=', EmployeeStatus::Inactive->value)
+                ->where(fn ($query) => $query->whereRaw('lower(first_name) = ?', [strtolower($first)])
+                    ->orWhereRaw('lower(full_name) = ?', [strtolower($first)])
+                    ->orWhereRaw('lower(full_name) like ?', [strtolower($first).' %']))
+                ->orderBy('id')
+                ->limit(2)
+                ->get();
+
+            if ($matches->count() > 1) {
+                $this->ambiguousPeople[] = $first;
+            }
+
+            return $matches->count() === 1 ? $matches->first() : null;
+        };
         $start = CarbonImmutable::today('Africa/Johannesburg')->toDateString();
 
         $duty = function (TaskDefinition $definition, ?Employee $employee, array $values) use ($start): void {
@@ -203,6 +219,12 @@ class WorkforceCatalogueSeeder extends Seeder
         // No frequency or locations supplied yet: created switched off, for management to complete.
         $duty($roomInspection, $person('Thabo'), ['frequency' => 'weekly', 'is_active' => false, 'notes' => 'How often and which rooms: to be set by management. Switched off until then.']);
         $duty($pressureWashing, $person('Isaac'), ['frequency' => 'weekly', 'is_active' => false, 'notes' => 'Locations and frequency: to be supplied. Switched off until then.']);
+
+        $this->ambiguousPeople = array_values(array_unique($this->ambiguousPeople));
+
+        if ($this->ambiguousPeople !== [] && $this->command !== null) {
+            $this->command->warn('More than one employee fits these names, so their duties were left for management: '.implode(', ', $this->ambiguousPeople));
+        }
 
         if ($this->unmatchedRooms !== [] && $this->command !== null) {
             $this->command->warn('Rooms not matched to the room list (left for management): '.implode(', ', $this->unmatchedRooms));
