@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Staff\UpdateStaffDevice;
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
 use App\Models\StaffDevice;
@@ -88,4 +89,19 @@ it('MP-04 starts from what is already waiting when the app switches push on, and
     app(PushAlerts::class)->run();
 
     expect($push->sent)->toBe([]);
+});
+
+it('REVIEW H-08 gives a phone\'s push address to whoever signed in on it last, so the earlier person\'s alerts stop arriving there', function (): void {
+    $earlier = staffUser(StaffRole::HousekeepingWorker);
+    $next = staffUser(StaffRole::MaintenanceWorker);
+    // The earlier person signed out while the phone was offline, so the server still has their device.
+    $stale = StaffDevice::factory()->for($earlier)->create(['push_token' => 'token-shared-phone']);
+    $elsewhere = StaffDevice::factory()->for($earlier)->create(['push_token' => 'token-their-own-phone']);
+    $current = StaffDevice::factory()->for($next)->create(['push_token' => null]);
+
+    app(UpdateStaffDevice::class)->handle($current, ['push_token' => 'token-shared-phone']);
+
+    expect($stale->fresh()->push_token)->toBeNull()
+        ->and($current->fresh()->push_token)->toBe('token-shared-phone')
+        ->and($elsewhere->fresh()->push_token)->toBe('token-their-own-phone');
 });
