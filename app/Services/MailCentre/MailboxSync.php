@@ -8,6 +8,7 @@ use App\Enums\MailFolderRole;
 use App\Events\MailCentre\NewMailSaved;
 use App\Models\Mailbox;
 use App\Models\MailFolder;
+use App\Models\MailHeldMessage;
 use App\Models\MailSyncRun;
 use App\Services\MailCentre\Server\MailServer;
 use App\Services\MailCentre\Server\MailServerFactory;
@@ -112,8 +113,9 @@ class MailboxSync
             return true;
         }
 
-        // Passed over for good: said out loud, so a missing email can be looked up in the mailbox itself.
+        // Moved past for now, but kept on record: later runs ask for it again and staff can see it is waiting.
         Cache::forget($key);
+        $this->hold($folder, $uid, MailHeldMessage::NOT_HANDED_OVER, null);
         Log::warning('Email Centre passed over an email the server listed but would not hand over', [
             'mailbox_id' => $folder->mailbox_id,
             'folder_id' => $folder->id,
@@ -123,6 +125,51 @@ class MailboxSync
         ]);
 
         return false;
+    }
+
+    /** How many later runs ask again for an email that was moved past, and how many of them one run asks for. */
+    public const HELD_MESSAGE_TRIES = 40;
+
+    private const HELD_PER_RUN = 5;
+
+    private function hold(MailFolder $folder, int $uid, string $reason, ?int $bytes): void
+    {
+        MailHeldMessage::query()->updateOrCreate(
+            ['mailbox_id' => $folder->mailbox_id, 'mail_folder_id' => $folder->id, 'uid_validity' => (int) $folder->uid_validity, 'uid' => $uid],
+            ['reason' => $reason, 'size_bytes' => $bytes, 'resolved_at' => null],
+        );
+    }
+
+    /**
+     * Asks again for emails this folder moved past earlier. One that now arrives is saved like any other email.
+     * One the server has renumbered away, or that never arrives, stays on record for staff to look up.
+     */
+    private function retryHeld(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
+    {
+        $saved = 0;
+        $held = MailHeldMessage::query()->waiting()
+            ->where('mail_folder_id', $folder->id)->where('uid_validity', (int) $folder->uid_validity)
+            ->where('reason', MailHeldMessage::NOT_HANDED_OVER)->where('attempts', '<', self::HELD_MESSAGE_TRIES)
+            ->orderBy('last_tried_at')->limit(self::HELD_PER_RUN)->get();
+
+        foreach ($held as $entry) {
+            $remote = $server->fetch($folder->path, $entry->uid);
+            $entry->forceFill(['attempts' => $entry->attempts + 1, 'last_tried_at' => now()]);
+
+            if ($remote !== null) {
+                if ($this->store->save($mailbox, $folder, $folder->role, $entry->uid, $remote->raw, $remote->flags) !== null) {
+                    $saved++;
+                }
+
+                $remote->tooLarge
+                    ? $entry->forceFill(['reason' => MailHeldMessage::TOO_LARGE, 'size_bytes' => $remote->bytes])
+                    : $entry->forceFill(['resolved_at' => now()]);
+            }
+
+            $entry->save();
+        }
+
+        return $saved;
     }
 
     /**
@@ -158,7 +205,7 @@ class MailboxSync
                 : $server->uidsAfter($folder->path, $folder->last_uid);
 
             sort($uids);
-            $saved = 0;
+            $saved = $this->retryHeld($mailbox, $folder, $server);
             $stopAt = microtime(true) + $seconds;
 
             foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
@@ -172,6 +219,11 @@ class MailboxSync
 
                 if ($remote !== null) {
                     Cache::forget($this->missingKey($folder, $uid));
+                }
+
+                // Its notice is shown to staff; where it really sits and how large it is stays on record.
+                if ($remote?->tooLarge) {
+                    $this->hold($folder, $uid, MailHeldMessage::TOO_LARGE, $remote->bytes);
                 }
 
                 if ($remote !== null && $this->store->save($mailbox, $folder, $folder->role, $uid, $remote->raw, $remote->flags) !== null) {

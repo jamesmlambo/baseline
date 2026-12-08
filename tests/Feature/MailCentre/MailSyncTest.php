@@ -7,6 +7,7 @@ require_once __DIR__.'/MailCentreTestHelpers.php';
 use App\Enums\MailFolderRole;
 use App\Models\Guest;
 use App\Models\MailConversation;
+use App\Models\MailHeldMessage;
 use App\Models\MailMessage;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MessageStore;
@@ -352,4 +353,77 @@ it('VERIFY N-04 never fetches an email whole when the server does not say how la
 
     config(['mail_centre.max_message_kb' => 0]);
     expect(RemoteMessage::exceeds(null))->toBeFalse();
+});
+
+it('VERIFY-2 R2-09 keeps an email it moved past on record and brings it in once the server hands it over', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $uid = $inbox->fresh()->last_uid + 1;
+    // Withheld for the three first asks and for one later ask, then handed over.
+    FakeMailServer::withholdFetches($mailbox->address, 'INBOX', $uid, MailboxSync::MISSING_MESSAGE_TRIES + 1);
+
+    foreach (range(1, MailboxSync::MISSING_MESSAGE_TRIES) as $run) {
+        app(MailboxSync::class)->run($mailbox->fresh());
+    }
+
+    $held = MailHeldMessage::query()->sole();
+
+    expect($inbox->fresh()->last_uid)->toBe($uid)
+        ->and($held->only(['mailbox_id', 'mail_folder_id', 'uid_validity', 'uid', 'reason', 'resolved_at']))->toBe([
+            'mailbox_id' => $mailbox->id, 'mail_folder_id' => $inbox->id, 'uid_validity' => (int) $inbox->fresh()->uid_validity,
+            'uid' => $uid, 'reason' => MailHeldMessage::NOT_HANDED_OVER, 'resolved_at' => null,
+        ])
+        ->and($mailbox->heldMessages()->waiting()->count())->toBe(1);
+
+    $stillWithheld = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($stillWithheld->new_messages)->toBe(0)->and($held->fresh()->attempts)->toBe(1)->and($held->fresh()->resolved_at)->toBeNull();
+
+    $handedOver = app(MailboxSync::class)->run($mailbox->fresh());
+
+    expect($handedOver->new_messages)->toBe(1)
+        ->and($held->fresh()->resolved_at)->not->toBeNull()
+        ->and($mailbox->heldMessages()->waiting()->count())->toBe(0)
+        ->and(MailMessage::query()->where('mailbox_id', $mailbox->id)->where('uid', $uid)->exists())->toBeTrue();
+});
+
+it('VERIFY-2 R2-09 stops asking for a held email after the folder is renumbered, but keeps it on record', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+    $held = MailHeldMessage::query()->create([
+        'mailbox_id' => $mailbox->id, 'mail_folder_id' => $inbox->id, 'uid_validity' => (int) $inbox->uid_validity + 1,
+        'uid' => 1, 'reason' => MailHeldMessage::NOT_HANDED_OVER,
+    ]);
+
+    app(MailboxSync::class)->run($mailbox->fresh());
+
+    // The same number under another numbering is another email: it is never fetched in its place.
+    expect($held->fresh()->attempts)->toBe(0)->and($held->fresh()->resolved_at)->toBeNull();
+});
+
+it('VERIFY-2 R2-09 records where an oversized email sits and its real size, next to the notice staff see', function (): void {
+    config(['mail_centre.max_message_kb' => 1]);
+    $mailbox = testMailbox();
+    $huge = str_replace('enquiry-1@', 'huge-2@', eml('enquiry')).str_repeat("PADDING\r\n", 400);
+    FakeMailServer::deliver($mailbox->address, 'INBOX', $huge);
+
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+    $held = MailHeldMessage::query()->sole();
+
+    expect($held->reason)->toBe(MailHeldMessage::TOO_LARGE)
+        ->and($held->size_bytes)->toBe(strlen($huge))
+        ->and($held->mail_folder_id)->toBe($inbox->id)
+        ->and($held->uid_validity)->toBe((int) $inbox->uid_validity)
+        ->and($held->uid)->toBe($inbox->last_uid);
+
+    $notice = RemoteMessage::tooLarge(7, '', null);
+
+    expect($notice->tooLarge)->toBeTrue()->and($notice->bytes)->toBeNull();
 });

@@ -105,6 +105,9 @@ class MailboxResource extends Resource
                 TextColumn::make('address')->searchable(),
                 IconColumn::make('is_active')->label('On')->boolean(),
                 TextColumn::make('last_synced_at')->label('Last checked')->since('Africa/Johannesburg')->placeholder('Never'),
+                TextColumn::make('held_messages_count')->label('Not brought in')->counts(['heldMessages' => fn ($query) => $query->waiting()])
+                    ->badge()->color(fn (int $state): string => $state > 0 ? 'warning' : 'gray')
+                    ->tooltip('Emails that were too large, or that the mail server listed but did not hand over. Read them in the mailbox itself (webmail).'),
                 TextColumn::make('last_sync_error')->label('Last error')->limit(60)->color('danger')->placeholder('—'),
             ])
             ->recordActions([EditAction::make()]);

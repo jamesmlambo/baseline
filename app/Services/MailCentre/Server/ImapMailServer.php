@@ -91,15 +91,21 @@ final class ImapMailServer implements MailServer
     public function fetch(string $path, int $uid): ?RemoteMessage
     {
         return $this->guard(function () use ($path, $uid): ?RemoteMessage {
-            // OPS-MEM: ask for the size first; a message over the limit is never loaded whole.
-            $light = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withFlags()->withSize()->find($uid);
+            // OPS-MEM: only the size and flags are asked for first, nothing of the message itself.
+            $light = $this->folder($path)->messages()->leaveUnread()->withFlags()->withSize()->find($uid);
 
             if (! $light instanceof MessageInterface) {
                 return null;
             }
 
             if (RemoteMessage::exceeds($light->size())) {
-                return RemoteMessage::tooLarge($uid, $light->head(), $light->size(), array_values($light->flags()));
+                // A server that will not say how large a message is gets nothing more asked of it: not even the
+                // headers are fetched on trust. Where the size is known, the headers alone are fetched for the notice.
+                $head = $light->size() === null
+                    ? ''
+                    : (string) $this->folder($path)->messages()->leaveUnread()->withHeaders()->find($uid)?->head();
+
+                return RemoteMessage::tooLarge($uid, $head, $light->size(), array_values($light->flags()));
             }
 
             $message = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withBody()->withFlags()->find($uid);

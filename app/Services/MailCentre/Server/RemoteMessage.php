@@ -18,7 +18,15 @@ final readonly class RemoteMessage
     /**
      * @param  list<string>  $flags
      */
-    public function __construct(public int $uid, public string $raw, public array $flags = []) {}
+    public function __construct(
+        public int $uid,
+        public string $raw,
+        public array $flags = [],
+        /** True when this is only a notice standing in for an email that was too large to bring in. */
+        public bool $tooLarge = false,
+        /** The real size the mail server reported for an email that was too large, when it gave one. */
+        public ?int $bytes = null,
+    ) {}
 
     /**
      * OPS-MEM: a message over the size limit is never loaded whole (one large email could fill the server's
@@ -43,7 +51,7 @@ final readonly class RemoteMessage
             'X-Lodge-Server-Uid: '.$uid,
             '',
             $notice,
-        ]), $flags);
+        ]), $flags, tooLarge: true, bytes: $bytes);
     }
 
     /**

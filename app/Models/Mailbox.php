@@ -100,6 +100,14 @@ class Mailbox extends Model
         return $this->hasMany(MailSyncRun::class);
     }
 
+    /**
+     * @return HasMany<MailHeldMessage, $this>
+     */
+    public function heldMessages(): HasMany
+    {
+        return $this->hasMany(MailHeldMessage::class);
+    }
+
     public function folder(MailFolderRole $role): ?MailFolder
     {
         return $this->folders->firstWhere('role', $role);
