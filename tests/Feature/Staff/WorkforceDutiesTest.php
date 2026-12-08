@@ -733,3 +733,14 @@ it('REVIEW H-03 never gives duties to someone who has left, and still finds the 
         ->and(DutyAssignment::query()->where('employee_id', $working->id)->count())->toBeGreaterThan(0)
         ->and($seeder->ambiguousPeople)->not->toContain('Valencia');
 });
+
+it('VERIFY N-09 gives no duties to someone still waiting for approval, and reports every name it could not place', function (): void {
+    $waiting = Employee::query()->create(['full_name' => 'Valencia Dube', 'first_name' => 'Valencia', 'status' => EmployeeStatus::Pending]);
+
+    $seeder = app(WorkforceCatalogueSeeder::class);
+    $seeder->run();
+
+    expect(DutyAssignment::query()->where('employee_id', $waiting->id)->count())->toBe(0)
+        ->and($seeder->missingPeople)->toContain('Valencia')
+        ->and($seeder->ambiguousPeople)->not->toContain('Valencia');
+});

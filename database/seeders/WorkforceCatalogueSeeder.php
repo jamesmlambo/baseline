@@ -72,6 +72,9 @@ class WorkforceCatalogueSeeder extends Seeder
     /** @var list<string> First names that fit more than one employee, so their duties were not attached. */
     public array $ambiguousPeople = [];
 
+    /** @var list<string> First names that fit no active employee, so their duties were not created. */
+    public array $missingPeople = [];
+
     public function run(): void
     {
         $category = fn (string $name, int $order): TaskCategory => TaskCategory::query()->firstOrCreate(['name' => $name], ['sort_order' => $order]);
@@ -157,12 +160,12 @@ class WorkforceCatalogueSeeder extends Seeder
     private function duties(TaskDefinition $roomCleaning, TaskDefinition $massageRoom, TaskDefinition $generalHousekeeping, TaskDefinition $laundry, TaskDefinition $pressureWashing, TaskDefinition $roomInspection): void
     {
         // Matched like WorkforceSeeder: someone added in the admin with only a full name ("Thato") is the same person.
-        // Exactly one person still working here, or nobody: with two people of the same first name (or one who has
-        // left) the duties are left for management instead of going to whoever was added first.
+        // Exactly one approved, active person, or nobody: with two people of the same first name, one who has left
+        // or one still waiting for approval, the duties are left for management and the name is reported.
         $person = function (string $first): ?Employee {
             $matches = Employee::query()
                 ->where('is_demo', false)
-                ->where('status', '!=', EmployeeStatus::Inactive->value)
+                ->where('status', EmployeeStatus::Active->value)
                 ->where(fn ($query) => $query->whereRaw('lower(first_name) = ?', [strtolower($first)])
                     ->orWhereRaw('lower(full_name) = ?', [strtolower($first)])
                     ->orWhereRaw('lower(full_name) like ?', [strtolower($first).' %']))
@@ -172,6 +175,10 @@ class WorkforceCatalogueSeeder extends Seeder
 
             if ($matches->count() > 1) {
                 $this->ambiguousPeople[] = $first;
+            }
+
+            if ($matches->isEmpty()) {
+                $this->missingPeople[] = $first;
             }
 
             return $matches->count() === 1 ? $matches->first() : null;
@@ -224,6 +231,12 @@ class WorkforceCatalogueSeeder extends Seeder
 
         if ($this->ambiguousPeople !== [] && $this->command !== null) {
             $this->command->warn('More than one employee fits these names, so their duties were left for management: '.implode(', ', $this->ambiguousPeople));
+        }
+
+        $this->missingPeople = array_values(array_unique($this->missingPeople));
+
+        if ($this->missingPeople !== [] && $this->command !== null) {
+            $this->command->warn('No active employee fits these names, so their duties were not created: '.implode(', ', $this->missingPeople));
         }
 
         if ($this->unmatchedRooms !== [] && $this->command !== null) {
