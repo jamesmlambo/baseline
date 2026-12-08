@@ -22,6 +22,8 @@ env:
   PHP_VERSION: '8.5'
   NODE_VERSION: '24'
   PHP_EXTENSIONS: bcmath, exif, gd, gmp, imagick, intl, pdo_pgsql, pgsql, sodium, zip
+  # .env.example leaves this empty, and the backup package refuses to start without a valid address.
+  BACKUP_NOTIFY_EMAIL: qa@example.test
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
