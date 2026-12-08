@@ -99,7 +99,7 @@ final class ImapMailServer implements MailServer
             }
 
             if (RemoteMessage::exceeds($light->size())) {
-                return RemoteMessage::tooLarge($uid, $light->head(), (int) $light->size(), array_values($light->flags()));
+                return RemoteMessage::tooLarge($uid, $light->head(), $light->size(), array_values($light->flags()));
             }
 
             $message = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withBody()->withFlags()->find($uid);

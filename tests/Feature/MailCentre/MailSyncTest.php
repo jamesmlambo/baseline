@@ -11,9 +11,11 @@ use App\Models\MailMessage;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MessageStore;
 use App\Services\MailCentre\Server\FakeMailServer;
+use App\Services\MailCentre\Server\RemoteMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
@@ -288,4 +290,66 @@ it('REVIEW M-02 moves past an email that stays missing, so one deleted message c
     }
 
     expect($inbox->fresh()->last_uid)->toBe($uid);
+});
+
+it('VERIFY N-06 says in the log which email was passed over, so it can be looked up in the mailbox', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $uid = $inbox->fresh()->last_uid + 1;
+    FakeMailServer::withholdFetches($mailbox->address, 'INBOX', $uid, 99);
+    Log::spy();
+
+    foreach (range(1, MailboxSync::MISSING_MESSAGE_TRIES) as $run) {
+        app(MailboxSync::class)->run($mailbox->fresh());
+    }
+
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message, array $context): bool => str_contains($message, 'passed over') && $context['uid'] === $uid && $context['folder_id'] === $inbox->id)
+        ->once();
+});
+
+it('VERIFY N-06 starts counting afresh once an email has arrived, so an old count is never carried to another email', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $uid = $inbox->fresh()->last_uid + 1;
+    FakeMailServer::withholdFetches($mailbox->address, 'INBOX', $uid, MailboxSync::MISSING_MESSAGE_TRIES - 1);
+
+    foreach (range(1, MailboxSync::MISSING_MESSAGE_TRIES) as $run) {
+        app(MailboxSync::class)->run($mailbox->fresh());
+    }
+
+    $validity = $inbox->fresh()->uid_validity;
+
+    expect($inbox->fresh()->last_uid)->toBe($uid)
+        ->and(MailMessage::query()->where('mailbox_id', $mailbox->id)->count())->toBe(2)
+        ->and(Cache::has("mail-centre:missing:{$inbox->id}:{$validity}:{$uid}"))->toBeFalse();
+});
+
+it('VERIFY N-04 never fetches an email whole when the server does not say how large it is', function (): void {
+    config(['mail_centre.max_message_kb' => 10240]);
+
+    expect(RemoteMessage::exceeds(null))->toBeTrue()
+        ->and(RemoteMessage::exceeds(500))->toBeFalse();
+
+    $head = "From: Guest <guest@example.com>\r\nSubject: Booking\r\nX-Padding: ".str_repeat('a', 200_000)."\r\n";
+    $first = RemoteMessage::tooLarge(41, $head, null);
+    $second = RemoteMessage::tooLarge(42, $head, null);
+
+    // The notice says the size is not known, keeps who and what, and does not carry a huge header block along.
+    expect($first->raw)->toContain('did not say how large')
+        ->and($first->raw)->toContain('Subject: Booking')
+        ->and(strlen($first->raw))->toBeLessThan(2000)
+        // Two different emails without a Message-ID stay two emails.
+        ->and($first->raw)->not->toBe($second->raw);
+
+    config(['mail_centre.max_message_kb' => 0]);
+    expect(RemoteMessage::exceeds(null))->toBeFalse();
 });

@@ -105,10 +105,32 @@ class MailboxSync
 
     private function mayStillArrive(MailFolder $folder, int $uid): bool
     {
-        $key = "mail-centre:missing:{$folder->id}:{$uid}";
+        $key = $this->missingKey($folder, $uid);
         Cache::add($key, 0, now()->addDay());
 
-        return Cache::increment($key) < self::MISSING_MESSAGE_TRIES;
+        if (Cache::increment($key) < self::MISSING_MESSAGE_TRIES) {
+            return true;
+        }
+
+        // Passed over for good: said out loud, so a missing email can be looked up in the mailbox itself.
+        Cache::forget($key);
+        Log::warning('Email Centre passed over an email the server listed but would not hand over', [
+            'mailbox_id' => $folder->mailbox_id,
+            'folder_id' => $folder->id,
+            'uid_validity' => $folder->uid_validity,
+            'uid' => $uid,
+            'tries' => self::MISSING_MESSAGE_TRIES,
+        ]);
+
+        return false;
+    }
+
+    /**
+     * The count belongs to one numbering of the folder: when the server renumbers it, an old count is not inherited.
+     */
+    private function missingKey(MailFolder $folder, int $uid): string
+    {
+        return "mail-centre:missing:{$folder->id}:{$folder->uid_validity}:{$uid}";
     }
 
     private function syncFolder(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
@@ -146,6 +168,10 @@ class MailboxSync
                 // or the server may just not be ready: the next runs ask again before it is passed over for good.
                 if ($remote === null && $this->mayStillArrive($folder, $uid)) {
                     break;
+                }
+
+                if ($remote !== null) {
+                    Cache::forget($this->missingKey($folder, $uid));
                 }
 
                 if ($remote !== null && $this->store->save($mailbox, $folder, $folder->role, $uid, $remote->raw, $remote->flags) !== null) {

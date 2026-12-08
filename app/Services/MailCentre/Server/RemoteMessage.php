@@ -10,6 +10,9 @@ namespace App\Services\MailCentre\Server;
 final readonly class RemoteMessage
 {
     /** The headers kept when a message is too large to bring in whole. */
+    /** Headers are cut here before they are read: a header block is never trusted to be small. */
+    private const LARGEST_HEAD_BYTES = 65536;
+
     private const KEPT_HEADERS = ['from', 'to', 'cc', 'reply-to', 'subject', 'date', 'message-id', 'in-reply-to', 'references'];
 
     /**
@@ -24,28 +27,33 @@ final readonly class RemoteMessage
      *
      * @param  list<string>  $flags
      */
-    public static function tooLarge(int $uid, string $head, int $bytes, array $flags = []): self
+    public static function tooLarge(int $uid, string $head, ?int $bytes, array $flags = []): self
     {
-        $megabytes = number_format($bytes / 1048576, 1);
-        $notice = "This email is too large to show in the Email Centre ({$megabytes} MB).\r\n\r\n"
+        $size = $bytes === null ? 'the mail server did not say how large it is' : number_format($bytes / 1048576, 1).' MB';
+        $notice = "This email is too large to show in the Email Centre ({$size}).\r\n\r\n"
             ."Open it in the mailbox itself (webmail or the phone's mail app) to read it and its attachments.\r\n";
 
         return new self($uid, implode("\r\n", [
-            ...self::keptHeaders($head),
+            ...self::keptHeaders(substr($head, 0, self::LARGEST_HEAD_BYTES)),
             'MIME-Version: 1.0',
             'Content-Type: text/plain; charset=utf-8',
             'Content-Transfer-Encoding: 8bit',
-            'X-Lodge-Too-Large: '.$bytes,
+            'X-Lodge-Too-Large: '.($bytes ?? 'unknown'),
+            // Keeps two different oversized emails apart when neither carries a Message-ID.
+            'X-Lodge-Server-Uid: '.$uid,
             '',
             $notice,
         ]), $flags);
     }
 
+    /**
+     * A message whose size the server did not give counts as over the limit: it is never fetched whole on trust.
+     */
     public static function exceeds(?int $bytes): bool
     {
         $limit = max(0, (int) config('mail_centre.max_message_kb')) * 1024;
 
-        return $limit > 0 && $bytes !== null && $bytes > $limit;
+        return $limit > 0 && ($bytes === null || $bytes > $limit);
     }
 
     public function isSeen(): bool
