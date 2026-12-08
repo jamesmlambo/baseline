@@ -104,7 +104,13 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/gitleaks" && tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks && rm gitleaks.tar.gz
       - name: Scan every commit (secrets are never printed)
-        run: '"$RUNNER_TEMP/gitleaks/gitleaks" git . --config .gitleaks.toml --redact=100 --no-banner --no-color --verbose'
+        # An older commit checked by a manual run may have no rules file of its own: the scanner's built-in rules are used then.
+        run: |
+          if [ -f .gitleaks.toml ]; then
+            "$RUNNER_TEMP/gitleaks/gitleaks" git . --config .gitleaks.toml --redact=100 --no-banner --no-color --verbose
+          else
+            "$RUNNER_TEMP/gitleaks/gitleaks" git . --redact=100 --no-banner --no-color --verbose
+          fi
 
   dependencies:
     name: Security · dependency audit

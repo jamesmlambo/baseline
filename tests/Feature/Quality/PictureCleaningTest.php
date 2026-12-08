@@ -420,7 +420,12 @@ it('VERIFY-3 R3-03 with ImageMagick, saves an over-budget picture inside the bud
     $path = $picture();
 
     // 40 x 30 is 1,200 pixels: over this budget, so this takes the ImageMagick route.
-    PictureCleaner::clean($path, $mime);
+    try {
+        PictureCleaner::clean($path, $mime);
+    } catch (PictureRefused $refused) {
+        // The file is left as ImageMagick wrote it: say what is in it, so a refusal on another machine can be read.
+        test()->fail($refused->getMessage().' Saved file: '.pictureStructure($path, $mime));
+    }
 
     [$width, $height] = array_slice((array) getimagesize($path), 0, 2);
 
@@ -531,3 +536,51 @@ it('VERIFY-3 R3-03 makes the web sizes of a stored picture with no EXIF, XMP, IP
             ->and((string) file_get_contents($local))->not->toContain('SECRET', $file);
     }
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+/**
+ * A one-line description of a picture file's parts (never its contents), for a failure message.
+ */
+function pictureStructure(string $path, string $mime): string
+{
+    clearstatcache(true, $path);
+    $bytes = (string) file_get_contents($path);
+    $size = @getimagesize($path);
+    $parts = [];
+
+    if ($mime === 'image/png') {
+        for ($at = 8; $at + 8 <= strlen($bytes);) {
+            $length = unpack('N', substr($bytes, $at, 4))[1];
+            $parts[] = preg_replace('/[^A-Za-z]/', '?', substr($bytes, $at + 4, 4)).':'.$length;
+            $at += 12 + $length;
+        }
+    } elseif ($mime === 'image/webp') {
+        $parts[] = 'riff:'.unpack('V', substr($bytes, 4, 4))[1];
+        for ($at = 12; $at + 8 <= strlen($bytes);) {
+            $length = unpack('V', substr($bytes, $at + 4, 4))[1];
+            $parts[] = '['.preg_replace('/[^A-Za-z0-9 ]/', '?', substr($bytes, $at, 4)).']:'.$length;
+            $at += 8 + $length + ($length % 2);
+        }
+    } else {
+        for ($at = 2; $at + 4 <= strlen($bytes) && ord($bytes[$at]) === 0xFF;) {
+            $marker = ord($bytes[$at + 1]);
+            $length = unpack('n', substr($bytes, $at + 2, 2))[1];
+            $parts[] = sprintf('%02X:%d:%s', $marker, $length, preg_replace('/[^A-Za-z0-9 :_-]/', '.', substr($bytes, $at + 4, 12)));
+
+            if ($marker === 0xDA) {
+                break;
+            }
+
+            $at += 2 + $length;
+        }
+
+        $parts[] = 'ends:'.bin2hex(substr($bytes, -2));
+    }
+
+    return sprintf(
+        '%d bytes, %s, checked as %s, parts %s',
+        strlen($bytes),
+        is_array($size) ? $size[0].'x'.$size[1].' '.$size['mime'] : 'not readable as a picture',
+        json_encode(PictureInspector::inspect($path, $mime)),
+        implode(' ', $parts),
+    );
+}
