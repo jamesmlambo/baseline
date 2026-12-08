@@ -6,6 +6,7 @@ namespace App\Services\MailCentre\Server;
 
 use App\Enums\MailSecurity;
 use App\Models\Mailbox as MailboxRecord;
+use App\Services\MailCentre\MailboxSync;
 use Carbon\CarbonImmutable;
 use DirectoryTree\ImapEngine\Exceptions\Exception as ImapException;
 use DirectoryTree\ImapEngine\FolderInterface;
