@@ -34,7 +34,8 @@ class StripImageMetadata
     {
         $media = $event->media;
 
-        if (! in_array($media->mime_type, self::IMAGE_TYPES, true)) {
+        // Already removed by an earlier check (an infected file): nothing is left to clean.
+        if (! in_array($media->mime_type, self::IMAGE_TYPES, true) || ! $media->exists) {
             return;
         }
 
