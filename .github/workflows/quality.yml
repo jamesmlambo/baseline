@@ -23,8 +23,9 @@ permissions:
   checks: read
 
 # A newer push to the same branch cancels the run still in progress for the older one.
+# A manual run for a named commit has its own place in the queue, so it and a push to the branch never cancel each other.
 concurrency:
-  group: quality-${{ github.ref }}
+  group: quality-${{ github.event_name }}-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 env:
