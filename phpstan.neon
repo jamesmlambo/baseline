@@ -1,0 +1,20 @@
+# Static analysis for the Lodge@Nyala website (Larastan on PHPStan). See docs/QUALITY_ASSURANCE.md.
+#
+# Level 5 of 10. Every finding that existed when this was switched on (8 Dec 2026) was read and is listed in
+# phpstan-baseline.neon; new code must pass with nothing added to that file. Entries are removed as the code
+# is corrected (PHPStan fails when an entry no longer matches anything), then the level is raised.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+    tmpDir: storage/framework/cache/phpstan
+    # Models declare their casts in a casts() method; without this every cast date, enum and money field reads as text.
+    parseModelCastsMethod: true

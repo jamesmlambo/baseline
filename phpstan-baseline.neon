@@ -1,0 +1,787 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Property App\\Models\\Guest\:\:\$marketing_consent_at \(Carbon\\CarbonImmutable\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Actions/Bookings/CreateReservation.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-list\<App\\Actions\\Bookings\\Data\\RoomRequest\> and array\{\} will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Actions/Bookings/Data/BookingRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Invoice\:\:\$discount_cents\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Payments/IssueBookingInvoice.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CreditNote\|App\\Models\\Invoice\|App\\Models\\Quotation\|App\\Models\\Receipt\:\:\$office_code\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Actions/Reception/ResolveReceptionCode.php
+
+		-
+			message: '#^Call to function is_int\(\) with int will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Casts/MoneyCast.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Actions/HousekeepingActions.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>full_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Actions/ReceptionActions.php
+
+		-
+			message: '#^Access to an undefined property App\\Filament\\Pages\\AiAssistantSettings\:\:\$form\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Filament/Pages/AiAssistantSettings.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\CarbonImmutable\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Filament/Pages/EmailCentre.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>conversation" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Filament/Pages/EmailCentre.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>guest_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Pages/EmailCentre.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>mode" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Pages/EmailCentre.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Pages/RoomStatusBoard.php
+
+		-
+			message: '#^Access to an undefined property App\\Filament\\Pages\\SmartTvSettings\:\:\$form\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Filament/Pages/SmartTvSettings.php
+
+		-
+			message: '#^Method App\\Filament\\Pages\\WorkforceToday\:\:rows\(\) should return Illuminate\\Support\\Collection\<int, array\{employee\: App\\Models\\Employee, roster\: App\\Services\\Staff\\RosterDay, attendance\: App\\Models\\AttendanceDay\|null, activity\: App\\Models\\WorkActivity\|null, open_tasks\: int, status\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{employee\: App\\Models\\Employee, roster\: App\\Services\\Staff\\RosterDay, attendance\: App\\Models\\AttendanceDay\|null, activity\: App\\Models\\WorkActivity\|null, open_tasks\: int, status\: string, today_tasks\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Filament/Pages/WorkforceToday.php
+
+		-
+			message: '#^Parameter \#2 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, App\\Models\\AttendanceDay\|App\\Models\\Employee\|App\\Models\\WorkActivity\|App\\Services\\Staff\\RosterDay\|Illuminate\\Support\\Collection\<\(int\|string\), mixed\>\|int\|string\|null\>\>\:\:when\(\) expects \(callable\(Illuminate\\Support\\Collection\<int, array\{employee\: App\\Models\\Employee, roster\: App\\Services\\Staff\\RosterDay, attendance\: App\\Models\\AttendanceDay\|null, activity\: App\\Models\\WorkActivity\|null, open_tasks\: int, status\: string, today_tasks\: Illuminate\\Support\\Collection\<int\|string, mixed\>\}\>, string\)\: Illuminate\\Support\\Collection\<int, array\{employee\: App\\Models\\Employee, roster\: App\\Services\\Staff\\RosterDay, attendance\: App\\Models\\AttendanceDay\|null, activity\: App\\Models\\WorkActivity\|null, open_tasks\: int, status\: string, today_tasks\: Illuminate\\Support\\Collection\<int\|string, mixed\>\}\>\)\|null, Closure\(Illuminate\\Support\\Collection\)\: Illuminate\\Support\\Collection\<int, array\{employee\: App\\Models\\Employee, roster\: App\\Services\\Staff\\RosterDay, attendance\: App\\Models\\AttendanceDay\|null, activity\: App\\Models\\WorkActivity\|null, open_tasks\: int, status\: string, today_tasks\: Illuminate\\Support\\Collection\<int\|string, mixed\>\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Pages/WorkforceToday.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:seasonalRates\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/AccommodationTypes/RelationManagers/SeasonalRatesRelationManager.php
+
+		-
+			message: '#^Parameter \#1 \$value of function e expects BackedEnum\|float\|Illuminate\\Contracts\\Support\\DeferringDisplayableValue\|Illuminate\\Contracts\\Support\\Htmlable\|int\|string\|null, Illuminate\\Support\\Stringable given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/Amenities/AmenityResource.php
+
+		-
+			message: '#^Parameter \#2 \$callback of method Illuminate\\Support\\Collection\<string,string\>\:\:when\(\) expects \(callable\(Illuminate\\Support\\Collection\<string, string\>, bool\)\: Illuminate\\Support\\Collection\<string, string\|null\>\)\|null, Closure\(mixed\)\: Illuminate\\Support\\Collection\<string, string\|null\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/Amenities/AmenityResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/Assets/AssetResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/Bookings/Pages/ViewBooking.php
+
+		-
+			message: '#^Property App\\Filament\\Resources\\DailyReports\\Pages\\ViewDailyReport\:\:\$record \(App\\Models\\DailyReport\) does not accept Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Filament/Resources/DailyReports/Pages/ViewDailyReport.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Carbon\\CarbonImmutable and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Filament/Resources/DutyAssignments/DutyAssignmentResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/DutyAssignments/DutyAssignmentResource.php
+
+		-
+			message: '#^Property App\\Filament\\Resources\\Employees\\Pages\\EmployeeWork\:\:\$record \(App\\Models\\Employee\) does not accept Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Filament/Resources/Employees/Pages/EmployeeWork.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/GuestMessages/GuestMessageResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:deliveries\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/Invoices/EmailHistory.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:emailStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Filament/Resources/Invoices/EmailHistory.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:emailSummary\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Filament/Resources/Invoices/EmailHistory.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Filament/Resources/MaintenanceSchedules/MaintenanceScheduleResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/MessageTemplates/MessageTemplateResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>countryCode" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/Quotations/QuotationActions.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>isCompany" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/Quotations/QuotationActions.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>label" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/Settings/Schemas/SettingForm.php
+
+		-
+			message: '#^Method App\\Filament\\Resources\\Settings\\SettingResource\:\:getEloquentQuery\(\) should return Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\Setting\> but returns Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Filament/Resources/Settings/SettingResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:low\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/StockItems/StockItemResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/StockItems/StockItemResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>capabilities" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/TvDevices/TvDeviceResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>make" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/TvDevices/TvDeviceResource.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>model" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Filament/Resources/TvDevices/TvDeviceResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:role\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/Users/Tables/UsersTable.php
+
+		-
+			message: '#^Parameter \#1 \$activities of static method App\\Filament\\Resources\\WorkActivities\\WorkActivityResource\:\:csv\(\) expects iterable\<App\\Models\\WorkActivity\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/WorkActivities/WorkActivityResource.php
+
+		-
+			message: '#^Call to function abort_unless\(\) with bool and 404 will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Api/Staff/MessageController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Http/Controllers/Site/DocumentController.php
+
+		-
+			message: '#^Parameter \#1 \.\.\.\$values of method Illuminate\\Support\\Collection\<int,array\<string, string\|null\>\>\:\:push\(\) expects array\{loc\: string, lastmod\: null\}, array\{loc\: string, lastmod\: Carbon\\Carbon\|null\} given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Http/Controllers/Site/SitemapController.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Http\\UploadedFile and Illuminate\\Http\\UploadedFile will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Http/Middleware/IdempotentRequests.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Http/Resources/Staff/V1/TaskResource.php
+
+		-
+			message: '#^Call to an undefined method Spatie\\Image\\Drivers\\ImageDriver\:\:withResponsiveImages\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/AccommodationType.php
+
+		-
+			message: '#^Method App\\Models\\ApiIdempotencyKey\:\:prunable\(\) should return Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\ApiIdempotencyKey\> but returns Illuminate\\Database\\Eloquent\\Builder\<static\(App\\Models\\ApiIdempotencyKey\)\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/ApiIdempotencyKey.php
+
+		-
+			message: '#^Call to an undefined method DateTimeInterface\:\:setTimezone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/AttendancePunch.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>cents" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasDiscount.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>employee" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/DutyAssignment.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/DutyAssignment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Invoice\:\:\$discount_cents\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Invoice\:\:\$discount_percent\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Invoice\:\:\$discount_reason\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Method App\\Models\\Invoice\:\:emailSummary\(\) should return Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: Carbon\\CarbonImmutable\}\> but returns Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Carbon\\Carbon and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 3
+			path: app/Models/MaintenanceSchedule.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between Carbon\\Carbon and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/MaintenanceSchedule.php
+
+		-
+			message: '#^Call to an undefined method Spatie\\Image\\Drivers\\ImageDriver\:\:withResponsiveImages\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/Page.php
+
+		-
+			message: '#^Call to an undefined method Spatie\\Image\\Drivers\\ImageDriver\:\:withResponsiveImages\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/Post.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Quotation\:\:\$discount_cents\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Quotation.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Quotation\:\:\$discount_percent\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Quotation.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Quotation\:\:\$discount_reason\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Quotation.php
+
+		-
+			message: '#^Method App\\Models\\Quotation\:\:emailSummary\(\) should return Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: Carbon\\CarbonImmutable\}\> but returns Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Quotation.php
+
+		-
+			message: '#^Method App\\Models\\Receipt\:\:emailSummary\(\) should return Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: Carbon\\CarbonImmutable\}\> but returns Illuminate\\Support\\Collection\<int, array\{email\: string, times\: int, last_sent_at\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Receipt.php
+
+		-
+			message: '#^Call to an undefined method Spatie\\Image\\Drivers\\ImageDriver\:\:withResponsiveImages\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/Service.php
+
+		-
+			message: '#^Method App\\Models\\StaffSyncRemoval\:\:prunable\(\) should return Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\StaffSyncRemoval\> but returns Illuminate\\Database\\Eloquent\\Builder\<static\(App\\Models\\StaffSyncRemoval\)\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/StaffSyncRemoval.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Models/Task.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>features" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Models/TaskDefinition.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/WorkActivity.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Http\\UploadedFile and ''dimensions'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Rules/CleanablePicture.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{description\: string, quantity\: float\|int, unit\: App\\Support\\Money, total\: App\\Support\\Money\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Finance/DocumentIssuer.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>guest_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Finance/DocumentIssuer.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>lead_guest_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Finance/DocumentIssuer.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>recipient_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Finance/DocumentIssuer.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\CreditNote\|App\\Models\\Invoice\|App\\Models\\Quotation\|App\\Models\\Receipt and ''lines'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Finance/DocumentPdf.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Enums\\RoomCleaningStatus\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Housekeeping/TaskManager.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>lead_guest_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Leisure/KitchenTickets.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Leisure/KitchenTickets.php
+
+		-
+			message: '#^Offset ''name'' on array\{name\: string, phone\?\: string\|null, email\?\: string\|null, notes\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Leisure/ServiceBookings.php
+
+		-
+			message: '#^Match arm comparison between App\\Enums\\ComposeMode\:\:Forward and App\\Enums\\ComposeMode\:\:Forward is always true\.$#'
+			identifier: match.alwaysTrue
+			count: 1
+			path: app/Services/MailCentre/Composer.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/MailCentre/ConnectionCheck.php
+
+		-
+			message: '#^Call to an undefined method ZBateson\\MailMimeParser\\Header\\IHeader\:\:getDateTime\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MailCentre/EmailParser.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 2
+			path: app/Services/MailCentre/EmailParser.php
+
+		-
+			message: '#^Offset ''archive''\|''drafts''\|''sent''\|''spam''\|''trash'' on array\{sent\: array\{''sent'', ''sent items'', ''sent messages'', ''sent mail'', ''inbox\.sent'', ''inbox/sent'', ''inbox\.sent items''\}, drafts\: array\{''drafts'', ''draft'', ''inbox\.drafts'', ''inbox/drafts''\}, spam\: array\{''spam'', ''junk'', ''junk e\-mail'', ''junk email'', ''bulk mail'', ''inbox\.junk'', ''inbox\.spam'', ''inbox/junk'', \.\.\.\}, trash\: array\{''trash'', ''deleted items'', ''deleted messages'', ''bin'', ''inbox\.trash'', ''inbox/trash'', ''inbox\.deleted items''\}, archive\: array\{''archive'', ''archives'', ''inbox\.archive'', ''inbox/archive''\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/MailCentre/FolderDiscovery.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/MailCentre/Inbox.php
+
+		-
+			message: '#^Property App\\Models\\MailConversation\:\:\$status_changed_at \(Carbon\\CarbonImmutable\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Services/MailCentre/MessageStore.php
+
+		-
+			message: '#^Call to an undefined method ZBateson\\MailMimeParser\\Header\\IHeader\:\:getDateTime\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MailCentre/Server/FakeMailServer.php
+
+		-
+			message: '#^Method App\\Services\\MailCentre\\Server\\FakeMailServer\:\:append\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/MailCentre/Server/FakeMailServer.php
+
+		-
+			message: '#^Anonymous function never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Call to an undefined method DirectoryTree\\ImapEngine\\Connection\\ImapQueryBuilder\:\:uids\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Call to an undefined method DirectoryTree\\ImapEngine\\MessageInterface\:\:head\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Call to an undefined method DirectoryTree\\ImapEngine\\MessageInterface\:\:move\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Dead catch \- DirectoryTree\\ImapEngine\\Exceptions\\Exception is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Method App\\Services\\MailCentre\\Server\\ImapMailServer\:\:folders\(\) should return list\<App\\Services\\MailCentre\\Server\\RemoteFolder\> but returns array\<DirectoryTree\\ImapEngine\\FolderInterface\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/MailCentre/Server/ImapMailServer.php
+
+		-
+			message: '#^Method Symfony\\Component\\Mailer\\Transport\\TransportInterface@anonymous/app/Services/MailCentre/Server/MailTransports\.php\:59\:\:send\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/MailCentre/Server/MailTransports.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MailCentre/Teamwork.php
+
+		-
+			message: '#^Method App\\Services\\MailCentre\\Teamwork\:\:timeline\(\) should return Illuminate\\Support\\Collection\<int, array\{at\: Carbon\\CarbonImmutable, by\: string\|null, text\: string, note\: bool\}\> but returns Illuminate\\Support\\Collection\<int, array\{at\: Carbon\\CarbonImmutable, by\: mixed, text\: string, note\: bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/MailCentre/Teamwork.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Spatie\\Activitylog\\Models\\Activity\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/MailCentre/Teamwork.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:sortBy\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/MailCentre/Teamwork.php
+
+		-
+			message: '#^Parameter \#1 \$source of method Illuminate\\Support\\Collection\<int,array\<string, bool\|Carbon\\CarbonImmutable\|string\|null\>\>\:\:concat\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/MailCentre/Teamwork.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>first_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Messaging/BookingMessages.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>classification" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Messaging/Messenger.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>cost_estimate_cents" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Messaging/Messenger.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Messaging/StaffMessages.php
+
+		-
+			message: '#^Method App\\Services\\Messaging\\StaffMessages\:\:conversationsFor\(\) should return Illuminate\\Support\\Collection\<int, array\{person\: App\\Models\\User, last\: App\\Models\\StaffMessage, unread\: int\}\> but returns Illuminate\\Support\\Collection\<int, array\{person\: App\\Models\\User\|null, last\: App\\Models\\StaffMessage\|null, unread\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Messaging/StaffMessages.php
+
+		-
+			message: '#^Method App\\Services\\Notifications\\StaffAlerts\:\:scheduleChanges\(\) should return Illuminate\\Support\\Collection\<int, string\> but returns Illuminate\\Support\\Collection\<\(int\|string\), lowercase\-string&non\-falsy\-string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Notifications/StaffAlerts.php
+
+		-
+			message: '#^Property App\\Services\\Payments\\PaymentLedger\:\:\$settings is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/Payments/PaymentLedger.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>nightly_rate_cents" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Pricing/RateCalculator.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<''check_out''\|''entertainment''\|''food''\|''lodge_info''\|''messages''\|''my_stay''\|''news''\|''requests''\|''wifi''\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/SmartTv/TvSettings.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/SmartTv/TvSettings.php
+
+		-
+			message: '#^Variable \$invoice in PHPDoc tag @var does not match any variable in the foreach loop\: \$line$#'
+			identifier: varTag.differentVariable
+			count: 1
+			path: app/Services/SmartTv/TvStay.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Staff/Attendance/AttendanceExport.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: app/Services/Staff/Attendance/CsvAttendanceSource.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: app/Services/Staff/Screens/InspectionsScreen.php
+
+		-
+			message: '#^Parameter \$options of static method App\\Services\\Staff\\Screens\\StaffScreen\:\:field\(\) expects array\<string, string\>, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Staff/Screens/InspectionsScreen.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Staff/Screens/InspectionsScreen.php
+
+		-
+			message: '#^Call to an undefined method DateTimeInterface\:\:setTimezone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/Staff/Screens/MyAttendanceScreen.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: app/Services/Staff/Screens/StaffScreen.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{label\: string, value\: string, tone\?\: string\|null\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Staff/Screens/StaffScreen.php
+
+		-
+			message: '#^Parameter \$options of static method App\\Services\\Staff\\Screens\\StaffScreen\:\:field\(\) expects array\<string, string\>, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/Staff/Screens/WhatIAmDoingScreen.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>requires_photo" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Workforce/WorkActivities.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>requires_verification" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Workforce/WorkActivities.php
+
+		-
+			message: '#^Right side of \|\| is always false\.$#'
+			identifier: booleanOr.rightAlwaysFalse
+			count: 1
+			path: app/Support/PictureCleaner.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>nav_label" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Support/SiteContent.php
+
+		-
+			message: '#^Class Spatie\\MediaLibraryPro\\Models\\TemporaryUpload not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: config/media-library.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between array\{''accommodation_type…''\|''amenity_id''\|''attendance_import_id''\|''department_id''\|''guest_id''\|''inspection_id''\|''invoice_id''\|''payment_id''\|''room_block_id''\|''room_id''\|''service_booking_id''\|''shift_id''\|''task_id''\}\|array\{''asset_id''\|''booking_id''\|''booking_room_id''\|''channel_reservation…'', ''room_block_id''\|''room_id''\}\|array\{''assigned_to'', ''booking_id'', ''asset_id'', ''parent_task_id'', ''maintenance…''\}\|array\{0\: ''booking_id'', 1\: ''invoice_id'', 2\?\: ''refund_id''\}\|array\{0\: ''booking_id'', 1\?\: ''accommodation_type…''\|''extra_id''\|''guest_id''\|''invoice_id''\|''room_id''\} and array\{\} will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 2
+			path: database/migrations/2026_12_01_110000_add_foreign_key_indexes.php
+
+		-
+			message: '#^PHPDoc tag @var for constant Database\\Seeders\\AccommodationSeeder\:\:TYPES with type list\<array\{name\: string, slug\: string, rooms\: array\<string, string\>, pending\?\: bool\}\> is not subtype of value array\{array\{name\: ''Family Luxury Room'', slug\: ''family\-luxury\-room'', rooms\: array\{FAMILY\-LUXURY\: ''Family Luxury Room …''\}\}, array\{name\: ''Vista Room'', slug\: ''vista\-room'', rooms\: array\{VISTA\: ''Vista Room \#1''\}\}, array\{name\: ''Studio Apartment…'', slug\: ''studio\-apartment…'', rooms\: array\{SKYVIEW\: ''Skyview'', 18\: ''Room 18''\}\}, array\{name\: ''Standard Room'', slug\: ''standard\-room'', rooms\: array\{10\: ''Standard Room \#10'', 11\: ''Standard Room \#11'', 12\: ''Standard Room \#12'', 6\: ''Standard Room \#6'', 8\: ''Standard Room \#8'', 16\: ''Standard Room \#16'', 21\: ''Standard Room \#21''\}\}, array\{name\: ''Twin Double Bed Room'', slug\: ''twin\-double\-bed\-room'', rooms\: array\{TWIN\-1\: ''Twin Double Bed…'', TWIN\-2\: ''Twin Double Bed…''\}, pending\: true\}, array\{name\: ''Premium Room \-…'', slug\: ''premium\-room…'', rooms\: array\{HONEYMOON\: ''Honeymoon Suite \#1''\}\}, array\{name\: ''Premium Room \-…'', slug\: ''premium\-room\-villa…'', rooms\: array\{VILLA\: ''Villa Suite \#1''\}\}, array\{name\: ''Budget Room'', slug\: ''budget\-room'', rooms\: array\{5\: ''Room 5'', 4\: ''Room 4''\}\}, \.\.\.\}\.$#'
+			identifier: classConstant.phpDocType
+			count: 1
+			path: database/seeders/AccommodationSeeder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/seeders/DemoAccommodationSeeder.php
+
+		-
+			message: '#^Variable \$administrator on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: database/seeders/StagingSeeder.php
