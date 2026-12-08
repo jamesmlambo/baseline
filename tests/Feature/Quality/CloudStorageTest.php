@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
+use App\Listeners\PictureRefused;
 use App\Listeners\StripImageMetadata;
 use App\Models\AccommodationType;
 use App\Models\Task;
 use App\Models\User;
+use App\Rules\CleanablePicture;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -83,20 +86,51 @@ it('REVIEW H-06 never opens a picture over the pixel budget in full', function (
     $path = jpegWithExif('GPS-SECRET-LOCATION');
     $uploaded = (string) file_get_contents($path);
 
-    $media = $type->addMedia($path)->toMediaCollection('gallery');
-    Exceptions::assertNothingReported();
-    $stored = (string) Storage::disk('public')->get($media->getPathRelativeToRoot());
-
     expect(StripImageMetadata::overBudget(StripImageMetadata::pixels(jpegWithExif('x'))))->toBeTrue();
 
     if (extension_loaded('imagick')) {
         // Read at a reduced size and saved clean.
-        expect($stored)->not->toContain('GPS-SECRET-LOCATION');
+        $media = $type->addMedia($path)->toMediaCollection('gallery');
+
+        expect((string) Storage::disk('public')->get($media->getPathRelativeToRoot()))->not->toContain('GPS-SECRET-LOCATION');
     } else {
-        // Without ImageMagick it is left exactly as uploaded, and the log says so.
-        expect($stored)->toBe($uploaded);
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'picture too large') && $context['media_id'] === $media->id)->once();
+        // VERIFY N-05: without ImageMagick it is refused and removed, never kept with its location data.
+        expect(fn () => $type->addMedia($path)->toMediaCollection('gallery'))->toThrow(PictureRefused::class, 'too large');
+
+        expect($type->fresh()->getMedia('gallery'))->toBeEmpty()
+            ->and(collect(Storage::disk('public')->allFiles())->filter(fn (string $file): bool => str_contains((string) Storage::disk('public')->get($file), 'GPS-SECRET-LOCATION')))->toBeEmpty();
     }
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('VERIFY N-05 removes a picture that cannot be read at all, instead of keeping it uncleaned', function (): void {
+    useCloudStyleDisk('public');
+    $type = AccommodationType::factory()->create();
+    $path = tempnam(sys_get_temp_dir(), 'bad').'.jpg';
+    // Starts like a JPEG so it is taken for a picture, but has no readable dimensions.
+    file_put_contents($path, "\xFF\xD8\xFF\xE1".str_repeat('GPS-SECRET-LOCATION', 20));
+
+    expect(fn () => $type->addMedia($path)->toMediaCollection('gallery'))->toThrow(PictureRefused::class);
+
+    expect($type->fresh()->getMedia('gallery'))->toBeEmpty()
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+});
+
+it('VERIFY N-05 tells the person choosing a picture why it is refused, before anything opens it', function (): void {
+    config(['operations.images.max_pixels' => 12_000_000, 'operations.images.refuse_pixels' => 80_000_000]);
+
+    expect(StripImageMetadata::refusal(0))->toContain('could not be read')
+        ->and(StripImageMetadata::refusal(90_000_000))->toContain('too large (90 megapixels)')
+        ->and(StripImageMetadata::refusal(1_000_000))->toBeNull()
+        // Between the two limits it depends on whether this server can shrink it without opening it in full.
+        ->and(StripImageMetadata::refusal(20_000_000) === null)->toBe(extension_loaded('imagick'));
+
+    $failures = [];
+    config(['operations.images.refuse_pixels' => 1000]);
+    (new CleanablePicture)->validate('photo', UploadedFile::fake()->image('room.jpg', 40, 30), function (string $message) use (&$failures): void {
+        $failures[] = $message;
+    });
+
+    expect($failures)->toHaveCount(1)->and($failures[0])->toContain('too large');
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
 
 it('REVIEW H-06 still cleans a picture inside the pixel budget', function (): void {

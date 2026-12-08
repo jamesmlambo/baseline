@@ -46,6 +46,7 @@ use App\Policies\LeisureCatalogPolicy;
 use App\Policies\OperationsRecordPolicy;
 use App\Policies\PeopleRecordPolicy;
 use App\Policies\WebsiteContentPolicy;
+use App\Rules\CleanablePicture;
 use App\Services\Notifications\AppPush\AppPushSender;
 use App\Services\Notifications\AppPush\FcmAppPushSender;
 use App\Services\Notifications\AppPush\LogAppPushSender;
@@ -60,6 +61,7 @@ use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
 use App\Services\Staff\StaffSync;
 use App\Support\TableColumnDefaults;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -103,6 +105,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        // SEC-08 / OPS-MEM: a picture that could not be cleaned safely is refused where it is chosen.
+        SpatieMediaLibraryFileUpload::configureUsing(fn (SpatieMediaLibraryFileUpload $upload) => $upload->rule(new CleanablePicture));
 
         // PHONE-02: an https site writes https links everywhere (also behind a proxy), so guest links sent by
         // WhatsApp, SMS and email are full secure addresses that open with one tap.

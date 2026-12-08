@@ -17,11 +17,15 @@ use Throwable;
  *
  * OPS-MEM: opening a picture costs about five bytes for every pixel, whatever the file's size. A picture over
  * the pixel budget is therefore never opened in full: where ImageMagick is installed it is read at a reduced
- * size and saved smaller; otherwise it is left as uploaded and the fact is logged.
+ * size and saved smaller.
+ *
+ * A picture that cannot be cleaned safely is never kept: it is removed and the upload fails with a plain
+ * reason, so nothing reaches the public website with its location data still inside. This runs before the
+ * website sizes are made, so those are always made from the cleaned picture.
  */
 class StripImageMetadata
 {
-    private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     /** Longest side of a picture that had to be shrunk to stay inside the budget. */
     private const SHRUNK_SIDE = 2560;
@@ -35,17 +39,18 @@ class StripImageMetadata
         }
 
         try {
-            $size = MediaFile::withLocalCopy($media, function (string $path) use ($media): ?int {
+            $size = MediaFile::withLocalCopy($media, function (string $path): int {
                 $pixels = self::pixels($path);
+                $refusal = self::refusal($pixels);
 
-                if (self::overBudget($pixels)) {
-                    if (! $this->shrinkWithoutOpeningInFull($path)) {
-                        Log::warning('Memory: picture too large to process, left as uploaded', ['media_id' => $media->id, 'megapixels' => round($pixels / 1_000_000, 1)]);
+                if ($refusal !== null) {
+                    throw new PictureRefused($refusal);
+                }
 
-                        return null;
-                    }
-                } else {
+                if (! self::overBudget($pixels)) {
                     Image::load($path)->orientation()->save($path);
+                } elseif (! $this->shrinkWithoutOpeningInFull($path)) {
+                    throw new PictureRefused('This picture could not be made smaller safely. Please resize it and upload it again.');
                 }
 
                 clearstatcache(true, $path);
@@ -53,14 +58,40 @@ class StripImageMetadata
                 return (int) filesize($path);
             }, writeBack: true);
         } catch (Throwable $exception) {
-            report($exception);
+            // Never keep a picture that was not cleaned.
+            Log::warning('Picture removed: it could not be cleaned safely', ['media_id' => $media->id, 'reason' => $exception->getMessage()]);
+            $media->delete();
 
-            return;
+            throw $exception instanceof PictureRefused
+                ? $exception
+                : new PictureRefused('This picture could not be processed. Please try again or use another picture.', previous: $exception);
         }
 
-        if ($size !== null) {
-            $media->forceFill(['size' => $size])->saveQuietly();
+        $media->forceFill(['size' => $size])->saveQuietly();
+    }
+
+    /**
+     * Why a picture of this many pixels cannot be accepted, or null when it can. Used where a picture is
+     * chosen (so the person is told at once) and again here, for every other way a picture can arrive.
+     */
+    public static function refusal(int $pixels): ?string
+    {
+        if ($pixels <= 0) {
+            return 'This file could not be read as a picture.';
         }
+
+        $megapixels = number_format($pixels / 1_000_000, 0);
+        $ceiling = (int) config('operations.images.refuse_pixels');
+
+        if ($ceiling > 0 && $pixels > $ceiling) {
+            return "This picture is too large ({$megapixels} megapixels). Please resize it to under ".number_format($ceiling / 1_000_000, 0).' megapixels.';
+        }
+
+        if (self::overBudget($pixels) && ! extension_loaded('imagick')) {
+            return "This picture is too large ({$megapixels} megapixels). Please resize it to under ".number_format((int) config('operations.images.max_pixels') / 1_000_000, 0).' megapixels.';
+        }
+
+        return null;
     }
 
     /** Width times height, read from the file's header without opening the picture. */
@@ -88,11 +119,20 @@ class StripImageMetadata
             return false;
         }
 
-        try {
-            $megabyte = 1024 * 1024;
-            Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 48 * $megabyte);
-            Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 96 * $megabyte);
+        $megabyte = 1024 * 1024;
+        $limits = [
+            Imagick::RESOURCETYPE_MEMORY => 48 * $megabyte,
+            Imagick::RESOURCETYPE_MAP => 96 * $megabyte,
+            Imagick::RESOURCETYPE_DISK => 1024 * $megabyte,
+        ];
+        $before = [];
 
+        foreach ($limits as $type => $limit) {
+            $before[$type] = Imagick::getResourceLimit($type);
+            Imagick::setResourceLimit($type, $limit);
+        }
+
+        try {
             $image = new Imagick;
             $image->setOption('jpeg:size', (self::SHRUNK_SIDE * 2).'x'.(self::SHRUNK_SIDE * 2));
             $image->readImage($path);
@@ -107,6 +147,11 @@ class StripImageMetadata
             report($exception);
 
             return false;
+        } finally {
+            // The limits are for this one picture only; other picture work in the same process keeps its own.
+            foreach ($before as $type => $limit) {
+                Imagick::setResourceLimit($type, (int) $limit);
+            }
         }
     }
 }
