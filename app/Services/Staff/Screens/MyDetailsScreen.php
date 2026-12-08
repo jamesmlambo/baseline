@@ -7,6 +7,7 @@ namespace App\Services\Staff\Screens;
 use App\Filament\Forms\PhoneInput;
 use App\Models\Employee;
 use App\Models\User;
+use App\Rules\CleanablePicture;
 use App\Services\Staff\EmployeeProfiles;
 use App\Support\PhoneNumbers;
 use Illuminate\Http\UploadedFile;
@@ -134,7 +135,7 @@ final class MyDetailsScreen extends StaffAppScreen
     private function photo(User $user, array $values): string
     {
         $data = $this->validate($values, [
-            'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096'],
+            'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096', new CleanablePicture],
         ], ['photo.required' => 'Choose a photo first.']);
 
         /** @var UploadedFile $photo */

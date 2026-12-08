@@ -7,12 +7,14 @@ use App\Http\Middleware\CaptureCampaign;
 use App\Http\Middleware\RecordHeavyRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StagingEnvironment;
+use App\Listeners\PictureRefused;
 use App\Support\AccessDeniedLogger;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -36,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // SEC-08: a picture that could not be cleaned is a problem with what was chosen, told to the person as such.
+        $exceptions->map(PictureRefused::class, fn (PictureRefused $refused) => ValidationException::withMessages(['photo' => $refused->getMessage()]));
 
         // MP-01: a missing, wrong or revoked staff token gets the same stable code the apps look for.
         $exceptions->render(function (AuthenticationException $exception, Request $request) {

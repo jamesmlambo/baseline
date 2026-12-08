@@ -45,7 +45,8 @@ class EmployeeProfiles
 
         if ($photoPath !== null) {
             // The site's main storage, not the server's own disk: on Laravel Cloud that disk is wiped on every deploy.
-            $employee->clearMediaCollection('pending_photo');
+            // The collection holds one photo: the one already waiting is only replaced once the new one has been
+            // cleaned and stored. A refused photo throws here and leaves the waiting one as it was.
             $employee->addMedia($photoPath)->toMediaCollection('pending_photo', config('filesystems.default'));
             $changes['photo'] = 'new';
         }

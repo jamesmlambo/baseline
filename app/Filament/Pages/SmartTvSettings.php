@@ -10,8 +10,10 @@ use App\Enums\TvGreetingStyle;
 use App\Enums\TvTile;
 use App\Filament\Resources\TvDevices\TvDeviceResource;
 use App\Models\TvDevice;
+use App\Rules\CleanablePicture;
 use App\Services\SmartTv\TvInfo;
 use App\Services\SmartTv\TvSettings;
+use App\Support\PictureCleaner;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -23,6 +25,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
 /**
@@ -90,7 +93,9 @@ class SmartTvSettings extends Page
             Section::make('Background photos')->schema([
                 FileUpload::make('background_photos')->label('Photos behind the home screen')->image()->multiple()->reorderable()
                     ->disk('public')->directory('tv/backgrounds')->visibility('public')->maxFiles(10)->maxSize(4096)
-                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->rule(new CleanablePicture)
+                    // SEC-08: these are shown publicly, so each is cleaned of location data before it is stored.
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => PictureCleaner::storeCleaned($file, 'public', 'tv/backgrounds'))
                     ->helperText('Landscape photos, at least 1920 × 1080. Use real Lodge@Nyala photos only; none are set yet.'),
             ]),
             Section::make('Updates')->schema([

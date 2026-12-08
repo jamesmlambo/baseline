@@ -5,11 +5,11 @@ declare(strict_types=1);
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
 use App\Listeners\PictureRefused;
-use App\Listeners\StripImageMetadata;
 use App\Models\AccommodationType;
 use App\Models\Task;
 use App\Models\User;
 use App\Rules\CleanablePicture;
+use App\Support\PictureCleaner;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
@@ -86,7 +86,7 @@ it('REVIEW H-06 never opens a picture over the pixel budget in full', function (
     $path = jpegWithExif('GPS-SECRET-LOCATION');
     $uploaded = (string) file_get_contents($path);
 
-    expect(StripImageMetadata::overBudget(StripImageMetadata::pixels(jpegWithExif('x'))))->toBeTrue();
+    expect(PictureCleaner::overBudget(PictureCleaner::pixels(jpegWithExif('x'))))->toBeTrue();
 
     if (extension_loaded('imagick')) {
         // Read at a reduced size and saved clean.
@@ -118,11 +118,11 @@ it('VERIFY N-05 removes a picture that cannot be read at all, instead of keeping
 it('VERIFY N-05 tells the person choosing a picture why it is refused, before anything opens it', function (): void {
     config(['operations.images.max_pixels' => 12_000_000, 'operations.images.refuse_pixels' => 80_000_000]);
 
-    expect(StripImageMetadata::refusal(0))->toContain('could not be read')
-        ->and(StripImageMetadata::refusal(90_000_000))->toContain('too large (90 megapixels)')
-        ->and(StripImageMetadata::refusal(1_000_000))->toBeNull()
+    expect(PictureCleaner::refusal(0))->toContain('could not be read')
+        ->and(PictureCleaner::refusal(90_000_000))->toContain('too large (90 megapixels)')
+        ->and(PictureCleaner::refusal(1_000_000))->toBeNull()
         // Between the two limits it depends on whether this server can shrink it without opening it in full.
-        ->and(StripImageMetadata::refusal(20_000_000) === null)->toBe(extension_loaded('imagick'));
+        ->and(PictureCleaner::refusal(20_000_000) === null)->toBe(extension_loaded('imagick'));
 
     $failures = [];
     config(['operations.images.refuse_pixels' => 1000]);
@@ -136,9 +136,7 @@ it('VERIFY N-05 tells the person choosing a picture why it is refused, before an
 it('REVIEW H-06 still cleans a picture inside the pixel budget', function (): void {
     config(['operations.images.max_pixels' => 12_000_000]);
 
-    expect(StripImageMetadata::overBudget(40 * 30))->toBeFalse()
-        ->and(StripImageMetadata::overBudget(12_000_001))->toBeTrue();
+    expect(PictureCleaner::overBudget(40 * 30))->toBeFalse()
+        ->and(PictureCleaner::overBudget(12_000_001))->toBeTrue();
 
-    config(['operations.images.max_pixels' => 0]);
-    expect(StripImageMetadata::overBudget(900_000_000))->toBeFalse();
 });

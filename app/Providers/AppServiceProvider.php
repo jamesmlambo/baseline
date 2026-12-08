@@ -60,6 +60,7 @@ use App\Services\Notifications\WebPushNotifier;
 use App\Services\Security\FileScanner;
 use App\Services\Security\NullFileScanner;
 use App\Services\Staff\StaffSync;
+use App\Support\CleaningFilesystem;
 use App\Support\TableColumnDefaults;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Illuminate\Auth\Events\Login;
@@ -71,6 +72,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Spatie\MediaLibrary\MediaCollections\Filesystem as MediaLibraryFilesystem;
 use Spatie\Permission\Events\RoleAttachedEvent;
 use Spatie\Permission\Events\RoleDetachedEvent;
 use Spatie\Permission\Models\Role;
@@ -82,6 +84,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // SEC-08: pictures are cleaned before the media library stores them, never after.
+        $this->app->bind(MediaLibraryFilesystem::class, CleaningFilesystem::class);
+
         // NOTIF-02 (approved 3 Dec 2026): real web push once VAPID keys are set (`php artisan push:keys`), the log driver until then.
         // MP-04: the same alerts also go to the staff phone app; only the log driver until a provider is approved.
         // MP-04, PEND-19: Firebase when a service-account key is configured, otherwise the log driver.
