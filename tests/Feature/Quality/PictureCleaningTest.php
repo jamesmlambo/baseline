@@ -238,3 +238,44 @@ it('VERIFY-2 cleans a Smart TV background photo before it is stored on the publi
     expect(fn () => PictureCleaner::storeCleaned($moving, 'public', 'tv/backgrounds'))->toThrow(PictureRefused::class)
         ->and(Storage::disk('public')->allFiles())->toHaveCount(1);
 })->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('QA-02 with ImageMagick, shrinks a picture over the pixel budget and leaves no GPS, XMP or IPTC data in it', function (): void {
+    config(['operations.images.max_pixels' => 1000]);
+    $path = jpegCarrying([
+        [0xE1, "Exif\0\0".gpsExifBlock().'GPS-SECRET-LOCATION'],
+        [0xE1, "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>XMP-SECRET-OWNER</x:xmpmeta>"],
+        [0xED, "Photoshop 3.0\0".'IPTC-SECRET-CAPTION'],
+    ]);
+
+    expect(PictureInspector::inspect($path, 'image/jpeg')['metadata'])->toBeTrue()
+        ->and(PictureCleaner::overBudget(PictureCleaner::pixels($path)))->toBeTrue();
+
+    // 40 x 30 is over this budget, so this takes the ImageMagick route, not the GD one.
+    PictureCleaner::clean($path, 'image/jpeg');
+
+    expect(PictureInspector::inspect($path, 'image/jpeg'))->toBe(['metadata' => false, 'animated' => false])
+        ->and((string) file_get_contents($path))
+        ->not->toContain('GPS-SECRET-LOCATION')
+        ->not->toContain('XMP-SECRET-OWNER')
+        ->not->toContain('IPTC-SECRET-CAPTION')
+        ->not->toContain('Exif')
+        ->and(PictureCleaner::pixels($path))->toBeGreaterThan(0)->toBeLessThanOrEqual(1000);
+})->skip(! extension_loaded('imagick'), 'ImageMagick not available');
+
+it('QA-02 with ImageMagick, makes the web sizes of a stored picture without any GPS, XMP or IPTC data', function (): void {
+    cleaningDisk();
+    $type = AccommodationType::factory()->create();
+
+    $media = $type->addMedia(jpegCarrying([[0xE1, "Exif\0\0".gpsExifBlock().'GPS-SECRET-LOCATION']]))->toMediaCollection('gallery');
+
+    $files = collect(Storage::disk('public')->allFiles());
+
+    // The original plus the sizes the media library generated from it with ImageMagick.
+    expect($media->getGeneratedConversions()->filter()->isNotEmpty())->toBeTrue()
+        ->and($files->count())->toBeGreaterThan(1)
+        ->and($files->filter(function (string $file): bool {
+            $contents = (string) Storage::disk('public')->get($file);
+
+            return str_contains($contents, 'GPS-SECRET-LOCATION') || str_contains($contents, 'Exif');
+        })->all())->toBe([]);
+})->skip(! extension_loaded('imagick'), 'ImageMagick not available');
