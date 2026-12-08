@@ -14,7 +14,11 @@ use App\Models\Room;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\StagingSeeder;
+use Filament\Auth\Pages\Login;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Hash;
+use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 
 function onStaging(): void
 {
@@ -102,4 +106,45 @@ it('STG-02 adds no demo rooms, website or menu beside the lodge\'s own once thos
         ->and(User::query()->where('email', 'like', '%@'.StagingSeeder::ACCOUNT_DOMAIN)->count())->toBe(count(StaffRole::cases()))
         ->and(Employee::query()->where('is_demo', false)->count())->toBe(0)
         ->and(Booking::query()->get()->every(fn (Booking $booking): bool => str_ends_with((string) $booking->lead_guest_email, '@example.test')))->toBeTrue();
+});
+
+it('VERIFY-3 enrols the made-up administrator for two-step sign-in when staging has an authenticator secret, and the panel then asks for a real code', function (): void {
+    onStaging();
+    $secret = (new Google2FA)->generateSecretKey(16);
+    config(['operations.staging.admin_authenticator_secret' => strtolower($secret)]);
+
+    $this->seed(StagingSeeder::class);
+    $administrator = User::query()->where('email', 'administrator@'.StagingSeeder::ACCOUNT_DOMAIN)->sole();
+    $manager = User::query()->where('email', 'manager@'.StagingSeeder::ACCOUNT_DOMAIN)->sole();
+
+    expect($administrator->getAppAuthenticationSecret())->toBe($secret)
+        ->and($manager->getAppAuthenticationSecret())->toBeNull();
+
+    config(['operations.staging.enabled' => false]);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    $page = Livewire::test(Login::class)
+        ->set('data.email', $administrator->email)
+        ->set('data.password', 'staging-accounts')
+        ->call('authenticate');
+
+    $this->assertGuest();
+    expect($page->get('userUndertakingMultiFactorAuthentication'))->not->toBeNull();
+
+    $page->set('data.multiFactor.app.code', '000000')->call('authenticate');
+    $this->assertGuest();
+
+    $page->set('data.multiFactor.app.code', (new Google2FA)->getCurrentOtp($secret))->call('authenticate')->assertHasNoErrors();
+    $this->assertAuthenticatedAs($administrator);
+});
+
+it('VERIFY-3 leaves two-step sign-in for the person to set up when staging has no authenticator secret, and refuses a malformed one', function (): void {
+    onStaging();
+    $this->seed(StagingSeeder::class);
+
+    expect(User::query()->where('email', 'administrator@'.StagingSeeder::ACCOUNT_DOMAIN)->sole()->getAppAuthenticationSecret())->toBeNull();
+
+    config(['operations.staging.admin_authenticator_secret' => 'not a secret']);
+
+    expect(fn () => $this->seed(StagingSeeder::class))->toThrow(RuntimeException::class, 'STAGING_ADMIN_AUTHENTICATOR_SECRET');
 });

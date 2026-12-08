@@ -49,6 +49,9 @@ return [
         'access_password' => env('STAGING_ACCESS_PASSWORD'),
         // Shared by the made-up staff accounts the staging seeder creates.
         'account_password' => env('STAGING_ACCOUNT_PASSWORD'),
+        // Optional. The authenticator-app secret (base32) for the made-up staging administrator, so the admin panel's
+        // two-step sign-in can be tested with real codes. Never set on the live site, where each person enrols themself.
+        'admin_authenticator_secret' => env('STAGING_ADMIN_AUTHENTICATOR_SECRET'),
     ],
 
 ];

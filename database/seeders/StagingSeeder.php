@@ -161,10 +161,33 @@ class StagingSeeder extends Seeder
 
             if ($role === StaffRole::Administrator) {
                 $administrator = $user;
+                $this->enrolAuthenticator($user);
             }
         }
 
         return $administrator ?? throw new RuntimeException('No administrator role to create.');
+    }
+
+    /**
+     * Gives the made-up administrator a real authenticator-app enrolment when a secret is set for staging, so the
+     * admin panel's two-step sign-in is answered with real codes there. Nothing is switched off: without the setting
+     * the account is sent to set two-step sign-in up at first sign-in, like anyone else.
+     */
+    private function enrolAuthenticator(User $administrator): void
+    {
+        $secret = strtoupper(trim((string) config('operations.staging.admin_authenticator_secret')));
+
+        if ($secret === '') {
+            return;
+        }
+
+        if (preg_match('/^[A-Z2-7]{16,64}$/', $secret) !== 1) {
+            throw new RuntimeException('STAGING_ADMIN_AUTHENTICATOR_SECRET must be 16 to 64 base32 characters (A to Z and 2 to 7).');
+        }
+
+        if ($administrator->getAppAuthenticationSecret() !== $secret) {
+            $administrator->saveAppAuthenticationSecret($secret);
+        }
     }
 
     /**
