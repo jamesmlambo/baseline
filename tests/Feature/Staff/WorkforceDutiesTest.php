@@ -15,6 +15,7 @@ use App\Filament\Resources\ActivityTypes\Pages\ManageActivityTypes;
 use App\Filament\Resources\DutyAssignments\Pages\ManageDutyAssignments;
 use App\Filament\Resources\TaskDefinitions\Pages\ManageTaskDefinitions;
 use App\Filament\Resources\WorkActivities\Pages\ListWorkActivities;
+use App\Filament\Resources\WorkActivities\WorkActivityResource;
 use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
 use App\Filament\Staff\Pages\WhatIAmDoing;
 use App\Filament\Staff\Resources\MyTasks\Pages\ListMyTasks;
@@ -743,4 +744,19 @@ it('VERIFY N-09 gives no duties to someone still waiting for approval, and repor
     expect(DutyAssignment::query()->where('employee_id', $waiting->id)->count())->toBe(0)
         ->and($seeder->missingPeople)->toContain('Valencia')
         ->and($seeder->ambiguousPeople)->not->toContain('Valencia');
+});
+
+it('VERIFY-3 writes a place or note that starts like a spreadsheet formula as plain text in the activity history file', function (): void {
+    $user = housekeeper('Naledi')->user;
+    $washing = activityType('Pressure washing', 'location', ['pressure_washing']);
+
+    app(WorkActivities::class)->start($user, $washing, ['location' => '=HYPERLINK("http://example.test")']);
+    app(WorkActivities::class)->finish($user, '@SUM(1+1)');
+
+    ob_start();
+    WorkActivityResource::csv(WorkActivity::query()->with(['employee', 'type', 'task'])->get())->sendContent();
+    $csv = (string) ob_get_clean();
+
+    expect($csv)->toContain("'=HYPERLINK")->toContain("'@SUM(1+1)")
+        ->and($csv)->not->toMatch('/(^|,)"?[=@]/m');
 });

@@ -229,3 +229,16 @@ it('VERIFY-2 R2-02 signs out a phone that has not used the app for the set numbe
 
     expect(StaffDevice::query()->sole()->revoked_at)->not->toBeNull();
 });
+
+it('VERIFY-3 answers signed out, not a redirect or a fault, when an app that is not signed in forgets the JSON header', function (): void {
+    $this->get(route('api.staff.me'), ['Accept' => 'text/html'])
+        ->assertUnauthorized()->assertJsonPath('error', 'signed_out');
+
+    $this->get(route('api.staff.me'), ['Accept' => '*/*'])
+        ->assertUnauthorized()->assertJsonPath('error', 'signed_out');
+});
+
+it('VERIFY-3 sends a browser that is not signed in to the staff sign-in page for the alert settings', function (): void {
+    $this->get(route('push-subscriptions.status'), ['Accept' => 'text/html'])
+        ->assertRedirect(route('filament.staff.auth.login'));
+});

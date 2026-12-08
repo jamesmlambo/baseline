@@ -194,3 +194,19 @@ it('WFM-18 shows the register for one day and for one week, with that period\'s 
     $page->call('next')->assertSee('14 Jun – 20 Jun 2027')
         ->call('showPeriod', 'month')->assertSee('June 2027');
 });
+
+it('VERIFY-3 writes a name that starts like a spreadsheet formula as plain text in the register file', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(staffUser(StaffRole::Administrator));
+    $employee = activeEmployee(name: '=HYPERLINK("http://example.test")');
+    rosterOn($employee, dayShift(), [1]);
+
+    $page = Livewire::withQueryParams(['month' => '2027-06'])->test(AttendanceRegister::class)->assertOk();
+
+    ob_start();
+    $page->instance()->csv()->sendContent();
+    $csv = (string) ob_get_clean();
+
+    expect($csv)->toContain("'=HYPERLINK")
+        ->and($csv)->not->toMatch('/(^|,)"?=/m');
+});
