@@ -24,7 +24,16 @@ final class FakeMailServer implements MailServer
     /** @var array<string, int> fetches left that return nothing for a listed message, keyed "address|path|uid" */
     private static array $unavailable = [];
 
+    /** @var (\Closure(string, int): void)|null called on every fetch, so a test can make the server slow */
+    private static ?\Closure $onFetch = null;
+
     private bool $connected = false;
+
+    /** Runs before each fetch is answered (path and UID): a test uses it to let time pass, like a slow server. */
+    public static function onEachFetch(?\Closure $callback): void
+    {
+        self::$onFetch = $callback;
+    }
 
     /** The next $times fetches of this message return nothing although it is still listed. */
     public static function withholdFetches(string $address, string $path, int $uid, int $times): void
@@ -43,6 +52,7 @@ final class FakeMailServer implements MailServer
     {
         self::$store = [];
         self::$unavailable = [];
+        self::$onFetch = null;
     }
 
     /**
@@ -198,6 +208,10 @@ final class FakeMailServer implements MailServer
     {
         $message = $this->folder($path)['messages'][$uid] ?? null;
         self::$store[$this->address]['log'][] = ['action' => 'fetch', 'path' => $path, 'uid' => $uid];
+
+        if (self::$onFetch !== null) {
+            (self::$onFetch)($path, $uid);
+        }
 
         if ($message === null) {
             return null;

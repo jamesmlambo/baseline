@@ -40,7 +40,7 @@ final class ImapMailServer implements MailServer
                 default => null,
             },
             'validate_cert' => true,
-            'timeout' => 30,
+            'timeout' => MailboxSync::SERVER_ANSWER_SECONDS,
         ]);
 
         try {

@@ -13,8 +13,10 @@ return [
     // Most messages saved per folder in one sync run; the rest follow on the next run.
     'batch_size' => (int) env('MAIL_CENTRE_BATCH_SIZE', 200),
 
-    // Longest one folder is read in one run; the rest follow on the next run. Its lock lasts a little longer, so a
-    // check that was stopped half-way (a server going to sleep) blocks that folder for about a minute at most.
+    // Longest one folder is read in one run, counted from the moment its lock is taken (listing it, asking again for
+    // held emails and reading new ones all share this time); the rest follow on the next run. Its lock lasts
+    // longer by the slowest step that may already be under way (MailboxSync::lockSeconds), so a check that was
+    // stopped half-way blocks that folder for about two and a half minutes at most.
     'folder_seconds' => (int) env('MAIL_CENTRE_FOLDER_SECONDS', 40),
 
     // OPS-MEM: the largest email brought in whole (KB). A bigger one arrives as a short notice with its sender,

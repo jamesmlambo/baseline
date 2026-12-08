@@ -13,6 +13,7 @@ use App\Models\MailSyncRun;
 use App\Services\MailCentre\Server\MailServer;
 use App\Services\MailCentre\Server\MailServerFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -144,16 +145,30 @@ class MailboxSync
      * Asks again for emails this folder moved past earlier. One that now arrives is saved like any other email.
      * One the server has renumbered away, or that never arrives, stays on record for staff to look up.
      */
-    private function retryHeld(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
+    private function retryHeld(Mailbox $mailbox, MailFolder $folder, MailServer $server, float $stopAt, float $lockUntil): int
     {
         $saved = 0;
+        $asked = 0;
         $held = MailHeldMessage::query()->waiting()
             ->where('mail_folder_id', $folder->id)->where('uid_validity', (int) $folder->uid_validity)
             ->where('reason', MailHeldMessage::NOT_HANDED_OVER)->where('attempts', '<', self::HELD_MESSAGE_TRIES)
             ->orderBy('last_tried_at')->limit(self::HELD_PER_RUN)->get();
 
         foreach ($held as $entry) {
+            // One held email is always asked for; after that only while the folder's time allows, so new mail
+            // still gets its share of the same time.
+            if ($asked > 0 && $this->clock() >= $stopAt) {
+                break;
+            }
+
+            $asked++;
             $remote = $server->fetch($folder->path, $entry->uid);
+
+            // The answer took so long that the folder's lock may have run out: nothing more is written.
+            if ($this->clock() >= $lockUntil) {
+                throw new FolderLockLapsed;
+            }
+
             $entry->forceFill(['attempts' => $entry->attempts + 1, 'last_tried_at' => now()]);
 
             if ($remote !== null) {
@@ -180,15 +195,49 @@ class MailboxSync
         return "mail-centre:missing:{$folder->id}:{$folder->uid_validity}:{$uid}";
     }
 
+    /**
+     * Longest one question to the mail server may take before its connection gives up, and how many of them the
+     * slowest step (listing the folder, or asking for one email) is made of.
+     */
+    public const SERVER_ANSWER_SECONDS = 30;
+
+    private const ANSWERS_PER_STEP = 3;
+
+    /** How long before its lock runs out a folder stops writing. */
+    private const LOCK_MARGIN_SECONDS = 5;
+
+    /** The time on the application's own clock, in seconds. */
+    private function clock(): float
+    {
+        return (float) Carbon::now()->getPreciseTimestamp(6) / 1_000_000;
+    }
+
+    /**
+     * How long a folder's lock lasts: its reading time, plus the slowest step that may already have begun when
+     * that time ran out, plus the margin.
+     */
+    public static function lockSeconds(int $folderSeconds): int
+    {
+        return $folderSeconds + self::SERVER_ANSWER_SECONDS * self::ANSWERS_PER_STEP + self::LOCK_MARGIN_SECONDS + 15;
+    }
+
     private function syncFolder(Mailbox $mailbox, MailFolder $folder, MailServer $server): int
     {
         $seconds = max(0, (int) config('mail_centre.folder_seconds', 40));
-        $lock = Cache::lock('mail-centre:sync-folder:'.$folder->id, $seconds + 20);
+        $lockSeconds = self::lockSeconds($seconds);
+        $lock = Cache::lock('mail-centre:sync-folder:'.$folder->id, $lockSeconds);
 
         if (! $lock->get()) {
             // Another run is reading this folder right now.
             return 0;
         }
+
+        // One time limit for everything done under the lock: listing the folder, asking again for held emails
+        // and reading new ones. And one moment after which nothing is written, because the lock may be gone.
+        $started = $this->clock();
+        $stopAt = $started + $seconds;
+        $lockUntil = $started + $lockSeconds - self::LOCK_MARGIN_SECONDS;
+        $saved = 0;
 
         try {
             $folder->refresh();
@@ -205,11 +254,29 @@ class MailboxSync
                 : $server->uidsAfter($folder->path, $folder->last_uid);
 
             sort($uids);
-            $saved = $this->retryHeld($mailbox, $folder, $server);
-            $stopAt = microtime(true) + $seconds;
+
+            if ($this->clock() >= $lockUntil) {
+                throw new FolderLockLapsed;
+            }
+
+            // Held emails get at most half of the folder's time.
+            $saved = $this->retryHeld($mailbox, $folder, $server, $started + $seconds / 2, $lockUntil);
+            $read = 0;
 
             foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
+                // One new email is always read, so a slow folder still moves forward; after that only in time.
+                if ($read > 0 && $this->clock() >= $stopAt) {
+                    break;
+                }
+
+                $read++;
                 $remote = $server->fetch($folder->path, $uid);
+
+                // The answer took so long that the lock may have run out and another run may have started on
+                // this folder: nothing more is written here. The email is read again on the next run.
+                if ($this->clock() >= $lockUntil) {
+                    throw new FolderLockLapsed;
+                }
 
                 // The server listed this message a moment ago but did not hand it over. It may have been deleted,
                 // or the server may just not be ready: the next runs ask again before it is passed over for good.
@@ -232,16 +299,21 @@ class MailboxSync
 
                 $folder->last_uid = max($folder->last_uid, $uid);
                 $folder->save();
-
-                if (microtime(true) >= $stopAt) {
-                    break;
-                }
             }
 
             $folder->forceFill(['last_synced_at' => now()])->save();
 
             return $saved;
+        } catch (FolderLockLapsed) {
+            Log::warning('Email Centre stopped reading a folder because the mail server answered too slowly', [
+                'mailbox_id' => $folder->mailbox_id,
+                'folder_id' => $folder->id,
+                'seconds' => round($this->clock() - $started, 1),
+            ]);
+
+            return $saved;
         } finally {
+            // Released only if it is still this run's lock; one that ran out and was taken by another run is left alone.
             $lock->release();
         }
     }

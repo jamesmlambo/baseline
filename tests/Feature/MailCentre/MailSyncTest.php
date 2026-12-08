@@ -427,3 +427,90 @@ it('VERIFY-2 R2-09 records where an oversized email sits and its real size, next
 
     expect($notice->tooLarge)->toBeTrue()->and($notice->bytes)->toBeNull();
 });
+
+/**
+ * A mailbox with one email already saved, $held emails on record as moved past, and one new email waiting.
+ *
+ * @return array{0: AppModelsMailbox, 1: AppModelsMailFolder}
+ */
+function mailboxWithHeldAndNewMail(int $held): array
+{
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+
+    foreach (range(1, $held) as $number) {
+        $uid = FakeMailServer::deliver($mailbox->address, 'INBOX', str_replace('enquiry-1@', "held-{$number}@", eml('enquiry')));
+        MailHeldMessage::query()->create([
+            'mailbox_id' => $mailbox->id, 'mail_folder_id' => $inbox->id, 'uid_validity' => (int) $inbox->uid_validity,
+            'uid' => $uid, 'reason' => MailHeldMessage::NOT_HANDED_OVER,
+        ]);
+        $inbox->forceFill(['last_uid' => $uid])->save();
+    }
+
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+
+    return [$mailbox, $inbox];
+}
+
+it('VERIFY-3 R3-04 counts asking again for held emails against the folder time limit, and still reads new mail', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 4);
+    $before = count(FakeMailServer::log($mailbox->address));
+    // A slow server: every answer takes 25 of the folder's 40 seconds.
+    FakeMailServer::onEachFetch(fn () => test()->travel(25)->seconds());
+
+    $run = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    $fetched = collect(array_slice(FakeMailServer::log($mailbox->address), $before))->where('action', 'fetch')->pluck('uid')->all();
+
+    // One held email (their share, half the time, is used up by it), then the one new email. Not all four held.
+    expect($fetched)->toHaveCount(2)
+        ->and($fetched[1])->toBe($inbox->fresh()->last_uid)
+        ->and($run->new_messages)->toBe(2)
+        ->and($mailbox->heldMessages()->waiting()->count())->toBe(3);
+});
+
+it('VERIFY-3 R3-04 keeps the folder locked for as long as a slow step can take, so a second run cannot start meanwhile', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 1);
+    $taken = [];
+    // Each answer takes the longest a mail server connection waits. The old lock (time limit plus 20 seconds)
+    // would have run out during the second one.
+    FakeMailServer::onEachFetch(function () use (&$taken, $inbox): void {
+        test()->travel(MailboxSync::SERVER_ANSWER_SECONDS * 2)->seconds();
+        $other = Cache::lock('mail-centre:sync-folder:'.$inbox->id, 10);
+        $taken[] = $other->get();
+    });
+
+    app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($taken)->toBe([false, false])
+        ->and(MailboxSync::lockSeconds(40))->toBeGreaterThan(40 + MailboxSync::SERVER_ANSWER_SECONDS * 2 + 20)
+        // Released at the end, so the next run is not kept waiting.
+        ->and(Cache::lock('mail-centre:sync-folder:'.$inbox->id, 10)->get())->toBeTrue();
+});
+
+it('VERIFY-3 R3-04 writes nothing once its lock may have run out, and reads that email on the next run instead', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 1);
+    $lastUid = $inbox->fresh()->last_uid;
+    $messages = MailMessage::query()->count();
+    Log::spy();
+    // The server takes longer over one answer than the whole lock lasts.
+    FakeMailServer::onEachFetch(fn () => test()->travel(MailboxSync::lockSeconds(40) + 1)->seconds());
+
+    $slow = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($slow->status)->toBe('ok')
+        ->and($slow->new_messages)->toBe(0)
+        ->and(MailMessage::query()->count())->toBe($messages)
+        ->and($inbox->fresh()->last_uid)->toBe($lastUid)
+        ->and($mailbox->heldMessages()->waiting()->sole()->attempts)->toBe(0);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'answered too slowly'))->once();
+
+    FakeMailServer::onEachFetch(null);
+    $next = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($next->new_messages)->toBe(2)
+        ->and(MailMessage::query()->count())->toBe($messages + 2)
+        ->and($mailbox->heldMessages()->waiting()->count())->toBe(0);
+});
