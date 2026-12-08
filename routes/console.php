@@ -16,6 +16,7 @@ use App\Services\MailCentre\MailListener;
 use App\Services\Notifications\PushAlerts;
 use App\Services\Operations\MemoryWatch;
 use App\Services\Operations\ProductionReadiness;
+use App\Services\Operations\StopSignal;
 use App\Services\Privacy\RetentionReview;
 use App\Services\Reports\DailyReports;
 use App\Services\Staff\Attendance\AttendanceCalculator;
@@ -244,21 +245,19 @@ Artisan::command('mail:sync {--mailbox= : Only this mailbox (ID)}', function (Ma
 
 Artisan::command('mail:listen {--mailbox= : The mailbox (ID); needed when more than one is switched on} {--max-time=0 : Stop after this many seconds (0 = keep running)}', function (MailListener $listener): int {
     $stopAt = (int) $this->option('max-time') > 0 ? now()->addSeconds((int) $this->option('max-time')) : null;
-    $stop = false;
+    // The signal handler and the loop share one object, so the loop always sees a shutdown request. (A boolean
+    // copied into an arrow function stayed false, and the listener ignored SIGTERM on every deploy.)
+    $stop = new StopSignal;
 
     if (extension_loaded('pcntl')) {
         pcntl_async_signals(true);
-        pcntl_signal(SIGTERM, function () use (&$stop): void {
-            $stop = true;
-        });
-        pcntl_signal(SIGINT, function () use (&$stop): void {
-            $stop = true;
-        });
+        pcntl_signal(SIGTERM, fn () => $stop->request());
+        pcntl_signal(SIGINT, fn () => $stop->request());
     }
 
     // OPS-MEM: if the listener ever grows too big it stops cleanly and is started fresh by the server.
     $watch = app(MemoryWatch::class);
-    $shouldStop = fn (): bool => $stop || ($stopAt !== null && now()->greaterThanOrEqualTo($stopAt)) || $watch->longRunningShouldRecycle('mail:listen');
+    $shouldStop = fn (): bool => $stop->requested() || ($stopAt !== null && now()->greaterThanOrEqualTo($stopAt)) || $watch->longRunningShouldRecycle('mail:listen');
     $find = fn () => Mailbox::query()->where('is_active', true)
         ->when($this->option('mailbox') !== null, fn ($query) => $query->whereKey((int) $this->option('mailbox')))
         ->get();

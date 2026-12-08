@@ -13,6 +13,7 @@ use App\Models\MailSyncRun;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MailListener;
 use App\Services\MailCentre\Server\FakeMailServer;
+use App\Services\Operations\StopSignal;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Broadcast;
@@ -143,4 +144,24 @@ it('MAIL-05 waits for a mailbox to be switched on instead of stopping, so a Clou
         ->assertExitCode(0);
 
     Sleep::assertSleptTimes(3);
+});
+
+it('REVIEW H-04 stops listening once a shutdown has been requested, also when the request comes after the loop was set up', function (): void {
+    $mailbox = testMailbox();
+    $stop = new StopSignal;
+    $checks = 0;
+
+    // Built before the request, exactly as mail:listen builds it; the request arrives while it is listening.
+    $shouldStop = function () use ($stop, &$checks): bool {
+        if (++$checks === 2) {
+            $stop->request();
+        }
+
+        return $stop->requested();
+    };
+
+    app(MailListener::class)->listen($mailbox, $shouldStop);
+
+    expect($stop->requested())->toBeTrue()
+        ->and(collect(FakeMailServer::log($mailbox->address))->where('action', 'idle')->count())->toBeLessThanOrEqual(1);
 });
