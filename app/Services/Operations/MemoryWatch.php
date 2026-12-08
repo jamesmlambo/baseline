@@ -15,6 +15,28 @@ final class MemoryWatch
 {
     private float $lastReportAt = 0.0;
 
+    /**
+     * What the operating system says this whole process holds now and at its highest (resident memory). PHP's own
+     * figures leave out image libraries and other native code, so both are logged where the system reports them
+     * (Linux; nothing on Windows). Neither figure covers other processes on the server: for that, see Cloud's
+     * own memory graph.
+     *
+     * @return array{rss_mb?: float, rss_peak_mb?: float}
+     */
+    public static function processMemory(?string $status = null): array
+    {
+        $status ??= is_readable('/proc/self/status') ? (string) @file_get_contents('/proc/self/status') : '';
+        $found = [];
+
+        foreach (['rss_mb' => 'VmRSS', 'rss_peak_mb' => 'VmHWM'] as $key => $field) {
+            if (preg_match('/^'.$field.':\s+(\d+)\s+kB/mi', $status, $match) === 1) {
+                $found[$key] = round((int) $match[1] / 1024, 1);
+            }
+        }
+
+        return $found;
+    }
+
     public static function megabytes(int $bytes): float
     {
         return round($bytes / 1048576, 1);
@@ -63,7 +85,7 @@ final class MemoryWatch
             'peak_mb' => self::megabytes($peakBytes),
             'seconds' => round($seconds, 2),
             'reason' => $heavy ? 'heavy' : 'slow',
-        ]);
+        ] + self::processMemory());
 
         return true;
     }
@@ -74,6 +96,8 @@ final class MemoryWatch
      */
     public function longRunningShouldRecycle(string $label): bool
     {
+        // PHP's own figure decides. The system's figure is logged beside it but not used here: it can count memory
+        // shared with other processes, and a limit it crossed at start-up would restart the listener for ever.
         $bytes = memory_get_usage(true);
         $limit = (int) config('operations.memory.recycle_mb');
 
@@ -86,7 +110,7 @@ final class MemoryWatch
         if (microtime(true) - $this->lastReportAt >= (int) config('operations.memory.report_minutes') * 60) {
             $this->lastReportAt = microtime(true);
             gc_collect_cycles();
-            Log::info('Memory: long-running process', ['process' => $label, 'mb' => self::megabytes(memory_get_usage(true)), 'peak_mb' => self::megabytes(memory_get_peak_usage(true))]);
+            Log::info('Memory: long-running process', ['process' => $label, 'mb' => self::megabytes(memory_get_usage(true)), 'peak_mb' => self::megabytes(memory_get_peak_usage(true))] + self::processMemory());
         }
 
         return false;

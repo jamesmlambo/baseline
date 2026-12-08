@@ -104,3 +104,10 @@ it('OPS-MEM tells a never-ending process to restart itself once it has grown pas
     config(['operations.memory.recycle_mb' => 0]);
     expect($watch->longRunningShouldRecycle('mail:listen'))->toBeFalse();
 });
+
+it('REVIEW M-03 reads what the whole process holds from the system, beside PHP\'s own figure', function (): void {
+    $status = "Name:\tphp\nVmPeak:\t  412000 kB\nVmHWM:\t  204800 kB\nVmRSS:\t  102400 kB\nThreads:\t1\n";
+
+    expect(MemoryWatch::processMemory($status))->toBe(['rss_mb' => 100.0, 'rss_peak_mb' => 200.0])
+        ->and(MemoryWatch::processMemory('nothing useful'))->toBe([]);
+});
