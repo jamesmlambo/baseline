@@ -16,7 +16,7 @@ Every status here is the implementer's claim until the reviewer re-checks it. Ea
 | Repository, branch | Commits in this round |
 | --- | --- |
 | Website, `review/code-review-fixes` | `ef8c8eb` report added · `a0a72d1` R4-01 to R4-04, R4-07, R4-08, device procedures, release checklist, backup findings · this document |
-| Website, `hotfix/photo-privacy` (**on the development machine only, not on GitHub**) | `3cb578c` N-1 · `bf2801f` R4-02 and R4-03 for the same files. Based on `8c45ef4`. |
+| Website, `hotfix/photo-privacy` (on GitHub since the owner approved the push, 8 December; not released) | `3cb578c` N-1 · `bf2801f` R4-02 and R4-03 for the same files. Based on `8c45ef4`. |
 | Staff app, `review/quality-checks` | `75d60d4` (R4-05, R4-01, R4-08) |
 | TV app, `review/quality-checks` | `b216869` (R4-06, R4-01, R4-08) |
 
@@ -26,7 +26,7 @@ Every status here is the implementer's claim until the reviewer re-checks it. Ea
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | N-1 and a narrow photo hotfix from `8c45ef4` | Prepared and tested on the development machine. **Not on GitHub and not released** (section 3). |
+| 1 | N-1 and a narrow photo hotfix from `8c45ef4` | Prepared; on GitHub; its code verified on Linux with and without ImageMagick. **Not released** (section 3). |
 | 2 | Read-only check of Cloud's PHP extensions, memory limit, `pg_dump` | Done with permission (section 4). |
 | 3 | Are production's scheduled backups being made | Yes: 35 archives, newest 8 December 16:00. None has been restored (section 5). |
 | 4 | Backup retention options and cost | Options listed; rates not confirmed; nothing bought (section 5). |
@@ -35,7 +35,7 @@ Every status here is the implementer's claim until the reviewer re-checks it. Ea
 | 7 | Functional tests on staging that write | Done with made-up records: 52 checks and 8 follow-ups, results in section 8. |
 | 8 | Phone and TV test procedures | Written: [`DEVICE_TEST_PROCEDURES.md`](DEVICE_TEST_PROCEDURES.md). **No device has been tested.** |
 | 9 | Release checklist | Written: [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md). |
-| 10 | Full checks on each exact candidate | Review branch and both apps: green on GitHub. Hotfix: local only (section 9). |
+| 10 | Full checks on each exact candidate | Review branch, both apps and the hotfix's code: green on GitHub (section 9). |
 
 ## 3. N-1: the photograph-privacy hotfix
 
@@ -92,12 +92,12 @@ What it does:
 ### How it was checked
 
 - Tests written for it: GPS, XMP, IPTC and comment data removed from the original and every resized copy, on a local disk and on a cloud-style bucket; text in a PNG removed; an uncleanable photo refused with nothing left behind; the outright limit; over-budget behaviour with and without ImageMagick; TV photos; and the R4-02/R4-03 cases.
-- Results are in section 9. **The hotfix has not run on GitHub's Linux runner with ImageMagick**, because the branch is not on GitHub: pushing a new branch was refused by this session's permission rules, and that was not worked around. The same cleaner and inspector code does run there as part of the review branch, where all 1,098 tests pass.
+- Results are in section 9. The production commit carries no workflow files, so pushing the hotfix branch started no checks. With the owner's agreement a second, check-only branch was pushed: `check/photo-privacy-hotfix`, which is the hotfix plus one workflow file. Its first job fails unless that file is the only difference from `bf2801f`. **All jobs passed, with ImageMagick and without it.** The check-only branch is not for release.
 - On staging (which runs the review branch, not the hotfix) small and large photo uploads were tested through the staff API: section 8.
 
 ### Still to do, each needing the owner
 
-1. **Put the branch on GitHub** so the checks can run on the exact commit: `git push origin hotfix/photo-privacy` from the hotfix checkout. Then read the diff.
+1. **Read the diff**: https://github.com/jamesmlambo/baseline/compare/main...hotfix/photo-privacy (the branch was pushed on 8 December with the owner's approval).
 2. **Approve or decline release** of that exact commit.
 3. **Until then**, ask staff to avoid uploading new photographs on the live site, or to send them through a tool that removes location data first. This is temporary. No upload route was switched off.
 4. **Approve a read-only inventory** of stored pictures (counts only, no content shown) before any decision about cleaning old ones. Nothing is to be deleted or rewritten without a restore that has been proved (section 5).
@@ -363,7 +363,8 @@ The first run stopped at pairing because the earlier booking test had checked it
 | | same | Development machine (no ImageMagick) | 1,094 passed, 4 skipped (the ImageMagick cases), formatting and static analysis clean |
 | Staff app | `75d60d4ab2e5491ba3369381a826e86848c2f854` | GitHub, run 48104295891 | All 5 jobs green; 69 unit tests |
 | TV app | `b2168698b573948aa230247b539655747364d7dd` | GitHub, run 48104307820 | All 5 jobs green; 53 unit tests |
-| Photo hotfix | `bf2801fb70c1f5230126f9a00f76e55d9b271d2b` | Development machine only (no ImageMagick) | Full test run: **995 passed** (5,059 assertions, 619 s), none failed. Formatting clean. npm audit: 0 vulnerabilities. The four package and lock files are identical to `8c45ef4`, so the PHP dependency audit result is the live one. Static analysis was not run: that tool is not part of the production commit the hotfix is based on. **Not run on Linux or with ImageMagick.** |
+| Photo hotfix | `bf2801fb70c1f5230126f9a00f76e55d9b271d2b` | GitHub, run 48113981307 on the check-only branch (`316f0c7`: the same application code plus one workflow file, confirmed by the run's first job) | **All 6 jobs green**: same code as `bf2801f`; tests with ImageMagick (995 passed, 5,068 assertions); tests without ImageMagick (995 passed, 5,059 assertions); formatting; dependency audits (Composer and npm); production build. No secret scan or static analysis: neither is set up at the production commit. An earlier run (48113845711) failed before any job started because of a syntax mistake in the workflow file, since corrected. |
+| | same | Development machine (no ImageMagick) | 995 passed, formatting clean |
 | Production as it is | `8c45ef442985922b4f65a4d93bc422cc58c74ea3` | Not checked in this round | No GitHub run exists for it, and the workflow that would check it by hand cannot start yet (R4-01). The fourth response recorded an earlier hand-started run of it, in which the two photo tests failed: that is N-1. |
 
 This document is committed after `a0a72d1`. The commit that carries it changes documents only; its own GitHub run is the one to read for the branch head.
@@ -374,8 +375,8 @@ The full sorting, with technical debt and future improvements, is in [`RELEASE_C
 
 **For the photo hotfix**
 
-1. The branch is not on GitHub, so the exact commit has not been checked on Linux with ImageMagick.
-2. The owner has not read the diff or approved the commit.
+1. The owner has not read the diff or approved the commit.
+2. It has not been tried on staging as its own build (staging runs the review branch, which shares the cleaner code).
 3. No production archive has been restored. Releasing a code fix does not need one; cleaning old pictures afterwards does.
 
 **For merging the whole review branch**
@@ -391,7 +392,7 @@ The full sorting, with technical debt and future improvements, is in [`RELEASE_C
 
 **Decisions waiting for the owner**
 
-- Put `hotfix/photo-privacy` on GitHub, then approve or decline its release.
+- Approve or decline release of `hotfix/photo-privacy` (`bf2801f`).
 - Ask staff to hold off photo uploads on the live site meanwhile.
 - A read-only inventory of stored pictures.
 - Point-in-time recovery length, after reading the rate; and a restore test in a temporary database.
