@@ -227,3 +227,25 @@ it('MSG-07 lets the sender delete a message from the app, and the other phone se
 
     $this->deleteJson(route('api.staff.messages.destroy', $message), [], $as($outsiderApp))->assertNotFound();
 });
+
+it('REVIEW H-02 says the outcome is unknown, instead of in_progress for two days, when the first attempt was cut off', function (): void {
+    $worker = staffUser(StaffRole::MaintenanceWorker);
+    $colleague = staffUser(StaffRole::HousekeepingWorker);
+    $app = syncApp($worker);
+    $body = ['body' => 'On my way'];
+    $this->postJson(route('api.staff.messages.send', $colleague), $body, $app + ['Idempotency-Key' => 'seed-request'])->assertCreated();
+    // As a worker killed half-way leaves it: reserved, never answered.
+    ApiIdempotencyKey::query()->sole()->forceFill(['key' => 'cut-off-request', 'status_code' => null, 'response_body' => null])->save();
+
+    $this->travel(4)->minutes();
+    $this->postJson(route('api.staff.messages.send', $colleague), $body, $app + ['Idempotency-Key' => 'cut-off-request'])
+        ->assertStatus(409)->assertJsonPath('error', 'in_progress');
+
+    $this->travel(2)->minutes();
+    $this->postJson(route('api.staff.messages.send', $colleague), $body, $app + ['Idempotency-Key' => 'cut-off-request'])
+        ->assertStatus(409)->assertJsonPath('error', 'outcome_unknown');
+
+    // Never run a second time under the old key, and the key is still there to refuse the next try as well.
+    expect(StaffMessage::query()->count())->toBe(1)
+        ->and(ApiIdempotencyKey::query()->where('key', 'cut-off-request')->exists())->toBeTrue();
+});

@@ -57,6 +57,9 @@ class IdempotentRequests
         return $this->answerFor($existing, $hash) ?? $this->inProgress();
     }
 
+    /** A reserved key with no answer after this long belongs to a request that was cut off. */
+    public const ABANDONED_AFTER_MINUTES = 5;
+
     private function run(Request $request, Closure $next, ApiIdempotencyKey $record): Response
     {
         $response = $next($request);
@@ -84,7 +87,11 @@ class IdempotentRequests
         }
 
         if ($record->status_code === null) {
-            return null;
+            // No request runs this long: the first attempt was cut off (a crash or a restart) and nobody can say
+            // whether it was saved. It is neither replayed nor run again: the person is told to check first.
+            return $record->created_at !== null && $record->created_at->lt(now()->subMinutes(self::ABANDONED_AFTER_MINUTES))
+                ? $this->refuse('outcome_unknown', 'We could not confirm whether this was saved. Please check before doing it again.', 409)
+                : null;
         }
 
         return new Response((string) $record->response_body, $record->status_code, [
