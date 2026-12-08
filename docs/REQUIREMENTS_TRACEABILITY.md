@@ -91,7 +91,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | WA-06 | Document links by WhatsApp, PDFs by email | Tested | Booking messages + mails | `AutomationsTest` |
 | CHK-03 | Farewell once, room Dirty, one checkout clean | Tested | `CheckOut`, `CreateTurnoverTasks` | `AutomationsTest`, `HousekeepingTest` |
 | CHK-01/02 | Checkout balance gate, owner override, portal checkout | Tested | `CheckOut::byGuest`, portal Bill page | `ReceptionTest`, `PortalStayTest` |
-| SEC-08 | Upload checks, EXIF stripped | Tested (MIME + size + EXIF; antivirus interface pending) | `StripImageMetadata` | `RedirectAndMediaTest` |
+| SEC-08 | Upload checks, EXIF stripped | Tested (MIME + size + EXIF, XMP, IPTC read back from the stored file; antivirus interface pending) | `CleaningFilesystem`, `PictureCleaner`, `PictureInspector` | `RedirectAndMediaTest`, `PictureCleaningTest` |
 | GST-01 | Room QR identifies the room, replaceable | Tested | `Room::portalUrl`, `PortalAccess::rotateRoomQr`, Rooms › Room QR | `PortalAccessTest`, `PortalStaffScreensTest` |
 | GST-02 | SMS code, anti-enumeration, expiry, attempts, send limits | Tested | `PortalAccess::requestCode/verifyCode`, rate limiters | `PortalAccessTest` |
 | GST-03 | Code unreadable by staff; reception link after ID check | Tested | `PortalAccess::sendCode`, `receptionLink` | `PortalAccessTest`, `PortalStaffScreensTest` |

@@ -1101,3 +1101,12 @@ Laravel Cloud restarted the production server four times on 7 Dec 2026 (11:18, 1
 - **Monitoring.** `App\Services\Operations\MemoryWatch` writes a log line only when something is heavy or slow: `Memory: scheduled task` (task name), `Memory: heavy request` (route pattern only, via `RecordHeavyRequests`), and `Memory: long-running process` once an hour for `mail:listen`, which now stops itself to be started fresh if it passes `MEMORY_RECYCLE_MB` (160). Limits are in `config/operations.php`.
 - **Still suspected, not changed.** Opening or saving a very large email holds the whole message in memory several times over (`MessageStore`); a full-size phone photo is opened whole to strip its metadata (`StripImageMetadata`). Neither happened before any of the four restarts. The new log lines will name them if they do.
 - **Not verified.** The effect on Cloud can only be measured after a deploy (`cloud environment:metrics production --period=24h`).
+
+## Second independent verification answered (8 Dec 2026)
+
+Report: `docs/CODE_REVIEW_VERIFICATION_2.md`. Answer, with the status of every item: `docs/CODE_REVIEW_RESPONSE_3.md`. All on branch `review/code-review-fixes`; nothing merged into `main`.
+
+- **Pictures (SEC-08).** Cleaning moved from after storage to before it. `App\Support\CleaningFilesystem` replaces the media library's file step; `App\Support\PictureCleaner` re-encodes with GD (ImageMagick only to shrink a picture over the pixel budget) and `App\Support\PictureInspector` reads the saved file back to confirm no EXIF, XMP or IPTC block is left. The `StripImageMetadata` listener is gone; older notes that name it describe the earlier design.
+- **Staff phones (MP-01, MP-04).** A push address is written only by `ClaimPushAddress`, in its lock. An earlier session on the same phone is signed out for good. A phone whose owner is no longer staff, or that has not been used for `STAFF_DEVICE_IDLE_DAYS` (60), is signed out.
+- **Email Centre (MAIL-01).** New table `mail_held_messages`: emails that were too large or not handed over, kept by folder, numbering and number, asked for again on later runs and counted on the Mailboxes list.
+- **Not verified.** ImageMagick on Cloud, a real IMAP server, real phones and a real TV. These are for the staging environment.
