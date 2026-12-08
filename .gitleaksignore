@@ -1,0 +1,8 @@
+# Findings that were read and are not secrets. One fingerprint per line: commit:file:rule:line.
+# Add a line only after checking the value by hand, and say what it is.
+
+# A made-up Idempotency-Key header value in a test.
+3304eedb0b5bca0f4381877f030efbc77c3df80b:tests/Feature/StaffApi/StaffSyncTest.php:generic-api-key:44
+# The sample browser push subscription keys from the Web Push documentation, used as test data.
+ad70e8ae81390736bc1f0c96f65ca43bc806787c:database/factories/PushSubscriptionFactory.php:generic-api-key:25
+ad70e8ae81390736bc1f0c96f65ca43bc806787c:tests/Feature/Notifications/PushAlertsTest.php:generic-api-key:48

@@ -1,0 +1,70 @@
+# Secret scanning for the Lodge@Nyala repositories (Gitleaks 8.x). See docs/QUALITY_ASSURANCE.md.
+#
+# Gitleaks' own rules (API keys, private keys, cloud and Firebase service-account keys, tokens, passwords in
+# URLs and many more) stay switched on; the rules below add what matters to these projects.
+#
+# Run with --redact so a finding shows its rule, file, line and commit, never the secret itself.
+title = "Lodge@Nyala secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "laravel-app-key"
+description = "Laravel encryption key (APP_KEY)"
+regex = '''base64:[A-Za-z0-9+/]{43}='''
+keywords = ["base64:"]
+
+[[rules]]
+id = "env-assignment-with-value"
+description = "Password, secret or key given a value in an environment file"
+regex = '''(?im)^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIALS_BASE64)[A-Z0-9_]*[ \t]*=[ \t]*["']?[^\s"'#$<{]{8,}'''
+path = '''(^|/)\.env[^/]*$'''
+keywords = ["password", "passwd", "secret", "private_key", "api_key", "access_key", "token", "credentials_base64"]
+
+[[rules]]
+id = "environment-file"
+description = "Environment file committed (only .env.example belongs in git)"
+path = '''(^|/)\.env(\.(local|production|prod|staging|testing|backup|bak|old|save|live|dev))?$'''
+
+[[rules]]
+id = "android-signing-material"
+description = "Android signing key or keystore settings"
+path = '''(\.(jks|keystore|p12|pfx)$|(^|/)keystore\.properties$)'''
+
+[[rules]]
+id = "android-keystore-password"
+description = "Android keystore or key password in a build or properties file"
+regex = '''(?i)(?:storePassword|keyPassword|store_password|key_password)[ \t]*[=:(][ \t]*["']?[^\s"')$<{]{4,}'''
+keywords = ["storepassword", "keypassword", "store_password", "key_password"]
+
+[[rules]]
+id = "firebase-credentials-file"
+description = "Firebase or Google service-account or app configuration file"
+path = '''(^|/)([^/]*firebase-adminsdk[^/]*\.json|[^/]*service[-_]account[^/]*\.json|google-services\.json|GoogleService-Info\.plist)$'''
+
+[[rules]]
+id = "database-export"
+description = "Database export or backup, which may hold personal information"
+path = '''\.(sql|dump|pgdump|pg_dump|bak|sqlite|sqlite3|db)(\.(gz|zip|bz2|xz|7z))?$'''
+
+[[rules]]
+id = "private-key-file"
+description = "Private key or certificate bundle file"
+path = '''\.(pem|key|ppk|asc)$'''
+
+[[rules]]
+id = "mail-credentials-in-url"
+description = "Mail account sign-in written into an address"
+regex = '''(?i)(?:smtps?|imaps?|pop3s?)://[^\s:/@]+:[^\s:/@]{4,}@'''
+keywords = ["smtp", "imap", "pop3"]
+
+[allowlist]
+description = "Files that are known to hold no secrets"
+paths = [
+    # Creates the two empty local databases; no data.
+    '''^database/create-databases\.sql$''',
+    # Lock files hold package hashes, which look like keys.
+    '''(^|/)(composer\.lock|package-lock\.json|gradle\.lockfile)$''',
+    '''(^|/)gradle/verification-metadata\.xml$''',
+]
