@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -35,11 +36,35 @@ final class MediaFile
         $local = $extension !== '' ? $placeholder.'.'.$extension : $placeholder;
 
         try {
-            file_put_contents($local, (string) $disk->get($key));
+            // OPS-MEM: copied as a stream both ways, so the file is never held whole in memory.
+            $from = $disk->readStream($key);
+            $to = fopen($local, 'wb');
+
+            if (! is_resource($from) || ! is_resource($to)) {
+                throw new RuntimeException("Could not copy the stored file {$key} for processing.");
+            }
+
+            try {
+                stream_copy_to_stream($from, $to);
+            } finally {
+                fclose($from);
+                fclose($to);
+            }
+
+            $fingerprint = $writeBack ? hash_file('xxh128', $local) : null;
             $result = $callback($local);
 
-            if ($writeBack) {
-                $disk->put($key, (string) file_get_contents($local));
+            // Only sent back when the callback really changed it.
+            if ($writeBack && hash_file('xxh128', $local) !== $fingerprint) {
+                $back = fopen($local, 'rb');
+
+                try {
+                    $disk->writeStream($key, $back);
+                } finally {
+                    if (is_resource($back)) {
+                        fclose($back);
+                    }
+                }
             }
 
             return $result;

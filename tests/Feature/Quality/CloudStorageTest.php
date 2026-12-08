@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\StaffRole;
 use App\Enums\TaskType;
+use App\Listeners\StripImageMetadata;
 use App\Models\AccommodationType;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -70,4 +72,39 @@ it('creates the first Owner with a one-time password, and never overwrites an ex
     $this->artisan('app:create-owner', ['email' => 'owner@example.test', 'name' => 'Someone Else'])->assertFailed();
 
     expect(User::query()->where('email', 'owner@example.test')->sole()->name)->toBe('Lodge Owner');
+});
+
+it('REVIEW H-06 never opens a picture over the pixel budget in full', function (): void {
+    useCloudStyleDisk('public');
+    Exceptions::fake();
+    Log::spy();
+    config(['operations.images.max_pixels' => 1000]);
+    $type = AccommodationType::factory()->create();
+    $path = jpegWithExif('GPS-SECRET-LOCATION');
+    $uploaded = (string) file_get_contents($path);
+
+    $media = $type->addMedia($path)->toMediaCollection('gallery');
+    Exceptions::assertNothingReported();
+    $stored = (string) Storage::disk('public')->get($media->getPathRelativeToRoot());
+
+    expect(StripImageMetadata::overBudget(StripImageMetadata::pixels(jpegWithExif('x'))))->toBeTrue();
+
+    if (extension_loaded('imagick')) {
+        // Read at a reduced size and saved clean.
+        expect($stored)->not->toContain('GPS-SECRET-LOCATION');
+    } else {
+        // Without ImageMagick it is left exactly as uploaded, and the log says so.
+        expect($stored)->toBe($uploaded);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'picture too large') && $context['media_id'] === $media->id)->once();
+    }
+})->skip(! function_exists('imagecreatetruecolor'), 'GD not available');
+
+it('REVIEW H-06 still cleans a picture inside the pixel budget', function (): void {
+    config(['operations.images.max_pixels' => 12_000_000]);
+
+    expect(StripImageMetadata::overBudget(40 * 30))->toBeFalse()
+        ->and(StripImageMetadata::overBudget(12_000_001))->toBeTrue();
+
+    config(['operations.images.max_pixels' => 0]);
+    expect(StripImageMetadata::overBudget(900_000_000))->toBeFalse();
 });
