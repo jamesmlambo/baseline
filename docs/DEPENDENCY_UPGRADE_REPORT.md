@@ -187,11 +187,27 @@ Count: 18 Filament, 1 Laravel, 1 CSV, 12 PKI, 2 JWT, 1 sanitizer, 1 HTTP kernel,
 verdict was "do not merge". Waiting for that whole branch to be release-ready leaves production on the
 vulnerable versions for as long as the review takes.
 
-**Recommended option, for the owner to decide (nothing has been done):** release the dependency update on its
-own. Make a branch from `main`, apply only the lock-file update and the refreshed Filament assets, let GitHub
-Actions and staging check it, have it reviewed as a small change, then merge. This needs a new branch, which
-earlier instructions ruled out, so it needs explicit approval. The lock file on that branch would have to be
-produced again from `main`'s `composer.json`, and the full suite run again, because `main` has different code.
+**Recommended option:** release the dependency update on its own, as a small change reviewed separately.
+
+**Prepared on 8 December 2026, with the owner's approval of the branch only. Not merged, not deployed.**
+Branch `release/dependency-security-update`, one commit (`8c45ef4`) on top of `main` (`08e2cc1`):
+
+| What | Result |
+|---|---|
+| Files changed against `main` | `composer.json` (the audit exception only), `composer.lock`, and Filament's published assets under `public/`. No application code. |
+| Package versions | Identical to the tested lock file on the review branch, less the three development-only packages that static analysis brought in (`larastan/larastan`, `phpstan/phpstan`, `iamcal/sql-parser`), which `main` does not use. |
+| Composer audit, npm audit | 0 advisories each |
+| Full test suite, `main`'s code on the updated packages (Windows laptop, PostgreSQL test database, no ImageMagick) | 945 passed, 0 failed, 4,838 assertions. `main` has fewer tests than the review branch. |
+| Migrations | None |
+
+Not done on this branch, and to be weighed before it is merged:
+
+- **GitHub Actions did not run on it.** The workflow exists only on the review branch, so the Linux and
+  ImageMagick result (section 5) covers the review branch's code, not this exact combination.
+- **It has not been deployed anywhere.** Staging follows the review branch. Pointing staging at this branch for
+  a check is a Laravel Cloud setting change and needs the owner's go-ahead.
+- Merging it into `main` deploys production at once (push-to-deploy). That step is the owner's.
+- When the review branch is merged later, `composer.lock` will conflict; take the review branch's file.
 
 Interim measures that need no deployment, if the owner prefers to wait:
 
