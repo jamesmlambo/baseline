@@ -91,6 +91,17 @@ final class ImapMailServer implements MailServer
     public function fetch(string $path, int $uid): ?RemoteMessage
     {
         return $this->guard(function () use ($path, $uid): ?RemoteMessage {
+            // OPS-MEM: ask for the size first; a message over the limit is never loaded whole.
+            $light = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withFlags()->withSize()->find($uid);
+
+            if (! $light instanceof MessageInterface) {
+                return null;
+            }
+
+            if (RemoteMessage::exceeds($light->size())) {
+                return RemoteMessage::tooLarge($uid, $light->head(), (int) $light->size(), array_values($light->flags()));
+            }
+
             $message = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withBody()->withFlags()->find($uid);
 
             return $message instanceof MessageInterface

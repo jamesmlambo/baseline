@@ -17,6 +17,10 @@ return [
     // check that was stopped half-way (a server going to sleep) blocks that folder for about a minute at most.
     'folder_seconds' => (int) env('MAIL_CENTRE_FOLDER_SECONDS', 40),
 
+    // OPS-MEM: the largest email brought in whole (KB). A bigger one arrives as a short notice with its sender,
+    // subject and date, because loading it would take several times its size in memory. 0 switches the limit off.
+    'max_message_kb' => (int) env('MAIL_CENTRE_MAX_MESSAGE_KB', 10240),
+
     // Back-off after failed syncs: 2, 4, 8 … minutes, never more than this.
     'max_backoff_minutes' => 60,
 

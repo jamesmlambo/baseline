@@ -189,7 +189,16 @@ final class FakeMailServer implements MailServer
         $message = $this->folder($path)['messages'][$uid] ?? null;
         self::$store[$this->address]['log'][] = ['action' => 'fetch', 'path' => $path, 'uid' => $uid];
 
-        return $message === null ? null : new RemoteMessage($uid, $message['raw'], $message['flags']);
+        if ($message === null) {
+            return null;
+        }
+
+        // The same size limit as a real server: an oversized message is never handed over whole.
+        if (RemoteMessage::exceeds(strlen($message['raw']))) {
+            return RemoteMessage::tooLarge($uid, (string) preg_split('/\r?\n\r?\n/', $message['raw'], 2)[0], strlen($message['raw']), $message['flags']);
+        }
+
+        return new RemoteMessage($uid, $message['raw'], $message['flags']);
     }
 
     public function setFlags(string $path, int $uid, array $add, array $remove): void

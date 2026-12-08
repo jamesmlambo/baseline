@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\MailCentre;
 
 use Carbon\CarbonImmutable;
+use Psr\Http\Message\StreamInterface;
 use ZBateson\MailMimeParser\Header\AddressHeader;
 use ZBateson\MailMimeParser\Header\HeaderConsts;
 use ZBateson\MailMimeParser\Header\IdHeader;
@@ -77,13 +78,28 @@ final class EmailParser
                 'index' => (int) $index,
                 'filename' => $this->filename($part, (int) $index),
                 'mime_type' => strtolower($part->getContentType('application/octet-stream') ?? 'application/octet-stream'),
-                'size' => strlen((string) $part->getBinaryContentStream()?->getContents()),
+                'size' => $this->streamLength($part->getBinaryContentStream()),
                 'content_id' => $this->clean($part->getContentId()),
                 'inline' => strtolower((string) $part->getContentDisposition()) === 'inline',
             ];
         }
 
         return $found;
+    }
+
+    /**
+     * OPS-MEM: counts an attachment's bytes a small piece at a time, instead of holding the whole file in
+     * memory just to measure it.
+     */
+    private function streamLength(?StreamInterface $stream): int
+    {
+        $length = 0;
+
+        while ($stream !== null && ! $stream->eof()) {
+            $length += strlen($stream->read(65536));
+        }
+
+        return $length;
     }
 
     private function filename(IMessagePart $part, int $index): string

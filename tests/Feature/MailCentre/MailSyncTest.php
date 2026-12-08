@@ -9,6 +9,7 @@ use App\Models\Guest;
 use App\Models\MailConversation;
 use App\Models\MailMessage;
 use App\Services\MailCentre\MailboxSync;
+use App\Services\MailCentre\MessageStore;
 use App\Services\MailCentre\Server\FakeMailServer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -218,4 +219,35 @@ it('MAIL-01 stops reading a folder after its time limit and carries on from ther
     expect($first->new_messages)->toBe(1)
         ->and($second->new_messages)->toBe(1)
         ->and(MailMessage::query()->count())->toBe(2);
+});
+
+it('REVIEW H-05 brings in an email over the size limit as a short notice, never whole', function (): void {
+    config(['mail_centre.max_message_kb' => 1]);
+    $mailbox = testMailbox();
+    $huge = str_replace('enquiry-1@', 'huge-1@', eml('enquiry')).str_repeat("PADDING-THAT-MUST-NOT-BE-STORED\r\n", 200);
+    FakeMailServer::deliver($mailbox->address, 'INBOX', $huge);
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+
+    $run = app(MailboxSync::class)->run($mailbox);
+    $notice = MailMessage::query()->where('message_id', '<huge-1@guest.example.test>')->sole();
+
+    expect($run->status)->toBe('ok')
+        ->and($run->new_messages)->toBe(2)
+        ->and($notice->subject)->toBe('Room for 12-14 December?')
+        ->and($notice->text_body)->toContain('too large to show in the Email Centre')
+        ->and($notice->text_body)->not->toContain('PADDING-THAT-MUST-NOT-BE-STORED')
+        ->and(app(MessageStore::class)->original($notice))->not->toContain('PADDING-THAT-MUST-NOT-BE-STORED');
+});
+
+it('REVIEW H-05 leaves an email under the size limit exactly as it was', function (): void {
+    config(['mail_centre.max_message_kb' => 10240]);
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('attachment'));
+
+    app(MailboxSync::class)->run($mailbox);
+    $message = MailMessage::query()->sole();
+
+    expect((string) $message->text_body)->not->toContain('too large')
+        ->and($message->attachments()->count())->toBeGreaterThan(0)
+        ->and($message->attachments()->first()->size)->toBeGreaterThan(0);
 });
