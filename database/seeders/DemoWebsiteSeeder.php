@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Enums\AmenityCategory;
 use App\Enums\PostStatus;
 use App\Enums\PostType;
+use App\Http\Middleware\StagingEnvironment;
 use App\Models\AccommodationType;
 use App\Models\Amenity;
 use App\Models\Faq;
@@ -22,8 +23,8 @@ class DemoWebsiteSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('DemoWebsiteSeeder may only run in the local environment.');
+        if (! app()->environment('local') && ! StagingEnvironment::active()) {
+            throw new RuntimeException('DemoWebsiteSeeder may only run in the local environment or on the staging test site.');
         }
 
         $amenities = [

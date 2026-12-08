@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Http\Middleware\StagingEnvironment;
 use App\Models\MenuItem;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -16,8 +17,8 @@ class DemoMenuSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('DemoMenuSeeder may only run in the local environment.');
+        if (! app()->environment('local') && ! StagingEnvironment::active()) {
+            throw new RuntimeException('DemoMenuSeeder may only run in the local environment or on the staging test site.');
         }
 
         $items = [

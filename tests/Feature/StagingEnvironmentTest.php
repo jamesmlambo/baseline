@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\BookingStatus;
+use App\Enums\StaffRole;
+use App\Http\Middleware\StagingEnvironment;
+use App\Models\Booking;
+use App\Models\Employee;
+use App\Models\Mailbox;
+use App\Models\MailMessage;
+use App\Models\User;
+use Database\Seeders\StagingSeeder;
+use Illuminate\Support\Facades\Hash;
+
+function onStaging(): void
+{
+    config(['operations.staging.enabled' => true, 'operations.staging.access_password' => 'open-sesame', 'operations.staging.account_password' => 'staging-accounts']);
+}
+
+it('STG-01 changes nothing on the live site, even one whose APP_ENV says staging', function (): void {
+    app()['env'] = 'staging';
+    config(['operations.staging.access_password' => 'open-sesame']);
+
+    $response = $this->get('/')->assertOk();
+
+    expect($response->headers->get('X-Robots-Tag'))->toBeNull()
+        ->and($response->getContent())->not->toContain(StagingEnvironment::BANNER);
+});
+
+it('STG-01 asks for the staging password before any page, and never opens when no password is set', function (): void {
+    onStaging();
+
+    $this->get('/')->assertUnauthorized()->assertHeader('WWW-Authenticate');
+    $this->withBasicAuth('staging', 'wrong')->get('/')->assertUnauthorized();
+    $this->withBasicAuth('someone', 'open-sesame')->get('/')->assertUnauthorized();
+
+    config(['operations.staging.access_password' => null]);
+    $this->withBasicAuth('staging', '')->get('/')->assertUnauthorized();
+});
+
+it('STG-01 shows the test-site banner on every page and tells search engines to stay away', function (): void {
+    onStaging();
+
+    foreach (['/', '/admin/login'] as $page) {
+        $response = $this->withBasicAuth('staging', 'open-sesame')->get($page)->assertOk();
+
+        expect($response->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
+            ->and($response->getContent())->toContain(StagingEnvironment::BANNER);
+    }
+});
+
+it('STG-01 leaves the app APIs and the health check to their own guards', function (): void {
+    onStaging();
+
+    // No staging password prompt: the staff app is answered by its own "signed out" reply.
+    $this->getJson(route('api.staff.me'))->assertUnauthorized()->assertJsonPath('error', 'signed_out')->assertHeaderMissing('WWW-Authenticate');
+    $this->get('/up')->assertOk();
+});
+
+it('STG-02 fills staging with made-up data only: one sign-in per role, demo staff and bookings, none of the real employees', function (): void {
+    onStaging();
+
+    $this->seed(StagingSeeder::class);
+    // Safe on every deploy: a second run adds nothing.
+    $this->seed(StagingSeeder::class);
+
+    expect(User::query()->where('email', 'like', '%@'.StagingSeeder::ACCOUNT_DOMAIN)->count())->toBe(count(StaffRole::cases()))
+        ->and(Hash::check('staging-accounts', User::query()->role(StaffRole::Receptionist->value)->sole()->password))->toBeTrue()
+        ->and(Employee::query()->where('is_demo', false)->count())->toBe(0)
+        ->and(Employee::query()->where('is_demo', true)->count())->toBeGreaterThan(0)
+        ->and(Booking::query()->count())->toBe(3)
+        ->and(Mailbox::query()->sole()->driver)->toBe(Mailbox::DRIVER_FAKE)
+        ->and(MailMessage::query()->count())->toBe(3)
+        ->and(Mailbox::query()->sole()->users()->count())->toBe(4)
+        ->and(Booking::query()->where('status', BookingStatus::CheckedIn)->count())->toBe(1)
+        // Stored encrypted, so read back: every guest uses a reserved example address.
+        ->and(Booking::query()->get()->every(fn (Booking $booking): bool => str_ends_with((string) $booking->lead_guest_email, '@example.test')))->toBeTrue();
+});
+
+it('STG-02 refuses to run anywhere but staging, and without a password for the accounts', function (): void {
+    expect(fn () => $this->seed(StagingSeeder::class))->toThrow(RuntimeException::class, 'staging');
+
+    onStaging();
+    config(['operations.staging.account_password' => null]);
+
+    expect(fn () => $this->seed(StagingSeeder::class))->toThrow(RuntimeException::class, 'STAGING_ACCOUNT_PASSWORD');
+});

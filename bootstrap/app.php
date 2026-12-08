@@ -6,6 +6,7 @@ use App\Exceptions\StaffSyncRefused;
 use App\Http\Middleware\CaptureCampaign;
 use App\Http\Middleware\RecordHeavyRequests;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\StagingEnvironment;
 use App\Support\AccessDeniedLogger;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Payment providers call these without a session; they are verified by signature instead.
         $middleware->preventRequestForgery(except: ['webhooks/*']);
         $middleware->web(append: [CaptureCampaign::class]);
+        // Does nothing unless APP_ENV is staging: password, no-index and the test-site banner.
+        $middleware->prepend(StagingEnvironment::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->append(RecordHeavyRequests::class);
     })

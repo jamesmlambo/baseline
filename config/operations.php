@@ -34,4 +34,13 @@ return [
         'refuse_pixels' => (int) env('IMAGE_REFUSE_PIXELS', 80_000_000),
     ],
 
+    // The test copy of the site only: all three are set in the staging environment's hosting settings, nowhere else.
+    'staging' => [
+        'enabled' => (bool) env('STAGING_SITE', false),
+        // Asked for by the browser before any page is shown (user name: staging).
+        'access_password' => env('STAGING_ACCESS_PASSWORD'),
+        // Shared by the made-up staff accounts the staging seeder creates.
+        'account_password' => env('STAGING_ACCOUNT_PASSWORD'),
+    ],
+
 ];

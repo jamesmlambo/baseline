@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\ServiceCategory;
 use App\Enums\ServiceResourceType;
+use App\Http\Middleware\StagingEnvironment;
 use App\Models\Service;
 use App\Models\ServiceResource;
 use Illuminate\Database\Seeder;
@@ -20,8 +21,8 @@ class DemoLeisureSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('DemoLeisureSeeder may only run in the local environment.');
+        if (! app()->environment('local') && ! StagingEnvironment::active()) {
+            throw new RuntimeException('DemoLeisureSeeder may only run in the local environment or on the staging test site.');
         }
 
         $everyDay = fn (string $open, string $close): array => array_fill_keys(['1', '2', '3', '4', '5', '6', '7'], [$open, $close]);

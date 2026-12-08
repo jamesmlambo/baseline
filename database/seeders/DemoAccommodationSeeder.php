@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Enums\ExtraPricingUnit;
+use App\Http\Middleware\StagingEnvironment;
 use App\Models\AccommodationType;
 use App\Models\Extra;
 use Illuminate\Database\Eloquent\Model;
@@ -20,8 +21,8 @@ class DemoAccommodationSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('DemoAccommodationSeeder may only run in the local environment.');
+        if (! app()->environment('local') && ! StagingEnvironment::active()) {
+            throw new RuntimeException('DemoAccommodationSeeder may only run in the local environment or on the staging test site.');
         }
 
         $types = [

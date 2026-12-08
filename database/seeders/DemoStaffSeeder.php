@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\EmployeeStatus;
 use App\Enums\StaffRole;
+use App\Http\Middleware\StagingEnvironment;
 use App\Models\Employee;
 use App\Models\RosterPattern;
 use App\Models\Shift;
@@ -26,8 +27,8 @@ class DemoStaffSeeder extends Seeder
 
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('DemoStaffSeeder may only run in the local environment.');
+        if (! app()->environment('local') && ! StagingEnvironment::active()) {
+            throw new RuntimeException('DemoStaffSeeder may only run in the local environment or on the staging test site.');
         }
 
         $day = Shift::query()->firstOrCreate(['name' => 'DEMO Day shift'], ['starts_at' => '07:00', 'ends_at' => '15:00', 'is_demo' => true]);
