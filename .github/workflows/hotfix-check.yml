@@ -87,7 +87,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Say which picture software is installed
-        run: php -r 'echo "imagick: ", extension_loaded("imagick") ? "yes" : "no", "; gd: ", extension_loaded("gd") ? "yes" : "no", PHP_EOL;'
+        run: |
+          php -m | grep -i -E "^(imagick|gd)$" || true
       - name: Install packages and build the front end
         run: |
           cp .env.example .env
