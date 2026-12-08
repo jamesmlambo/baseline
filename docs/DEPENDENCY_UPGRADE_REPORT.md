@@ -140,6 +140,14 @@ All 40 were reported by `composer audit` against the old lock file and none is r
 was reproduced against the application, and the advisories' own write-ups were read by title and package only.
 Treat "not reachable" as "no path found", not as proof.
 
+> **Corrected on 8 December 2026 after the third independent verification** (`CODE_REVIEW_VERIFICATION_3.md`, section 2.2;
+> answered in `CODE_REVIEW_RESPONSE_4.md`, section 9). Row 1 below overstated the case: the two public request classes
+> it cites use plain whole-number limits, and an inventory found no arbitrary-precision validation rule outside the
+> signed-in panels, so a path without sign-in is **not shown**. The Filament notifications advisory, listed further down
+> under "no path found", is **possibly reachable without sign-in**, because the notifications component is on the
+> panels' sign-in pages. The application's three own CSV files were checked for spreadsheet formula injection: all
+> three guard against it and all three now have a test. Neither advisory was reproduced. The upgrade is unaffected.
+
 ### Potentially exploitable in production
 
 | # | Package (old version) | Advisory | Who could use it | Why it applies here |

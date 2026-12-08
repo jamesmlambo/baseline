@@ -111,6 +111,24 @@ jobs:
           else
             "$RUNNER_TEMP/gitleaks/gitleaks" git . --redact=100 --no-banner --no-color --verbose
           fi
+      - name: Accepted exceptions have not grown or changed unseen
+        # R3-08: a longer static-analysis baseline, another ignored secret finding or different scanner rules must
+        # come with an edit to .github/accepted-exceptions.txt, so it is seen in review. Fewer exceptions also asks
+        # for the figure to be lowered, so it cannot creep back up later.
+        run: |
+          if [ ! -f .github/accepted-exceptions.txt ]; then
+            echo "This commit has no accepted-exceptions file (an older commit checked by a manual run): nothing to compare."
+            exit 0
+          fi
+          want() { sed -n "s/^$1=//p" .github/accepted-exceptions.txt; }
+          baseline=$(grep -c 'message:' phpstan-baseline.neon || true)
+          ignored=$(grep -vcE '^[[:space:]]*(#|$)' .gitleaksignore || true)
+          rules=$(sha256sum .gitleaks.toml | cut -d' ' -f1)
+          failed=0
+          [ "$baseline" = "$(want phpstan_baseline_entries)" ] || { echo "::error::Static-analysis baseline has $baseline entries; $(want phpstan_baseline_entries) are accepted."; failed=1; }
+          [ "$ignored" = "$(want gitleaks_ignored_findings)" ] || { echo "::error::$ignored secret-scan findings are ignored; $(want gitleaks_ignored_findings) are accepted."; failed=1; }
+          [ "$rules" = "$(want gitleaks_rules_sha256)" ] || { echo "::error::The secret scanner's rules file changed without the accepted checksum being updated."; failed=1; }
+          exit $failed
 
   dependencies:
     name: Security · dependency audit

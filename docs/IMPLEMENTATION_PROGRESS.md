@@ -1118,3 +1118,13 @@ Larastan (level 5, existing findings baselined), Pint check, Composer and npm au
 ## PHP packages updated, checks green on GitHub (8 Dec 2026)
 
 With the owner’s approval, `composer update` within the existing version limits (commit `bb2e640`): 0 advisories left of 40, and the dead lock-file address is gone. All 7 website jobs pass on GitHub’s Linux runner at `d0fa7c8`: 996 tests, with ImageMagick. Staging runs the updated branch and was checked by script; the admin panel screens were not, because no staging admin account has two-step sign-in set up. Later the same day, at the owner's request, the package update alone was released: `main` moved from `08e2cc1` to `8c45ef4` and production deployed it successfully. Nothing else from the review branch was merged. The PHPStan, Android Lint and Kotlin baselines are technical debt, not resolved findings. Detail: `docs/DEPENDENCY_UPGRADE_REPORT.md` and `docs/QUALITY_ASSURANCE.md`.
+
+## Third independent verification answered (8 Dec 2026)
+
+`docs/CODE_REVIEW_VERIFICATION_3.md` kept as received; answered in `docs/CODE_REVIEW_RESPONSE_4.md`. Production stays on `8c45ef4`; nothing merged into `main`.
+
+- Fixed in source: R3-01 (checks test the merge, release gate), R3-02 and R3-03 (photo storage read-back, pixel budget, allow-list check), R3-04 (one time limit and lock for a mail sync), R3-06 (staff sign-out and TV sleep clock, in the two app repositories), R3-07 (test isolation, D-03), R3-08 in part (accepted exceptions pinned).
+- `main` merged into the review branch; runtime packages identical on both.
+- Verified on GitHub's Linux runner with ImageMagick: all jobs and the release gate pass (1036 tests). The production commit run there fails two photo-data tests (finding N-1 in the response).
+- Verified on staging: two-step sign-in with a real authenticator code for the made-up administrator, 87 admin pages, staff panel, staff and TV APIs.
+- Still open: phones, TV, real IMAP, Cloud's ImageMagick, restore drill, branch protection, database history of one day.

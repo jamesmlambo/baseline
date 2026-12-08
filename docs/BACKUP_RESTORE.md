@@ -53,3 +53,27 @@ php artisan backup:restore-test
 8. Write the restore in the results log above.
 
 Expected time from a backup on hand: well under the 8-hour RTO; most of it is provisioning.
+
+## On Laravel Cloud, as found on 8 December 2026
+
+- The production database is on the Neon cluster named `baseline-staging`, in its own schema (`production`). Point-in-time recovery is on, with **one day** of history. Anything noticed later than that cannot be recovered this way. Longer history is a plan setting and may cost money: owner's decision (PEND).
+- The scheduler is on, and the backup name, disks and archive password are set on production. Whether the scheduled `backup:run` completes on the Cloud image (it needs `pg_dump`) has **not** been confirmed. Confirm from the 07:00 health email or by looking in the backup bucket.
+- No restore drill has been run on Cloud. A drill restores into a **separate** database, which is a new resource and needs approval first.
+
+## Rolling back a release
+
+A code rollback never restores data. Use it only for a demonstrated serious regression, with the owner's approval.
+
+**The release live now:** `8c45ef4` on `main` (PHP packages updated, 8 December 2026). **The one before:** `08e2cc1`.
+The release changed 35 files: `composer.lock` and the published Filament assets. It has **no migration**, so the database is the same shape before and after and nothing needs undoing there.
+
+1. Confirm what is live: `php vendor/bin/cloud deployment:list production --json -n` (the newest successful row should say `8c45ef4`).
+2. On a clean checkout of `main`: `git revert 8c45ef4` and push. The result has exactly the files of `08e2cc1`. Do not force-push or reset `main`.
+3. Cloud deploys the push by itself. Watch it: `php vendor/bin/cloud deploy:monitor -n`. The deploy command runs `migrate --force` (nothing to run) and the site set-up seeder (safe to repeat).
+4. Check: `/up` answers 200, sign in to `/admin`, open today's bookings and one invoice PDF, and look at the application log for errors.
+5. Anyone with a panel page open across the deployment must reload it (the page script and the server must match).
+6. Going back brings back the 40 published advisories (`DEPENDENCY_UPGRADE_REPORT.md`). Treat it as temporary and plan the forward fix.
+
+**If data is wrong,** that is a separate matter from the code. Restore the database to a point in time into a **new, separate** database (Neon point-in-time recovery, within its one day), compare, and copy across only what is needed. Never restore over production: that would discard every booking and payment made since.
+
+**Review branch releases** (`review/code-review-fixes`) add migrations. Before any such release, write its own rollback note here listing each migration and whether it can be reversed.

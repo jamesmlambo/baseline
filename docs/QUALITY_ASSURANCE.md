@@ -15,6 +15,27 @@ production. Pushing to the website's review branch redeploys the staging site, a
 
 ## 1. Where things stand
 
+> **Updated 8 December 2026 after the third independent verification** (`CODE_REVIEW_RESPONSE_4.md`). What changed
+> since this document was written:
+>
+> - **Workflows redesigned (R3-01).** A pull request is always checked as the merge it would produce. Code checks are
+>   skipped only on a push to a branch other than `main` or `release/*` when nothing but documents changed since the
+>   nearest earlier commit whose code checks all passed (found from GitHub's own check records). A last job, **Release
+>   gate**, always runs and fails on any failed, cancelled or unexplained skipped job. Any commit can be checked by a
+>   manual run with a `ref`; a manual run has its own queue slot. This replaces the "not run twice" rule in section 6.
+> - **Website jobs: 8** (the seven before, plus the release gate). On commit `276a99b`: all pass; tests 1036 passed,
+>   0 skipped, on Linux with ImageMagick.
+> - **The production commit `8c45ef4` checked on the same runner:** audit, style, static analysis and build pass; two
+>   photo-data tests fail (finding N-1 in the response); the secret scan shows the three known placeholders.
+> - **D-03 is fixed:** an empty backup address falls back to the sender address, and the workflow no longer supplies a
+>   placeholder on the branch.
+> - **Test isolation extended (section 5):** every database connection is checked when opened, and tests refuse saved
+>   settings, a non-testing environment and any real mail, message, push, payment, mailbox or AI setting.
+> - **Accepted exceptions pinned (R3-08):** `.github/accepted-exceptions.txt` holds the accepted number of
+>   static-analysis baseline entries (131), ignored secret-scan findings (3) and the checksum of the scanner's rules.
+>   The secret-scan job fails when the real figures differ. To accept a change, edit that file in the same commit.
+> - **Android:** explicit no-backup and no-transfer rules; the `DataExtractionRules` baseline entries are gone.
+
 | Repository | Result on GitHub Actions | What is not green |
 |---|---|---|
 | Staff app | All 5 jobs pass | Nothing |
@@ -202,6 +223,9 @@ without owner approval. D-01's update would also fix it.
 (`config/backup.php:245` only falls back when the variable is absent). Found when the build job failed.
 **Smallest correction:** delete that line from `.env.example` or comment it out. Not changed; the workflow
 supplies a placeholder address instead.
+
+**Fixed on 8 December 2026** (`818ae4e`): `config/backup.php` falls back to the sender address when the variable is
+empty as well as when it is absent. Test: `TestIsolationTest`.
 
 ### D-04. Low. Genuine. Old AndroidX Fragment library on the staff app's classpath
 
