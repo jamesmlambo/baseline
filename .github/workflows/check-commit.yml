@@ -1,0 +1,23 @@
+# Checks one named commit (for example the commit live in production) with the same checks as "Quality checks".
+#
+# It is a separate workflow on purpose (R4-01). GitHub attaches a run's results to the branch the run was started
+# from, not to the commit that was checked out, so a check of some other commit must never carry the names a
+# release depends on. Results here appear as "Named commit / ..." and are not release checks for any branch.
+name: Check a named commit (not a release check)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full commit id, tag or branch to check
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  named:
+    name: Named commit
+    uses: ./.github/workflows/quality.yml
+    with:
+      ref: ${{ inputs.ref }}

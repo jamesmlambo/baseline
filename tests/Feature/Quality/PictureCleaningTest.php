@@ -462,7 +462,8 @@ it('VERIFY-3 R3-03 treats everything besides the picture as carried data: commen
     expect($verdict($jpeg, 'image/jpeg'))->toBe($clean)
         ->and($verdict($png, 'image/png'))->toBe($clean)
         ->and($verdict($webp, 'image/webp'))->toBe($clean)
-        ->and($verdict($gif, 'image/gif'))->toBe($clean);
+        // VERIFY-4 R4-03: a GIF that passes also says how many frames it has.
+        ->and($verdict($gif, 'image/gif'))->toBe($clean + ['frames' => 1]);
 
     // JPEG: a comment, an application block of an unknown kind, bytes after the end, and a file cut short.
     expect(PictureInspector::inspect(jpegCarrying([[0xFE, 'Taken at 12 Hidden Street']]), 'image/jpeg')['metadata'])->toBeTrue()

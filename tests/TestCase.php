@@ -76,6 +76,18 @@ abstract class TestCase extends BaseTestCase
      */
     public static function refuseUnsafeDatabase(array $connection): void
     {
+        // R4-08: separate read and write servers each override the settings above them, so each is checked as the
+        // connection it would really open.
+        foreach (['read', 'write'] as $side) {
+            if (is_array($connection[$side] ?? null)) {
+                $overrides = array_is_list($connection[$side]) ? $connection[$side] : [$connection[$side]];
+
+                foreach ($overrides as $override) {
+                    self::refuseUnsafeDatabase(array_merge(array_diff_key($connection, ['read' => true, 'write' => true]), (array) $override));
+                }
+            }
+        }
+
         $driver = (string) ($connection['driver'] ?? '');
         $database = (string) ($connection['database'] ?? '');
         $host = $connection['host'] ?? '';

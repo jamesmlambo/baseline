@@ -30,7 +30,7 @@ final class CleaningFilesystem extends Filesystem
         }
 
         return $this->addCleaned(
-            fn (string $working): bool => copy($file, $working),
+            fn (string $working): bool => PictureCleaner::copyWithLimit($file, $working),
             $media,
             $targetFileName ?: pathinfo($file, PATHINFO_BASENAME),
         );
@@ -42,21 +42,12 @@ final class CleaningFilesystem extends Filesystem
             return parent::addRemote($file, $media, $targetFileName);
         }
 
-        return $this->addCleaned(function (string $working) use ($file): bool {
-            $from = Storage::disk($file->getDisk())->readStream($file->getKey());
-            $to = fopen($working, 'wb');
-
-            if (! is_resource($from) || ! is_resource($to)) {
-                return false;
-            }
-
-            try {
-                return stream_copy_to_stream($from, $to) !== false;
-            } finally {
-                fclose($from);
-                fclose($to);
-            }
-        }, $media, $targetFileName ?: $file->getFilename());
+        // The same bounded copy as every other upload: the stream is closed there whatever happens.
+        return $this->addCleaned(
+            fn (string $working): bool => PictureCleaner::copyWithLimit(Storage::disk($file->getDisk())->readStream($file->getKey()), $working),
+            $media,
+            $targetFileName ?: $file->getFilename(),
+        );
     }
 
     /**
@@ -67,7 +58,7 @@ final class CleaningFilesystem extends Filesystem
         $working = (string) tempnam(sys_get_temp_dir(), 'picture_');
 
         try {
-            if (! $fetch($working)) {
+            if ($working === '' || ! $fetch($working)) {
                 throw new RuntimeException('The uploaded picture could not be read for cleaning.');
             }
 
@@ -89,7 +80,7 @@ final class CleaningFilesystem extends Filesystem
 
             // Nothing was stored, or storing failed part-way: no part-written file and no record pointing at it
             // is left behind.
-            rescue(fn () => Storage::disk((string) $media->disk)->delete($this->getMediaDirectory($media).$storedName), report: false);
+            PictureCleaner::removeStored((string) $media->disk, $this->getMediaDirectory($media).$storedName);
 
             if ($media->exists) {
                 rescue(fn () => $media->forceDelete());

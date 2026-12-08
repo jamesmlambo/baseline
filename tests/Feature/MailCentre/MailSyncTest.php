@@ -211,7 +211,9 @@ it('MAIL-01 finds folders by their usual names on servers without special-use fl
 });
 
 it('MAIL-01 stops reading a folder after its time limit and carries on from there on the next check', function (): void {
-    config(['mail_centre.folder_seconds' => 0]);
+    // VERIFY-4 R4-04: the time is checked before every email, the first included, so the limit is reached by a
+    // slow server (one answer takes the folder's whole 40 seconds) and no longer by setting the limit to nothing.
+    FakeMailServer::onEachFetch(fn () => test()->travel(40)->seconds());
     $mailbox = testMailbox();
     FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
     FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
@@ -459,6 +461,8 @@ it('VERIFY-3 R3-04 counts asking again for held emails against the folder time l
     $before = count(FakeMailServer::log($mailbox->address));
     // A slow server: every answer takes 25 of the folder's 40 seconds.
     FakeMailServer::onEachFetch(fn () => test()->travel(25)->seconds());
+    // VERIFY-4 R4-04: held emails and new mail take turns at going first; this run it is the held emails' turn.
+    Cache::put('mail-centre:held-first:'.$inbox->id, true, now()->addDay());
 
     $run = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
 
@@ -474,8 +478,12 @@ it('VERIFY-3 R3-04 counts asking again for held emails against the folder time l
 it('VERIFY-3 R3-04 keeps the folder locked for as long as a slow step can take, so a second run cannot start meanwhile', function (): void {
     [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 1);
     $taken = [];
-    // Each answer takes the longest a mail server connection waits. The old lock (time limit plus 20 seconds)
-    // would have run out during the second one.
+    // The listing takes one long wait and the email after it two. The old lock (time limit plus 20 seconds)
+    // would have run out during the second step. VERIFY-4 R4-04: no third step is begun, the time being up.
+    FakeMailServer::onEachListing(function () use (&$taken, $inbox): void {
+        test()->travel(MailboxSync::SERVER_ANSWER_SECONDS)->seconds();
+        $taken[] = Cache::lock('mail-centre:sync-folder:'.$inbox->id, 10)->get();
+    });
     FakeMailServer::onEachFetch(function () use (&$taken, $inbox): void {
         test()->travel(MailboxSync::SERVER_ANSWER_SECONDS * 2)->seconds();
         $other = Cache::lock('mail-centre:sync-folder:'.$inbox->id, 10);
@@ -513,4 +521,80 @@ it('VERIFY-3 R3-04 writes nothing once its lock may have run out, and reads that
     expect($next->new_messages)->toBe(2)
         ->and(MailMessage::query()->count())->toBe($messages + 2)
         ->and($mailbox->heldMessages()->waiting()->count())->toBe(0);
+});
+
+it('VERIFY-4 R4-04 asks the server for nothing more once listing the folder has used up its time', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 2);
+    $lastUid = $inbox->fresh()->last_uid;
+    $before = count(FakeMailServer::log($mailbox->address));
+    Log::spy();
+    // The listing alone takes the folder's whole 40 seconds.
+    FakeMailServer::onEachListing(fn () => test()->travel(41)->seconds());
+
+    $run = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    $fetched = collect(array_slice(FakeMailServer::log($mailbox->address), $before))->where('action', 'fetch');
+
+    expect($fetched)->toBeEmpty()
+        ->and($run->status)->toBe('ok')
+        ->and($run->new_messages)->toBe(0)
+        ->and($inbox->fresh()->last_uid)->toBe($lastUid);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'no time left'))->once();
+});
+
+it('VERIFY-4 R4-04 lets held emails and new mail take turns at going first, so a slow server starves neither', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 2);
+    // One answer takes the whole 40 seconds: only whoever goes first is served in a run.
+    FakeMailServer::onEachFetch(fn () => test()->travel(40)->seconds());
+    $firstServed = [];
+
+    foreach (range(1, 2) as $run) {
+        $before = count(FakeMailServer::log($mailbox->address));
+        app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+        $fetched = collect(array_slice(FakeMailServer::log($mailbox->address), $before))->where('action', 'fetch')->pluck('uid')->all();
+        $firstServed[] = MailHeldMessage::query()->where('uid', $fetched[0] ?? 0)->exists() ? 'held' : 'new';
+
+        expect($fetched)->toHaveCount(1);
+    }
+
+    sort($firstServed);
+
+    expect($firstServed)->toBe(['held', 'new']);
+});
+
+it('VERIFY-4 R4-04 a run that lost the folder to another run while the server answered writes nothing', function (): void {
+    [$mailbox, $inbox] = mailboxWithHeldAndNewMail(held: 1);
+    $lastUid = $inbox->fresh()->last_uid;
+    $messages = MailMessage::query()->count();
+    // While this run waits for an answer, its lock is gone and a second run holds the folder. No time passes on
+    // the clock, so only the check of who holds the lock can stop it.
+    FakeMailServer::onEachFetch(function () use ($inbox): void {
+        Cache::lock('mail-centre:sync-folder:'.$inbox->id)->forceRelease();
+        Cache::lock('mail-centre:sync-folder:'.$inbox->id, 600)->get();
+    });
+
+    $run = app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($run->new_messages)->toBe(0)
+        ->and(MailMessage::query()->count())->toBe($messages)
+        ->and($inbox->fresh()->last_uid)->toBe($lastUid)
+        ->and($mailbox->heldMessages()->waiting()->sole()->attempts)->toBe(0)
+        // The second run's lock is left alone.
+        ->and(Cache::lock('mail-centre:sync-folder:'.$inbox->id, 10)->get())->toBeFalse();
+});
+
+it('VERIFY-4 R4-04 never moves a folder backwards past the place another run has already reached', function (): void {
+    $mailbox = testMailbox();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('enquiry'));
+    app(MailboxSync::class)->run($mailbox);
+    $inbox = $mailbox->folders()->where('path', 'INBOX')->sole();
+    FakeMailServer::deliver($mailbox->address, 'INBOX', eml('guest-reply'));
+    $ahead = $inbox->last_uid + 50;
+    // Between this run's listing and its write, the folder's place in the database has moved further on.
+    FakeMailServer::onEachFetch(fn () => DB::table('mail_folders')->where('id', $inbox->id)->update(['last_uid' => $ahead]));
+
+    app(MailboxSync::class)->run($mailbox->fresh(), only: MailFolderRole::Inbox);
+
+    expect($inbox->fresh()->last_uid)->toBe($ahead)
+        ->and(MailMessage::query()->count())->toBe(2);
 });

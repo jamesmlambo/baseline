@@ -7,6 +7,7 @@ namespace App\Support;
 use App\Listeners\PictureRefused;
 use Illuminate\Http\File;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Imagick;
 use Spatie\Image\Enums\ImageDriver;
@@ -52,14 +53,23 @@ final class PictureCleaner
         if ($mime === 'image/gif') {
             $pixels = self::pixels($path);
 
-            if ($pixels <= 0 || $pixels > self::ceiling()) {
+            // R4-03: a GIF is never made smaller here, so it must already be inside the size other pictures are
+            // brought down to.
+            if ($pixels <= 0 || self::overBudget($pixels)) {
                 throw new PictureRefused(self::refusal($pixels) ?? 'This picture is too large. Please send a smaller one.');
             }
 
             // Only accepted as a private chat attachment. It is not re-encoded, so every block in it is read and
             // one carrying anything besides the picture is refused.
-            if (PictureInspector::inspect($path, $mime)['metadata']) {
+            $found = PictureInspector::inspect($path, $mime);
+
+            if ($found['metadata']) {
                 throw new PictureRefused('This picture carries hidden details that cannot be removed. Please send it as a JPEG or PNG.');
+            }
+
+            // All its frames together stay under the largest picture the site will open at all.
+            if ($pixels * max(1, $found['frames'] ?? 1) > self::ceiling()) {
+                throw new PictureRefused('This moving picture is too long or too large. Please send a shorter or smaller one.');
             }
 
             return;
@@ -114,24 +124,28 @@ final class PictureCleaner
     public static function storeCleaned(UploadedFile $file, string $disk, string $directory): string
     {
         $working = (string) tempnam(sys_get_temp_dir(), 'picture_');
+        $target = trim($directory, '/').'/'.$file->hashName();
 
         try {
             // Copied as a stream with a limit, so the upload is never held in memory whole.
-            if (! self::copyWithLimit((string) $file->getRealPath(), $working)) {
+            if ($working === '' || ! self::copyWithLimit((string) $file->getRealPath(), $working)) {
                 throw new PictureRefused('This picture could not be processed. Please try again or use another picture.');
             }
 
             self::clean($working, (string) $file->getMimeType());
 
-            $stored = Storage::disk($disk)->putFileAs($directory, new File($working), $file->hashName());
+            $stored = Storage::disk($disk)->putFileAs($directory, new File($working), basename($target));
 
+            // A write that answered false may still have left part of the file where it was going.
             if (! is_string($stored)) {
+                self::removeStored($disk, $target);
+
                 throw new PictureRefused('This picture could not be saved. Please try again.');
             }
 
             // What is in storage must be the cleaned copy, byte for byte.
             if (! self::storedMatches($disk, $stored, $working)) {
-                rescue(fn () => Storage::disk($disk)->delete($stored));
+                self::removeStored($disk, $stored);
 
                 throw new PictureRefused('This picture could not be saved. Please try again.');
             }
@@ -253,23 +267,57 @@ final class PictureCleaner
     /** The most bytes of an upload that are copied for cleaning; pictures are limited to less where they are chosen. */
     private const MAX_UPLOAD_BYTES = 40 * 1024 * 1024;
 
-    private static function copyWithLimit(string $from, string $to): bool
+    /**
+     * R4-02: the one way an upload is copied for cleaning, wherever it comes from: as a stream, never more than the
+     * limit, and with both ends closed whatever happens. False when it could not be read, is empty or is over the limit.
+     *
+     * @param  string|resource  $from  a local path, or an open stream (closed here)
+     */
+    public static function copyWithLimit(mixed $from, string $to, ?int $limit = null): bool
     {
-        $source = $from !== '' ? @fopen($from, 'rb') : false;
-        $target = @fopen($to, 'wb');
+        $limit ??= self::MAX_UPLOAD_BYTES;
+        $source = is_resource($from) ? $from : (is_string($from) && $from !== '' ? @fopen($from, 'rb') : false);
+        $target = $to !== '' ? @fopen($to, 'wb') : false;
 
         try {
             if (! is_resource($source) || ! is_resource($target)) {
                 return false;
             }
 
-            $copied = stream_copy_to_stream($source, $target, self::MAX_UPLOAD_BYTES + 1);
+            $copied = stream_copy_to_stream($source, $target, $limit + 1);
 
-            return $copied !== false && $copied > 0 && $copied <= self::MAX_UPLOAD_BYTES;
+            return $copied !== false && $copied > 0 && $copied <= $limit;
         } finally {
             is_resource($source) && fclose($source);
             is_resource($target) && fclose($target);
         }
+    }
+
+    /**
+     * R4-02: removes a stored file and says whether it is really gone. A file that could not be removed is written
+     * to the log (never its name or contents), so it can be found and cleared by hand.
+     */
+    public static function removeStored(string $disk, string $path): bool
+    {
+        $gone = rescue(function () use ($disk, $path): bool {
+            $storage = Storage::disk($disk);
+
+            foreach ([1, 2] as $attempt) {
+                $storage->delete($path);
+
+                if (! $storage->exists($path)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }, false, report: false);
+
+        if (! $gone) {
+            Log::error('A picture that was refused could not be removed from storage; it needs removing by hand.', ['disk' => $disk]);
+        }
+
+        return $gone;
     }
 
     /**

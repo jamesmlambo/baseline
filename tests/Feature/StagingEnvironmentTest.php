@@ -22,8 +22,36 @@ use PragmaRX\Google2FA\Google2FA;
 
 function onStaging(): void
 {
-    config(['operations.staging.enabled' => true, 'operations.staging.access_password' => 'open-sesame', 'operations.staging.account_password' => 'staging-accounts']);
+    config(['operations.staging.enabled' => true, 'operations.staging.access_password' => 'open-sesame', 'operations.staging.account_password' => 'staging-accounts', 'operations.staging.database' => config('database.connections.pgsql.database')]);
 }
+
+it('VERIFY-4 R4-07 seeds nothing unless the connected database is the one named for staging and every outside service is a stand-in', function (array $settings, string $message): void {
+    onStaging();
+    config($settings);
+    $before = User::query()->count();
+
+    expect(fn () => $this->seed(StagingSeeder::class))->toThrow(RuntimeException::class, $message)
+        ->and(User::query()->count())->toBe($before);
+})->with([
+    'no staging database named' => [['operations.staging.database' => null], 'STAGING_DATABASE'],
+    'another database named' => [['operations.staging.database' => 'staging'], 'not the one named for staging'],
+    'a real payment gateway' => [['payments.gateway' => 'payfast'], 'payments.gateway'],
+    'real text messages' => [['messaging.sms' => 'clickatell'], 'messaging.sms'],
+    'real email' => [['mail.default' => 'smtp'], 'mail.default'],
+    'real mailbox servers' => [['mail_centre.fake_servers' => false], 'mail_centre.fake_servers'],
+]);
+
+it('VERIFY-4 R4-07 takes a database for the staging one only when the server reports the very name set for staging, and never a live-looking one', function (string $connected, string $expected, bool $staging): void {
+    expect(StagingSeeder::isTheStagingDatabase($connected, $expected))->toBe($staging);
+})->with([
+    'the staging database' => ['staging', 'staging', true],
+    'the live database while staging is the one named' => ['production', 'staging', false],
+    'the live database named for staging by mistake' => ['production', 'production', false],
+    'a copy of the live database' => ['Production_copy', 'Production_copy', false],
+    'a database called live' => ['lodge_live', 'lodge_live', false],
+    'the same name in other letters' => ['Staging', 'staging', false],
+    'no name set' => ['staging', '', false],
+]);
 
 it('STG-01 changes nothing on the live site, even one whose APP_ENV says staging', function (): void {
     app()['env'] = 'staging';

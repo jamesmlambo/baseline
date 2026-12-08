@@ -1,6 +1,8 @@
-# The exceptions the automated checks currently accept. The "secret scan" job fails when the real figures differ,
-# so growing an exception list, or changing the secret scanner's rules, always shows up as an edit to this file
-# that a reviewer has to see and agree to. Lower a figure here whenever an exception is removed.
+# The exceptions the automated checks currently accept, pinned by their contents. The "secret scan" job fails when
+# the real files differ, so adding an exception, swapping one for another, or changing the secret scanner's rules
+# always shows up as an edit to this file that a reviewer has to see and agree to.
 phpstan_baseline_entries=131
+phpstan_baseline_sha256=079ba44573b09bad6a73df5f37737ae3ccad074e93a855ae62cf937b94b054dc
 gitleaks_ignored_findings=3
+gitleaks_ignore_sha256=21cf4d8f01cef880f70c056fbff6dcada1b2dea9c5fdea1fc7ac896afddcbaf5
 gitleaks_rules_sha256=1e4f4f649416c55a420453b826f716a7edf62f5474a364c484891cd302c86a70

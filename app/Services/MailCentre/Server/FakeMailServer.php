@@ -27,7 +27,16 @@ final class FakeMailServer implements MailServer
     /** @var (\Closure(string, int): void)|null called on every fetch, so a test can make the server slow */
     private static ?\Closure $onFetch = null;
 
+    /** @var (\Closure(string): void)|null called on every listing of a folder */
+    private static ?\Closure $onListing = null;
+
     private bool $connected = false;
+
+    /** Runs before a folder's new emails are listed: a test uses it to let time pass, like a slow server. */
+    public static function onEachListing(?\Closure $callback): void
+    {
+        self::$onListing = $callback;
+    }
 
     /** Runs before each fetch is answered (path and UID): a test uses it to let time pass, like a slow server. */
     public static function onEachFetch(?\Closure $callback): void
@@ -53,6 +62,7 @@ final class FakeMailServer implements MailServer
         self::$store = [];
         self::$unavailable = [];
         self::$onFetch = null;
+        self::$onListing = null;
     }
 
     /**
@@ -201,6 +211,10 @@ final class FakeMailServer implements MailServer
 
     public function uidsAfter(string $path, int $uid): array
     {
+        if (self::$onListing !== null) {
+            (self::$onListing)($path);
+        }
+
         return array_values(array_filter(array_keys($this->folder($path)['messages']), fn (int $found): bool => $found > $uid));
     }
 

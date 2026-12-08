@@ -21,6 +21,7 @@ use App\Services\MailCentre\MessageStore;
 use App\Support\StayDates;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 
@@ -52,6 +53,8 @@ class StagingSeeder extends Seeder
             throw new RuntimeException('StagingSeeder may only run on the staging (test) site.');
         }
 
+        $this->refuseAnythingButStaging();
+
         $this->call(RoleSeeder::class);
         $administrator = $this->accounts();
 
@@ -74,6 +77,46 @@ class StagingSeeder extends Seeder
 
         $this->bookings($administrator);
         $this->simulatedMail();
+    }
+
+    /**
+     * R4-07: the staging switch alone is a setting, and a setting can be wrong. Before anything is written, the
+     * database really connected to must be the one named for staging, must not look like the live one, and every
+     * outside service must be on its stand-in. Anything else stops the seeder with nothing changed.
+     */
+    public static function isTheStagingDatabase(string $connected, string $expected): bool
+    {
+        $name = strtolower($connected);
+
+        return $expected !== '' && $connected === $expected && ! str_contains($name, 'prod') && ! str_contains($name, 'live');
+    }
+
+    private function refuseAnythingButStaging(): void
+    {
+        $expected = (string) config('operations.staging.database');
+        $connected = (string) (DB::selectOne('select current_database() as name')->name ?? '');
+
+        if ($expected === '') {
+            throw new RuntimeException('Set STAGING_DATABASE to the name of the staging database before seeding it.');
+        }
+
+        if (! self::isTheStagingDatabase($connected, $expected) || DB::connection()->getDatabaseName() !== $expected) {
+            throw new RuntimeException('StagingSeeder refuses to run: the connected database is not the one named for staging.');
+        }
+
+        $standIns = [
+            'payments.gateway' => ['fake'],
+            'messaging.sms' => ['log', 'fake'],
+            'messaging.whatsapp' => ['log', 'fake'],
+            'mail.default' => ['log', 'array'],
+            'mail_centre.fake_servers' => [true],
+        ];
+
+        foreach ($standIns as $key => $allowed) {
+            if (! in_array(config($key), $allowed, true)) {
+                throw new RuntimeException("StagingSeeder refuses to run: [{$key}] is not set to a stand-in.");
+            }
+        }
     }
 
     /**

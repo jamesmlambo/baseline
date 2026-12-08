@@ -89,6 +89,9 @@ final class ImapMailServer implements MailServer
             ->map(fn (mixed $found): int => (int) $found)->filter(fn (int $found): bool => $found > $uid)->sort()->values()->all());
     }
 
+    /** How much of an oversized email's headers is kept for the notice shown to staff. */
+    private const NOTICE_HEADER_BYTES = 65_536;
+
     public function fetch(string $path, int $uid): ?RemoteMessage
     {
         return $this->guard(function () use ($path, $uid): ?RemoteMessage {
@@ -106,7 +109,9 @@ final class ImapMailServer implements MailServer
                     ? ''
                     : (string) $this->folder($path)->messages()->leaveUnread()->withHeaders()->find($uid)?->head();
 
-                return RemoteMessage::tooLarge($uid, $head, $light->size(), array_values($light->flags()));
+                // R4-04: only the start of the headers is kept for the notice. The mail library reads them whole
+                // from the server first; mail servers limit their size, this site cannot.
+                return RemoteMessage::tooLarge($uid, substr($head, 0, self::NOTICE_HEADER_BYTES), $light->size(), array_values($light->flags()));
             }
 
             $message = $this->folder($path)->messages()->leaveUnread()->withHeaders()->withBody()->withFlags()->find($uid);

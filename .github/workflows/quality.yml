@@ -11,91 +11,75 @@ on:
   # branch on its own, so a green result is about the code that would actually land.
   pull_request:
   workflow_dispatch:
+  # Only for .github/workflows/check-commit.yml, which checks a named commit (for example the one live in
+  # production). Its results are reported under that workflow's name, never as this branch's release gate.
+  workflow_call:
     inputs:
       ref:
-        description: Commit, tag or branch to check instead of this branch (for example the commit live in production)
-        required: false
-        default: ''
+        description: Commit, tag or branch to check
+        required: true
+        type: string
 
 permissions:
   contents: read
-  # Read-only: used to find the last commit whose code checks really passed.
-  checks: read
 
 # A newer push to the same branch cancels the run still in progress for the older one.
 # A manual run for a named commit has its own place in the queue, so it and a push to the branch never cancel each other.
 concurrency:
-  group: quality-${{ github.event_name }}-${{ github.ref }}-${{ inputs.ref }}
+  group: quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 env:
   PHP_VERSION: '8.5'
   NODE_VERSION: '24'
   PHP_EXTENSIONS: bcmath, exif, gd, gmp, imagick, intl, pdo_pgsql, pgsql, sodium, zip
-  # Empty except on a manual run that names another commit to check.
-  CHECK_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
-  # Only for a manual run on an older commit, whose .env.example leaves this empty and cannot start without it.
-  BACKUP_NOTIFY_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.ref && 'qa@example.test' || '' }}
+  # Empty except when the named-commit workflow calls this one.
+  CHECK_REF: ${{ inputs.ref || '' }}
+  # Only for a named older commit, whose .env.example leaves this empty and cannot start without it.
+  BACKUP_NOTIFY_EMAIL: ${{ inputs.ref && 'qa@example.test' || '' }}
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
-  # Decides whether the code checks may be skipped. They may be skipped only on an ordinary push to a working
-  # branch, and only when every file changed since the last commit whose code checks all passed is a document.
-  # They always run on main, on release branches, on pull requests, on manual runs and on a new branch.
-  changes:
-    name: What changed
+  # R4-01: settles, once, exactly which commit this run checks. Every other job checks out that commit by its full
+  # id and nothing else. On a push or a pull request it must be the commit GitHub reports the results against.
+  commit:
+    name: Commit checked
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      sha: ${{ steps.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
-      - id: diff
-        name: Decide whether the code checks are needed
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - id: resolve
+        name: Record the commit checked and the commit the results are reported against
         run: |
-          code=true
-          reason="always on this kind of run"
-          case "$GITHUB_REF" in refs/heads/main|refs/heads/release/*) release=true ;; *) release=false ;; esac
-
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$release" = "false" ]; then
-            reason="no earlier commit on this branch has passed every code check"
-            # Walk back through this branch for the nearest commit on which all four code checks succeeded.
-            for sha in $(git rev-list --first-parent --max-count=30 --skip=1 "$GITHUB_SHA"); do
-              passed=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
-                | jq '[.check_runs[] | select(.conclusion == "success") | .name] | unique
-                      | map(select(startswith("Formatting") or startswith("Static analysis") or startswith("Tests") or startswith("Build"))) | length' \
-                || echo 0)
-              if [ "$passed" = "4" ]; then
-                # Documents only: text, Markdown and PDF files under docs/, and Markdown files at the top level.
-                if git diff --name-only "$sha" "$GITHUB_SHA" | grep -qvE '^(docs/.*\.(md|txt|pdf)|[^/]*\.md)$'; then
-                  reason="code changed since $sha, the last commit that passed every code check"
-                else
-                  code=false
-                  reason="only documents changed since $sha, which passed every code check"
-                fi
-                break
-              fi
-            done
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "Commit checked:           $sha"
+            echo "Results reported against: $GITHUB_SHA ($GITHUB_EVENT_NAME, $GITHUB_REF)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$CHECK_REF" ] && [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::This run checked $sha but its results are reported against $GITHUB_SHA."
+            exit 1
           fi
-
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Code checks needed: $code ($reason)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$CHECK_REF" ]; then
+            echo "This is a check of a named commit. It says nothing about the branch it was started from." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
   secrets:
     name: Security · secret scan
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Gitleaks (checksum verified)
@@ -111,33 +95,39 @@ jobs:
           else
             "$RUNNER_TEMP/gitleaks/gitleaks" git . --redact=100 --no-banner --no-color --verbose
           fi
-      - name: Accepted exceptions have not grown or changed unseen
-        # R3-08: a longer static-analysis baseline, another ignored secret finding or different scanner rules must
-        # come with an edit to .github/accepted-exceptions.txt, so it is seen in review. Fewer exceptions also asks
-        # for the figure to be lowered, so it cannot creep back up later.
+      - name: Accepted exceptions have not changed unseen
+        # R3-08, R4-08: the static-analysis baseline, the list of ignored secret findings and the scanner's rules are
+        # pinned by their contents (SHA-256), so swapping one accepted entry for another shows as well as adding one.
+        # Any change must come with an edit to .github/accepted-exceptions.txt, where a reviewer sees it.
         run: |
           if [ ! -f .github/accepted-exceptions.txt ]; then
-            echo "This commit has no accepted-exceptions file (an older commit checked by a manual run): nothing to compare."
-            exit 0
+            if [ -n "$CHECK_REF" ]; then
+              echo "The named commit has no accepted-exceptions file (it is older than the check): nothing to compare."
+              exit 0
+            fi
+            echo "::error::.github/accepted-exceptions.txt is missing."
+            exit 1
           fi
           want() { sed -n "s/^$1=//p" .github/accepted-exceptions.txt; }
-          baseline=$(grep -c 'message:' phpstan-baseline.neon || true)
-          ignored=$(grep -vcE '^[[:space:]]*(#|$)' .gitleaksignore || true)
-          rules=$(sha256sum .gitleaks.toml | cut -d' ' -f1)
+          sum() { sha256sum "$1" | cut -d' ' -f1; }
           failed=0
-          [ "$baseline" = "$(want phpstan_baseline_entries)" ] || { echo "::error::Static-analysis baseline has $baseline entries; $(want phpstan_baseline_entries) are accepted."; failed=1; }
-          [ "$ignored" = "$(want gitleaks_ignored_findings)" ] || { echo "::error::$ignored secret-scan findings are ignored; $(want gitleaks_ignored_findings) are accepted."; failed=1; }
-          [ "$rules" = "$(want gitleaks_rules_sha256)" ] || { echo "::error::The secret scanner's rules file changed without the accepted checksum being updated."; failed=1; }
+          check() { if [ "$2" != "$(want "$1")" ]; then echo "::error::$3"; failed=1; fi; }
+          check phpstan_baseline_entries "$(grep -c 'message:' phpstan-baseline.neon || true)" "The number of static-analysis baseline entries differs from the accepted number."
+          check phpstan_baseline_sha256 "$(sum phpstan-baseline.neon)" "The static-analysis baseline changed without the accepted checksum being updated."
+          check gitleaks_ignored_findings "$(grep -vcE '^[[:space:]]*(#|$)' .gitleaksignore || true)" "The number of ignored secret-scan findings differs from the accepted number."
+          check gitleaks_ignore_sha256 "$(sum .gitleaksignore)" "The list of ignored secret-scan findings changed without the accepted checksum being updated."
+          check gitleaks_rules_sha256 "$(sum .gitleaks.toml)" "The secret scanner's rules changed without the accepted checksum being updated."
           exit $failed
 
   dependencies:
     name: Security · dependency audit
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -156,14 +146,13 @@ jobs:
 
   formatting:
     name: Formatting · Pint
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -186,14 +175,13 @@ jobs:
 
   static-analysis:
     name: Static analysis · Larastan
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -229,8 +217,7 @@ jobs:
 
   tests:
     name: Tests · Pest on PostgreSQL
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -265,7 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -301,14 +288,13 @@ jobs:
 
   build:
     name: Build · production packages and assets
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: commit
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.CHECK_REF }}
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -344,19 +330,19 @@ jobs:
           php artisan route:cache
           php artisan view:cache
 
-  # The one result to require before a merge. It fails when any check failed or was cancelled, and when a check
-  # was skipped without the documents-only reason above: a skipped check is never counted as a pass.
+  # The one result to require before a merge. It fails when any check failed, was cancelled or did not run:
+  # nothing is ever skipped, so a skipped check is never counted as a pass.
   gate:
     name: Release gate
     if: always()
-    needs: [changes, secrets, dependencies, formatting, static-analysis, tests, build]
+    needs: [commit, secrets, dependencies, formatting, static-analysis, tests, build]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Every required check ran and passed
+      - name: Every required check ran and passed, on one commit
         env:
-          CODE: ${{ needs.changes.outputs.code }}
-          CHANGES: ${{ needs.changes.result }}
+          CHECKED: ${{ needs.commit.outputs.sha }}
+          COMMIT: ${{ needs.commit.result }}
           SECRETS: ${{ needs.secrets.result }}
           DEPENDENCIES: ${{ needs.dependencies.result }}
           FORMATTING: ${{ needs.formatting.result }}
@@ -366,15 +352,16 @@ jobs:
         run: |
           failed=0
           must_pass() { if [ "$2" != "success" ]; then echo "::error::$1 did not pass ($2)"; failed=1; fi; }
-          must_pass "What changed" "$CHANGES"
+          must_pass "Commit checked" "$COMMIT"
           must_pass "Secret scan" "$SECRETS"
           must_pass "Dependency audit" "$DEPENDENCIES"
-          for check in "Formatting:$FORMATTING" "Static analysis:$STATIC_ANALYSIS" "Tests:$TESTS" "Build:$BUILD"; do
-            name=${check%%:*}; result=${check#*:}
-            if [ "$result" = "skipped" ] && [ "$CODE" = "false" ]; then
-              echo "$name: not run again, only documents changed since a commit on which it passed"
-            else
-              must_pass "$name" "$result"
-            fi
-          done
+          must_pass "Formatting" "$FORMATTING"
+          must_pass "Static analysis" "$STATIC_ANALYSIS"
+          must_pass "Tests" "$TESTS"
+          must_pass "Build" "$BUILD"
+          echo "Commit checked: ${CHECKED:-unknown}; results reported against: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$CHECK_REF" ] && [ "$CHECKED" != "$GITHUB_SHA" ]; then
+            echo "::error::The checks ran on a different commit from the one they are reported against."
+            failed=1
+          fi
           exit $failed

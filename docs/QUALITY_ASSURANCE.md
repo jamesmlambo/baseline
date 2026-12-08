@@ -15,6 +15,29 @@ production. Pushing to the website's review branch redeploys the staging site, a
 
 ## 1. Where things stand
 
+> **Updated 8 December 2026 after the fourth independent verification** (`CODE_REVIEW_RESPONSE_5.md`). This comes
+> before, and where it differs replaces, the earlier update below and sections 5, 6 and 9:
+>
+> - **Nothing is skipped any more (R4-01).** The rule that skipped code checks for document-only pushes is removed
+>   from all three repositories: it could count an earlier green run that had not checked that commit. Every push
+>   and every pull request runs every job.
+> - **A run can only speak for the commit it checked out (R4-01).** On the website a first job, **Commit checked**,
+>   reads the commit really checked out, prints it beside the one GitHub reports for the run, and fails if they
+>   differ. Every other job checks out that exact commit. The **Release gate** needs every job to have succeeded,
+>   none skipped. The Android workflows make the same comparison in their security job.
+> - **Checking an older commit is a separate workflow** (`.github/workflows/check-commit.yml`, "Check a named
+>   commit (not a release check)"), started by hand with a `ref`. Its jobs appear under the name "Named commit",
+>   so they cannot be mistaken for, or required as, the release check. The main workflow no longer takes a `ref`.
+> - **Accepted exceptions are pinned by content (R4-08).** `.github/accepted-exceptions.txt` now holds the
+>   checksum of the static-analysis baseline, of the secret-scan ignore file and of the scanner's rules, beside the
+>   counts. Replacing one entry with another, same count, fails. A missing file fails, except when a named older
+>   commit is being checked. Both Android apps have the same file for their lint baseline, the list of switched-off
+>   lint rules and the scanner's rules.
+> - **Test isolation (R4-08):** separate read and write database servers in a connection's settings are each
+>   checked as the connection they would open.
+> - **Still not done:** branch protection is not switched on, so the release gate is not yet *required* by GitHub
+>   (owner's approval needed), and no real pull request into `main` has been run.
+
 > **Updated 8 December 2026 after the third independent verification** (`CODE_REVIEW_RESPONSE_4.md`). What changed
 > since this document was written:
 >

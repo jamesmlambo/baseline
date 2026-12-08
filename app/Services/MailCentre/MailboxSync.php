@@ -13,8 +13,13 @@ use App\Models\MailSyncRun;
 use App\Services\MailCentre\Server\MailServer;
 use App\Services\MailCentre\Server\MailServerFactory;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Cache\Lock as OwnedLock;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -145,29 +150,39 @@ class MailboxSync
      * Asks again for emails this folder moved past earlier. One that now arrives is saved like any other email.
      * One the server has renumbered away, or that never arrives, stays on record for staff to look up.
      */
-    private function retryHeld(Mailbox $mailbox, MailFolder $folder, MailServer $server, float $stopAt, float $lockUntil): int
+    /**
+     * The emails moved past earlier that this run may ask for again. Read before any new mail is, so an email this
+     * very run moves past is not asked for twice in one run.
+     *
+     * @return Collection<int, MailHeldMessage>
+     */
+    private function heldToRetry(MailFolder $folder): Collection
     {
-        $saved = 0;
-        $asked = 0;
-        $held = MailHeldMessage::query()->waiting()
+        return MailHeldMessage::query()->waiting()
             ->where('mail_folder_id', $folder->id)->where('uid_validity', (int) $folder->uid_validity)
             ->where('reason', MailHeldMessage::NOT_HANDED_OVER)->where('attempts', '<', self::HELD_MESSAGE_TRIES)
             ->orderBy('last_tried_at')->limit(self::HELD_PER_RUN)->get();
+    }
+
+    /**
+     * @param  Collection<int, MailHeldMessage>  $held
+     */
+    private function retryHeld(Mailbox $mailbox, MailFolder $folder, MailServer $server, float $stopAt, float $lockUntil, Lock $lock, Collection $held): int
+    {
+        $saved = 0;
+        $asked = 0;
 
         foreach ($held as $entry) {
-            // One held email is always asked for; after that only while the folder's time allows, so new mail
-            // still gets its share of the same time.
-            if ($asked > 0 && $this->clock() >= $stopAt) {
+            // R4-04: none is asked for once its share of the folder's time is used up, the first included.
+            if ($this->clock() >= $stopAt) {
                 break;
             }
 
             $asked++;
             $remote = $server->fetch($folder->path, $entry->uid);
 
-            // The answer took so long that the folder's lock may have run out: nothing more is written.
-            if ($this->clock() >= $lockUntil) {
-                throw new FolderLockLapsed;
-            }
+            // The answer took so long that the folder's lock may have run out, or another run has it: nothing more is written.
+            $this->stillHoldingOrStop($lock, $lockUntil);
 
             $entry->forceFill(['attempts' => $entry->attempts + 1, 'last_tried_at' => now()]);
 
@@ -181,7 +196,9 @@ class MailboxSync
                     : $entry->forceFill(['resolved_at' => now()]);
             }
 
-            $entry->save();
+            $this->whileStillHolding($folder, $lock, $lockUntil, function () use ($entry): void {
+                $entry->save();
+            });
         }
 
         return $saved;
@@ -206,10 +223,63 @@ class MailboxSync
     /** How long before its lock runs out a folder stops writing. */
     private const LOCK_MARGIN_SECONDS = 5;
 
-    /** The time on the application's own clock, in seconds. */
+    /**
+     * R4-04: seconds on a clock that only ever counts forward, so a correction of the server's date and time can
+     * neither stretch nor cut short a folder's time. Where a test has taken hold of the application's clock, that
+     * clock is used, so a slow mail server can be acted out.
+     */
     private function clock(): float
     {
-        return (float) Carbon::now()->getPreciseTimestamp(6) / 1_000_000;
+        return Carbon::hasTestNow()
+            ? (float) Carbon::now()->getPreciseTimestamp(6) / 1_000_000
+            : hrtime(true) / 1_000_000_000;
+    }
+
+    /**
+     * R4-04: everything a run writes about a folder goes through here. The folder's row is locked in the database
+     * for the moment of writing, and inside that the run checks that the folder is still its own to read: its time
+     * has not run out and nobody else has taken the lock since. Two runs can therefore never write about one
+     * folder at the same moment, and a run that lost its turn while it was busy writes nothing more.
+     *
+     * @param  Closure(MailFolder): void  $write  given the folder as the database holds it right now
+     */
+    private function whileStillHolding(MailFolder $folder, Lock $lock, float $lockUntil, Closure $write): void
+    {
+        DB::transaction(function () use ($folder, $lock, $lockUntil, $write): void {
+            $current = MailFolder::query()->lockForUpdate()->find($folder->id);
+
+            if ($current === null || $this->clock() >= $lockUntil || ! $this->holds($lock)) {
+                throw new FolderLockLapsed;
+            }
+
+            $write($current);
+        });
+    }
+
+    /**
+     * Whether the folder's lock is still this run's own. A kind of lock that cannot say who holds it counts as
+     * not held, so nothing is written on a guess.
+     */
+    private function holds(Lock $lock): bool
+    {
+        return $lock instanceof OwnedLock && $lock->isOwnedByCurrentProcess();
+    }
+
+    private function stillHoldingOrStop(Lock $lock, float $lockUntil): void
+    {
+        if ($this->clock() >= $lockUntil || ! $this->holds($lock)) {
+            throw new FolderLockLapsed;
+        }
+    }
+
+    /** Whose turn it is to go first in this folder: emails moved past earlier, or new mail. It swaps every run. */
+    private function heldGoFirst(MailFolder $folder): bool
+    {
+        $key = 'mail-centre:held-first:'.$folder->id;
+        $heldFirst = (bool) Cache::get($key, true);
+        Cache::put($key, ! $heldFirst, now()->addDay());
+
+        return $heldFirst;
     }
 
     /**
@@ -255,28 +325,39 @@ class MailboxSync
 
             sort($uids);
 
-            if ($this->clock() >= $lockUntil) {
-                throw new FolderLockLapsed;
+            $this->stillHoldingOrStop($lock, $lockUntil);
+
+            // R4-04: the folder's time is checked before every question to the server, the first ones included.
+            // Whichever of the two goes first gets at most half of the time, and they swap every run, so a slow
+            // server cannot starve either the emails moved past earlier or the new mail.
+            $half = $started + $seconds / 2;
+            $heldFirst = $this->heldGoFirst($folder);
+            $held = $this->heldToRetry($folder);
+
+            if ($this->clock() >= $stopAt) {
+                Log::warning('Email Centre had no time left for a folder after listing it', [
+                    'mailbox_id' => $folder->mailbox_id,
+                    'folder_id' => $folder->id,
+                    'seconds' => round($this->clock() - $started, 1),
+                ]);
             }
 
-            // Held emails get at most half of the folder's time.
-            $saved = $this->retryHeld($mailbox, $folder, $server, $started + $seconds / 2, $lockUntil);
-            $read = 0;
+            if ($heldFirst) {
+                $saved = $this->retryHeld($mailbox, $folder, $server, $half, $lockUntil, $lock, $held);
+            }
+
+            $newUntil = $heldFirst ? $stopAt : $half;
 
             foreach (array_slice($uids, 0, max(1, (int) config('mail_centre.batch_size', 200))) as $uid) {
-                // One new email is always read, so a slow folder still moves forward; after that only in time.
-                if ($read > 0 && $this->clock() >= $stopAt) {
+                if ($this->clock() >= $newUntil) {
                     break;
                 }
 
-                $read++;
                 $remote = $server->fetch($folder->path, $uid);
 
                 // The answer took so long that the lock may have run out and another run may have started on
                 // this folder: nothing more is written here. The email is read again on the next run.
-                if ($this->clock() >= $lockUntil) {
-                    throw new FolderLockLapsed;
-                }
+                $this->stillHoldingOrStop($lock, $lockUntil);
 
                 // The server listed this message a moment ago but did not hand it over. It may have been deleted,
                 // or the server may just not be ready: the next runs ask again before it is passed over for good.
@@ -297,11 +378,23 @@ class MailboxSync
                     $saved++;
                 }
 
-                $folder->last_uid = max($folder->last_uid, $uid);
-                $folder->save();
+                // The place reached is written against what the database holds now, never an older copy, so it
+                // can only move forward.
+                $this->whileStillHolding($folder, $lock, $lockUntil, function (MailFolder $current) use ($folder, $validity, $uid): void {
+                    $reached = $current->uid_validity === $validity ? (int) $current->last_uid : 0;
+                    $current->forceFill(['uid_validity' => $validity, 'last_uid' => max($reached, $uid)])->save();
+                    $folder->last_uid = $current->last_uid;
+                });
             }
 
-            $folder->forceFill(['last_synced_at' => now()])->save();
+            if (! $heldFirst) {
+                $saved += $this->retryHeld($mailbox, $folder, $server, $stopAt, $lockUntil, $lock, $held);
+            }
+
+            $this->whileStillHolding($folder, $lock, $lockUntil, function (MailFolder $current) use ($folder, $validity): void {
+                // A folder the server renumbered is recorded as such even when nothing in it was read this time.
+                $current->forceFill(['last_synced_at' => now()] + ($current->uid_validity === $validity ? [] : ['uid_validity' => $validity, 'last_uid' => $folder->last_uid]))->save();
+            });
 
             return $saved;
         } catch (FolderLockLapsed) {

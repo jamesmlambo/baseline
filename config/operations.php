@@ -52,6 +52,9 @@ return [
         // Optional. The authenticator-app secret (base32) for the made-up staging administrator, so the admin panel's
         // two-step sign-in can be tested with real codes. Never set on the live site, where each person enrols themself.
         'admin_authenticator_secret' => env('STAGING_ADMIN_AUTHENTICATOR_SECRET'),
+        // R4-07: the name of the staging site's own database. The staging seeder runs only when the database it is
+        // really connected to has exactly this name, so a wrong switch or a wrong connection cannot seed another one.
+        'database' => env('STAGING_DATABASE'),
     ],
 
 ];

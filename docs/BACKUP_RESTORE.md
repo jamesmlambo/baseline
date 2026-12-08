@@ -60,6 +60,59 @@ Expected time from a backup on hand: well under the 8-hour RTO; most of it is pr
 - The scheduler is on, and the backup name, disks and archive password are set on production. Whether the scheduled `backup:run` completes on the Cloud image (it needs `pg_dump`) has **not** been confirmed. Confirm from the 07:00 health email or by looking in the backup bucket.
 - No restore drill has been run on Cloud. A drill restores into a **separate** database, which is a new resource and needs approval first.
 
+### Checked again on 8 December 2026 (read-only, with the owner's permission)
+
+This replaces the three points above where they differ. Nothing was changed, and no password, key or
+address was printed.
+
+**The scheduled backups are being made.**
+
+| | Production | Staging |
+|---|---|---|
+| Archives found | 35 | 0 (backups are not set up on staging; it holds made-up data only) |
+| Total size | 90.47 MB | – |
+| Size of each | about 5.1 to 5.6 MB | – |
+| How often | every 4 hours, and once more at 01:30 each night | – |
+| Newest | 8 December 2026 16:00 (South African time) | – |
+| Oldest | 3 December 2026 20:00 | – |
+| Where they are kept | the environment's **private** storage bucket | – |
+| Archive password | set | not set |
+| Address for failure emails | set | – |
+| `pg_dump` on the server | present (`/usr/bin/pg_dump`, version 19.0) | present |
+
+**What this does and does not cover.**
+
+- Each archive holds a copy of the **database**. Uploaded files (photographs, documents) are kept in the
+  storage buckets and are **not** inside these archives.
+- The archives sit in the **same private bucket** as the application's own private files. That is one
+  storage account, not an independent second place. If that bucket were lost, the archives and the private
+  files would be lost together. Point-in-time recovery (below) is separate from it.
+- No archive was opened, decrypted or restored during this check. That they exist and are the expected
+  size is confirmed; that they restore is **not**. A restore test needs a separate, empty database, which
+  is a new resource and needs approval.
+- The archive password and `APP_KEY` are needed to read a restored copy. Whether the owner holds both
+  outside Laravel Cloud (in a password manager) was not checked and must be confirmed by the owner.
+
+**Point-in-time recovery (Neon).** One day of history on each database cluster. The earliest moment that
+can be restored is about 24 hours back. A restore creates a **new** cluster; it never overwrites the live one.
+
+**The database layout, corrected.** Production uses a database called `production` on the cluster that
+Laravel Cloud lists as `baseline-staging`. Staging uses a database called `staging` on a different cluster,
+`lodge-staging-db`. The cluster's name is misleading; the two sit on different servers with different
+passwords (see `docs/CODE_REVIEW_RESPONSE_5.md`, item 6).
+
+**Options for keeping more history, and what is known about cost.** Nothing was bought or changed.
+
+| Option | What it gives | What is known about cost |
+|---|---|---|
+| Longer point-in-time recovery | 0 to 30 days, set per cluster (Laravel Cloud's presets: 1, 7 or 14 days). The setting is `database-cluster:update --retention-days`. | Billed as "backup history": by how much the data **changes** over the kept period, per gigabyte per month. The rate was not shown on the pages read. There is no flat fee. For a database of about 5 MB that changes little, the amount is expected to be small, but that is an estimate, not a quote: read the price on the cluster's settings page before choosing. |
+| Keep more scheduled archives | Longer retention of the 4-hourly and nightly archives (a setting in `config/backup.php`). | Storage only: at about 5.5 MB each, a month of nightly archives is under 200 MB. The pages read gave storage at about $0.50 per gigabyte per month as an example; again, confirm on the billing page. |
+| An off-site copy | The same archives also written to a second storage place outside this Cloud account (`BACKUP_DISKS`). | Depends on the place chosen. A new resource: needs approval. |
+| A restore test | Proof that an archive can be brought back. | Needs a temporary separate database. A new resource for a short time: needs approval. |
+
+Recommended, for the owner to decide: 7 days of point-in-time recovery on the production cluster, and one
+restore test into a temporary database. Neither has been done.
+
 ## Rolling back a release
 
 A code rollback never restores data. Use it only for a demonstrated serious regression, with the owner's approval.

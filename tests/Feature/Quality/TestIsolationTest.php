@@ -19,6 +19,11 @@ it('QA-01 allows only a local PostgreSQL database whose name ends in _testing', 
     'a list of hosts with one outside' => [['driver' => 'pgsql', 'host' => ['127.0.0.1', 'db.example.cloud'], 'database' => 'baselineCL_testing'], false],
     'no host at all' => [['driver' => 'pgsql', 'database' => 'baselineCL_testing'], false],
     'another kind of database' => [['driver' => 'mysql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing'], false],
+    'VERIFY-4 R4-08 a separate read server outside this machine' => [['driver' => 'pgsql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing', 'read' => ['host' => 'db.example.cloud']], false],
+    'VERIFY-4 R4-08 a separate write server naming the working database' => [['driver' => 'pgsql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing', 'write' => ['database' => 'baselineCL']], false],
+    'VERIFY-4 R4-08 a list of read servers with one outside' => [['driver' => 'pgsql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing', 'read' => [['host' => '127.0.0.1'], ['host' => 'db.example.cloud']]], false],
+    'VERIFY-4 R4-08 a write server given as a connection address' => [['driver' => 'pgsql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing', 'write' => ['url' => 'postgres://user@db.example.cloud/live']], false],
+    'VERIFY-4 R4-08 read and write servers that are both the local test database' => [['driver' => 'pgsql', 'host' => '127.0.0.1', 'database' => 'baselineCL_testing', 'read' => ['host' => 'localhost'], 'write' => ['host' => '127.0.0.1']], true],
 ]);
 
 it('QA-01 refuses a second connection, or a changed one, at the moment it is opened', function (): void {
