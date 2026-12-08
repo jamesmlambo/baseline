@@ -7,11 +7,20 @@ name: Quality checks
 on:
   push:
     branches: ['**']
+  # A pull request is checked as the merge it would produce (the branch joined with its target), not as the
+  # branch on its own, so a green result is about the code that would actually land.
   pull_request:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, tag or branch to check instead of this branch (for example the commit live in production)
+        required: false
+        default: ''
 
 permissions:
   contents: read
+  # Read-only: used to find the last commit whose code checks really passed.
+  checks: read
 
 # A newer push to the same branch cancels the run still in progress for the older one.
 concurrency:
@@ -22,17 +31,19 @@ env:
   PHP_VERSION: '8.5'
   NODE_VERSION: '24'
   PHP_EXTENSIONS: bcmath, exif, gd, gmp, imagick, intl, pdo_pgsql, pgsql, sodium, zip
-  # .env.example leaves this empty, and the backup package refuses to start without a valid address.
-  BACKUP_NOTIFY_EMAIL: qa@example.test
+  # Empty except on a manual run that names another commit to check.
+  CHECK_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
+  # Only for a manual run on an older commit, whose .env.example leaves this empty and cannot start without it.
+  BACKUP_NOTIFY_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.ref && 'qa@example.test' || '' }}
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
-  # A pull request from a branch of this repository was already checked when that branch was pushed, so its jobs
-  # are skipped instead of run twice. Pull requests from forks are always checked.
+  # Decides whether the code checks may be skipped. They may be skipped only on an ordinary push to a working
+  # branch, and only when every file changed since the last commit whose code checks all passed is a document.
+  # They always run on main, on release branches, on pull requests, on manual runs and on a new branch.
   changes:
     name: What changed
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -45,28 +56,45 @@ jobs:
       - id: diff
         name: Decide whether the code checks are needed
         env:
-          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # Everything runs on main, on a new branch, on a manual run, and whenever the earlier commit is unknown.
-          # Otherwise the code checks are skipped only when nothing but documentation changed.
           code=true
-          if [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] \
-            && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            if ! git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qvE '^(docs/|\.ai/|\.claude/|[^/]*\.md$)'; then
-              code=false
-            fi
+          reason="always on this kind of run"
+          case "$GITHUB_REF" in refs/heads/main|refs/heads/release/*) release=true ;; *) release=false ;; esac
+
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$release" = "false" ]; then
+            reason="no earlier commit on this branch has passed every code check"
+            # Walk back through this branch for the nearest commit on which all four code checks succeeded.
+            for sha in $(git rev-list --first-parent --max-count=30 --skip=1 "$GITHUB_SHA"); do
+              passed=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
+                | jq '[.check_runs[] | select(.conclusion == "success") | .name] | unique
+                      | map(select(startswith("Formatting") or startswith("Static analysis") or startswith("Tests") or startswith("Build"))) | length' \
+                || echo 0)
+              if [ "$passed" = "4" ]; then
+                # Documents only: text, Markdown and PDF files under docs/, and Markdown files at the top level.
+                if git diff --name-only "$sha" "$GITHUB_SHA" | grep -qvE '^(docs/.*\.(md|txt|pdf)|[^/]*\.md)$'; then
+                  reason="code changed since $sha, the last commit that passed every code check"
+                else
+                  code=false
+                  reason="only documents changed since $sha, which passed every code check"
+                fi
+                break
+              fi
+            done
           fi
+
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Code checks needed: $code"
+          echo "Code checks needed: $code ($reason)" | tee -a "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Security · secret scan
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Gitleaks (checksum verified)
@@ -79,12 +107,12 @@ jobs:
 
   dependencies:
     name: Security · dependency audit
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -110,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -139,6 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -165,7 +195,12 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           php artisan key:generate --no-interaction
       - name: Analyse
-        run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress --error-format=github
+        run: |
+          if [ -n "$CHECK_REF" ] && [ ! -f phpstan.neon ]; then
+            echo "The commit named for this manual run has no static analysis set up; nothing to analyse." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          vendor/bin/phpstan analyse --memory-limit=2G --no-progress --error-format=github
 
   tests:
     name: Tests · Pest on PostgreSQL
@@ -205,6 +240,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -247,6 +283,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.CHECK_REF }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -281,3 +318,38 @@ jobs:
         run: |
           php artisan route:cache
           php artisan view:cache
+
+  # The one result to require before a merge. It fails when any check failed or was cancelled, and when a check
+  # was skipped without the documents-only reason above: a skipped check is never counted as a pass.
+  gate:
+    name: Release gate
+    if: always()
+    needs: [changes, secrets, dependencies, formatting, static-analysis, tests, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every required check ran and passed
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          CHANGES: ${{ needs.changes.result }}
+          SECRETS: ${{ needs.secrets.result }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+          FORMATTING: ${{ needs.formatting.result }}
+          STATIC_ANALYSIS: ${{ needs.static-analysis.result }}
+          TESTS: ${{ needs.tests.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          failed=0
+          must_pass() { if [ "$2" != "success" ]; then echo "::error::$1 did not pass ($2)"; failed=1; fi; }
+          must_pass "What changed" "$CHANGES"
+          must_pass "Secret scan" "$SECRETS"
+          must_pass "Dependency audit" "$DEPENDENCIES"
+          for check in "Formatting:$FORMATTING" "Static analysis:$STATIC_ANALYSIS" "Tests:$TESTS" "Build:$BUILD"; do
+            name=${check%%:*}; result=${check#*:}
+            if [ "$result" = "skipped" ] && [ "$CODE" = "false" ]; then
+              echo "$name: not run again, only documents changed since a commit on which it passed"
+            else
+              must_pass "$name" "$result"
+            fi
+          done
+          exit $failed
