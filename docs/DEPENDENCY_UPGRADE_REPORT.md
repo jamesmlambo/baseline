@@ -213,8 +213,8 @@ Not done on this branch, and to be weighed before it is merged:
   pages, staff sign-in and 12 staff pages, the worker refused the admin user list, the Android API (12 of 12)
   and the TV API. The one failure is the administrator sign-in, which stops at two-step sign-in set-up exactly
   as it does on the review branch; the admin panel screens were therefore not exercised here either. What ran
-  on staging is not byte-for-byte the release branch: it carried the extra gate code. The temporary branch is
-  still on GitHub and is not for merging.
+  on staging is not byte-for-byte the release branch: it carried the extra gate code. The temporary branch was
+  deleted from GitHub afterwards, with the owner's approval.
 - Merging it into `main` deploys production at once (push-to-deploy). That step is the owner's.
 - When the review branch is merged later, `composer.lock` will conflict; take the review branch's file.
 
