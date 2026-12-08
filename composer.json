@@ -98,6 +98,11 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore-abandoned": {
+                "laravel/cloud-cli": "Development-only deploy tool, never loaded by the application. Its replacement is an npm package; moving to it is an owner decision."
+            }
         }
     },
     "minimum-stability": "stable",
