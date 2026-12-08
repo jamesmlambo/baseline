@@ -1,0 +1,163 @@
+# Check-only branch. This file is NOT part of the photo-privacy hotfix (hotfix/photo-privacy, bf2801f).
+# It exists so the hotfix's exact application code runs on Linux, with ImageMagick installed and without it.
+name: Hotfix check (photo privacy)
+
+on:
+  push:
+    branches: [check/photo-privacy-hotfix]
+
+permissions:
+  contents: read
+
+env:
+  PHP_VERSION: '8.5'
+  NODE_VERSION: '24'
+  BACKUP_NOTIFY_EMAIL: qa@example.test
+
+jobs:
+  same-code:
+    name: Application code is the hotfix commit's
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Only this workflow file differs from bf2801f
+        run: |
+          git fetch --no-tags origin hotfix/photo-privacy
+          test "$(git rev-parse FETCH_HEAD)" = "bf2801fb70c1f5230126f9a00f76e55d9b271d2b"
+          changed="$(git diff --name-only FETCH_HEAD HEAD)"
+          echo "$changed"
+          test "$changed" = ".github/workflows/hotfix-check.yml"
+
+  tests:
+    name: Tests · ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: with ImageMagick
+            extensions: bcmath, exif, gd, gmp, imagick, intl, pdo_pgsql, pgsql, sodium, zip
+          - label: without ImageMagick
+            extensions: bcmath, exif, gd, gmp, :imagick, intl, pdo_pgsql, pgsql, sodium, zip
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: baselineCL_testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: baselineCL_testing
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_URL: ''
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+      BROADCAST_CONNECTION: 'null'
+      AI_DRIVER: fake
+      MAIL_CENTRE_FAKE_SERVERS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ matrix.extensions }}
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Say which picture software is installed
+        run: php -r 'echo "imagick: ", extension_loaded("imagick") ? "yes" : "no", "; gd: ", extension_loaded("gd") ? "yes" : "no", PHP_EOL;'
+      - name: Install packages and build the front end
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate --no-interaction
+          npm ci
+          npm run build
+      - name: Run the test suite
+        run: php artisan test --compact
+
+  formatting:
+    name: Formatting · Pint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: vendor/bin/pint --test
+
+  dependencies:
+    name: Security · dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: composer audit --locked --abandoned=fail --no-interaction
+      - if: always()
+        run: npm audit --package-lock-only --audit-level=low
+
+  build:
+    name: Build · production packages and assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: bcmath, exif, gd, gmp, imagick, intl, pdo_pgsql, pgsql, sodium, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: |
+          cp .env.example .env
+          composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          php artisan key:generate --no-interaction
+          npm ci
+          npm run build
+          test -f public/build/manifest.json
+          php artisan route:cache
+          php artisan view:cache
