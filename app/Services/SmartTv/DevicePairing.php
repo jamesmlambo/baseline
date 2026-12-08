@@ -139,6 +139,13 @@ final class DevicePairing
                 return ['status' => 'expired'];
             }
 
+            // A device switched off or cancelled between pairing and collection gets no token at all.
+            if (TvDevice::query()->find($pairing->tv_device_id)?->canConnect() !== true) {
+                $pairing->forceFill(['token_ciphertext' => null, 'collected_at' => now()])->save();
+
+                return ['status' => 'expired'];
+            }
+
             $token = Crypt::decryptString((string) $pairing->token_ciphertext);
             $pairing->forceFill(['token_ciphertext' => null, 'collected_at' => now()])->save();
 

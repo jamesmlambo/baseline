@@ -102,7 +102,7 @@ final class MemoryWatch
         $limit = (int) config('operations.memory.recycle_mb');
 
         if ($limit > 0 && $bytes >= $limit * 1048576) {
-            Log::warning('Memory: long-running process is restarting itself', ['process' => $label, 'mb' => self::megabytes($bytes), 'limit_mb' => $limit]);
+            Log::warning('Memory: long-running process is restarting itself', ['process' => $label, 'mb' => self::megabytes($bytes), 'limit_mb' => $limit] + self::processMemory());
 
             return true;
         }

@@ -303,3 +303,16 @@ it('REVIEW M-08 hands the token only to a TV that collects it soon after pairing
         ->and($device->fresh()->canConnect())->toBeFalse()
         ->and($device->fresh()->token_hash)->toBeNull();
 });
+
+it('VERIFY M-08 hands no token to a TV that was cancelled or switched off between pairing and collection', function (): void {
+    $pairing = app(DevicePairing::class);
+    $manager = staffUser(StaffRole::Manager);
+
+    $prompt = $pairing->start([]);
+    $device = $pairing->pair($prompt['code'], Room::factory()->create(), 'TV', TvInstallType::Box, $manager);
+    $device->forceFill(['disabled_at' => now()])->save();
+
+    expect($pairing->collect($prompt['pairing_id'], $prompt['secret']))->toBe(['status' => 'expired'])
+        // The pairing is spent: switching the device back on later does not release the old token.
+        ->and($pairing->collect($prompt['pairing_id'], $prompt['secret']))->toBe(['status' => 'expired']);
+});

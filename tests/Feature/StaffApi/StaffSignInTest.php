@@ -149,3 +149,17 @@ it('MP-01 keeps the push token encrypted, never sends it back, and refuses to si
     $this->deleteJson(route('api.staff.devices.destroy', $other), [], staffBearer($token))->assertNotFound();
     expect($other->fresh()->revoked_at)->toBeNull();
 });
+
+it('VERIFY N-02 takes the push address away from the earlier person when the next one signs in on the same phone', function (): void {
+    $earlier = staffUser(StaffRole::HousekeepingWorker);
+    $next = staffUser(StaffRole::MaintenanceWorker);
+    // The earlier person signed out while the phone was offline, so the server still has their device.
+    $stale = StaffDevice::factory()->for($earlier)->create(['push_token' => 'token-shared-phone']);
+    $elsewhere = StaffDevice::factory()->for($earlier)->create(['push_token' => 'token-their-own-phone']);
+
+    staffSignIn($next, ['device' => ['platform' => 'android', 'name' => 'Shared phone', 'push_token' => 'token-shared-phone']])->assertSuccessful();
+
+    expect($stale->fresh()->push_token)->toBeNull()
+        ->and($elsewhere->fresh()->push_token)->toBe('token-their-own-phone')
+        ->and(StaffDevice::query()->where('user_id', $next->id)->sole()->push_token)->toBe('token-shared-phone');
+});

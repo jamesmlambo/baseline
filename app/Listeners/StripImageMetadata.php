@@ -39,7 +39,10 @@ class StripImageMetadata
         }
 
         try {
-            $size = MediaFile::withLocalCopy($media, function (string $path): int {
+            // Named by what the file is, not by its name: a photo sent from the app can arrive without an extension.
+            $format = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$media->mime_type];
+
+            $size = MediaFile::withLocalCopy($media, function (string $path) use ($format): int {
                 $pixels = self::pixels($path);
                 $refusal = self::refusal($pixels);
 
@@ -48,7 +51,7 @@ class StripImageMetadata
                 }
 
                 if (! self::overBudget($pixels)) {
-                    Image::load($path)->orientation()->save($path);
+                    Image::load($path)->orientation()->format($format)->save($path);
                 } elseif (! $this->shrinkWithoutOpeningInFull($path)) {
                     throw new PictureRefused('This picture could not be made smaller safely. Please resize it and upload it again.');
                 }

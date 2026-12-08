@@ -25,7 +25,7 @@ final class SignInStaffDevice
     /** The token's ability: everything in staff API v1 that the user's roles and policies allow. */
     public const ABILITY = 'staff:v1';
 
-    public function __construct(private readonly StaffTwoFactor $twoFactor, private readonly PushAlerts $alerts) {}
+    public function __construct(private readonly StaffTwoFactor $twoFactor, private readonly PushAlerts $alerts, private readonly ClaimPushAddress $claim) {}
 
     /**
      * @param  array{platform: StaffDevicePlatform, name: string, app_version?: ?string, os_version?: ?string, push_token?: ?string}  $device
@@ -76,6 +76,7 @@ final class SignInStaffDevice
                 ->log('Signed in on a staff device');
 
             if (filled($staffDevice->push_token)) {
+                $this->claim->handle($staffDevice);
                 $this->alerts->remember($user);
             }
 
