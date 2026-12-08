@@ -88,7 +88,12 @@ it('PRIV-01 masks numbers and codes in the message log outside local development
 
     (new LogProvider(MessageChannel::Sms))->send('+27825550101', 'Your code is 482913.');
 
-    Log::shouldHaveReceived('info')->withArgs(fn (string $line): bool => ! str_contains($line, '482913') && ! str_contains($line, '27825550') && str_contains($line, '101'));
+    // Since the 8 Dec 2026 review (H-01) the text is not logged at all, only the masked number and a length.
+    Log::shouldHaveReceived('info')->withArgs(function (string $line, array $context = []): bool {
+        $written = $line.json_encode($context);
+
+        return ! str_contains($written, '482913') && ! str_contains($written, 'Your code') && ! str_contains($written, '27825550') && str_ends_with((string) $context['to'], '101');
+    });
 });
 
 // --- Duplicate payments (LSR-02) --------------------------------------------------------
