@@ -15,6 +15,7 @@ use App\Http\Middleware\StagingEnvironment;
 use App\Models\AccommodationType;
 use App\Models\Booking;
 use App\Models\Mailbox;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\MailCentre\MessageStore;
 use App\Support\StayDates;
@@ -35,6 +36,9 @@ class StagingSeeder extends Seeder
     /** The demo staff seeder gives a demo employee record to the accounts on this (reserved, unreachable) domain. */
     public const ACCOUNT_DOMAIN = 'baseline-lodge.test';
 
+    /** Set when the lodge's rooms, website, menu and services were copied in from the live site (never people). */
+    public const CONTENT_COPIED = 'staging.content_copied_at';
+
     /** Made-up guests: reserved example names, addresses and numbers only. */
     private const GUESTS = [
         ['first' => 'Demo', 'last' => 'Arriving-Today', 'email' => 'arriving@example.test', 'phone' => '082 555 0101', 'in_days' => 0, 'nights' => 2, 'check_in' => false],
@@ -51,16 +55,19 @@ class StagingSeeder extends Seeder
         $this->call(RoleSeeder::class);
         $administrator = $this->accounts();
 
+        // Once the lodge's own rooms, website, menu and services have been copied in, the DEMO ones are not added
+        // beside them. Everything about people (staff, guests, bookings, mail) stays made-up either way.
+        $demoContent = Setting::query()->where('key', self::CONTENT_COPIED)->exists()
+            ? []
+            : [DemoAccommodationSeeder::class, DemoWebsiteSeeder::class, DemoMenuSeeder::class, DemoLeisureSeeder::class];
+
         $this->call([
             SettingSeeder::class,
             WebsiteContentSeeder::class,
             MessageTemplateSeeder::class,
             TaskChecklistSeeder::class,
             ChannelSeeder::class,
-            DemoAccommodationSeeder::class,
-            DemoWebsiteSeeder::class,
-            DemoMenuSeeder::class,
-            DemoLeisureSeeder::class,
+            ...$demoContent,
             DemoStaffSeeder::class,
             WorkforceCatalogueSeeder::class,
         ]);

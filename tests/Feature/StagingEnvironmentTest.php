@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Enums\BookingStatus;
 use App\Enums\StaffRole;
 use App\Http\Middleware\StagingEnvironment;
+use App\Models\AccommodationType;
 use App\Models\Booking;
 use App\Models\Employee;
 use App\Models\Mailbox;
 use App\Models\MailMessage;
+use App\Models\Room;
+use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\StagingSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -85,4 +88,18 @@ it('STG-02 refuses to run anywhere but staging, and without a password for the a
     config(['operations.staging.account_password' => null]);
 
     expect(fn () => $this->seed(StagingSeeder::class))->toThrow(RuntimeException::class, 'STAGING_ACCOUNT_PASSWORD');
+});
+
+it('STG-02 adds no demo rooms, website or menu beside the lodge\'s own once those were copied in, and still makes the people up', function (): void {
+    onStaging();
+    Setting::query()->create(['group' => 'staging', 'key' => StagingSeeder::CONTENT_COPIED, 'label' => 'Content copied', 'value' => '2026-12-08', 'type' => 'string']);
+    $own = AccommodationType::factory()->create(['name' => 'The lodge\'s own room type', 'is_active' => true]);
+    Room::factory()->for($own, 'accommodationType')->create();
+
+    $this->seed(StagingSeeder::class);
+
+    expect(AccommodationType::query()->pluck('name')->all())->toBe(['The lodge\'s own room type'])
+        ->and(User::query()->where('email', 'like', '%@'.StagingSeeder::ACCOUNT_DOMAIN)->count())->toBe(count(StaffRole::cases()))
+        ->and(Employee::query()->where('is_demo', false)->count())->toBe(0)
+        ->and(Booking::query()->get()->every(fn (Booking $booking): bool => str_ends_with((string) $booking->lead_guest_email, '@example.test')))->toBeTrue();
 });
