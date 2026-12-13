@@ -1142,3 +1142,7 @@ With the owner’s approval, `composer update` within the existing version limit
 - Written: `docs/DEVICE_TEST_PROCEDURES.md`, `docs/RELEASE_CHECKLIST.md`.
 - Found: task, review and work-activity photos are stored on the instance's own disk on Cloud and would be lost at a deployment; production reports its environment name as `staging`.
 - Still open: hotfix on GitHub and owner's approval, phones, TV, real IMAP, restore drill, branch protection, inventory of stored pictures.
+
+## Photo-privacy hotfix released (13 Dec 2026)
+
+On the owner's approval, `main` was fast-forwarded from `8c45ef4` to `bf2801f` (`hotfix/photo-privacy`; the dependency security updates are kept). Laravel Cloud deployment 46 succeeded at 06:56 UTC. Read-only checks afterwards: `/up` answers 200, the new picture cleaner is loaded, ImageMagick is present, the 12-megapixel budget is in force. Not yet done: a signed-in upload on the live site, a memory reading, and the inventory of pictures stored before the release. The review branch still has to merge `main` back in before its own release.
