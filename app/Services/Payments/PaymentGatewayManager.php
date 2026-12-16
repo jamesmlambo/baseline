@@ -10,6 +10,10 @@ use InvalidArgumentException;
 
 /**
  * Resolves the configured gateway by name. Real providers are registered here once approved.
+ *
+ * Verify-5 N5-06: the fake gateway exists only where it is switched on by name (PAYMENT_FAKE_ALLOWED) and the site
+ * is not production. Anywhere else no gateway is usable, so the website offers bank transfer only and no booking
+ * can be marked paid without money.
  */
 class PaymentGatewayManager
 {
@@ -20,9 +24,26 @@ class PaymentGatewayManager
 
     public function driver(string $name): PaymentGateway
     {
-        return match ($name) {
-            'fake' => app(FakeGateway::class),
+        return match (true) {
+            $name === 'fake' && self::fakeAllowed() => app(FakeGateway::class),
             default => throw new InvalidArgumentException("Payment gateway [{$name}] is not configured."),
         };
+    }
+
+    /** Whether guests can pay online at all. False until a real provider is approved and set up. */
+    public function takesOnlinePayments(): bool
+    {
+        try {
+            $this->default();
+
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    public static function fakeAllowed(): bool
+    {
+        return config('payments.fake_allowed') === true && ! app()->isProduction();
     }
 }

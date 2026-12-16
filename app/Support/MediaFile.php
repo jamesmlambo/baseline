@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -35,17 +36,48 @@ final class MediaFile
         $local = $extension !== '' ? $placeholder.'.'.$extension : $placeholder;
 
         try {
-            file_put_contents($local, (string) $disk->get($key));
+            // Verify-5 N5-02: copied as a bounded stream; a copy that failed or was cut short stops here.
+            if ($placeholder === '' || ! PictureCleaner::copyWithLimit($disk->readStream($key), $local)) {
+                throw new RuntimeException('The stored file could not be read for processing.');
+            }
+
             $result = $callback($local);
 
             if ($writeBack) {
-                $disk->put($key, (string) file_get_contents($local));
+                self::writeBack($media->disk, $key, $local);
             }
 
             return $result;
         } finally {
             @unlink($local);
             @unlink($placeholder);
+        }
+    }
+
+    /**
+     * Verify-5 N5-02: the changed copy replaces the stored file only if the storage says it was written and the
+     * stored bytes are then exactly the local file. Otherwise this throws, so the caller removes the upload instead
+     * of leaving the file as it arrived and reporting success. Cloud disks are set not to throw: a failed write
+     * there only returns false.
+     */
+    private static function writeBack(string $disk, string $key, string $local): void
+    {
+        $stream = @fopen($local, 'rb');
+
+        if (! is_resource($stream)) {
+            throw new RuntimeException('The processed file could not be opened to be saved.');
+        }
+
+        try {
+            $written = Storage::disk($disk)->writeStream($key, $stream);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        if ($written === false || ! PictureCleaner::storedMatches($disk, $key, $local)) {
+            throw new RuntimeException('The processed file could not be saved back to storage.');
         }
     }
 }

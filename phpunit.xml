@@ -34,6 +34,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="MAIL_CENTRE_FAKE_SERVERS" value="true"/>
         <env name="AI_DRIVER" value="fake"/>
+        <env name="PAYMENT_FAKE_ALLOWED" value="true"/>
         <env name="VAPID_PUBLIC_KEY" value=""/>
         <env name="VAPID_PRIVATE_KEY" value=""/>
         <env name="FCM_CREDENTIALS_BASE64" value=""/>

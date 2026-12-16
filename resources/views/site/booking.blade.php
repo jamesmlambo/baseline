@@ -73,6 +73,10 @@
                     <div class="rounded-2xl border border-sand-200 bg-white p-5 text-sm text-ink-900/80">
                         This booking is paid by bank transfer. Please reply to us on WhatsApp for our banking details, using your booking reference <strong class="font-mono">{{ $booking->reference }}</strong>.
                     </div>
+                @elseif (! $bank && collect($methods)->doesntContain(fn ($method) => $method->isOnline()))
+                    <div class="rounded-2xl border border-sand-200 bg-white p-5 text-sm text-ink-900/80">
+                        This booking is paid by bank transfer. Please contact us for our banking details, using your booking reference <strong class="font-mono">{{ $booking->reference }}</strong>.
+                    </div>
                 @endif
 
                 @if ($bank)

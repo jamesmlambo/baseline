@@ -73,11 +73,18 @@ class StripImageMetadata
             report($exception);
         }
 
+        $disk = $media->disk;
+        $key = $media->getPathRelativeToRoot();
+
         $removed = rescue(function () use ($media): bool {
             $media->delete();
 
             return true;
         }, false);
+
+        // Verify-5 N5-03: the record going is not proof the file went too. Check that the file as it arrived is
+        // gone from storage, and try again if not.
+        $removed = PictureCleaner::removeStored($disk, $key) && $removed;
 
         if (! $removed) {
             Log::error('A picture that could not be cleaned could not be removed from storage either.', ['media' => $media->id, 'disk' => $media->disk]);

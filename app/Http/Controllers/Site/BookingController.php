@@ -20,6 +20,7 @@ use App\Models\Extra;
 use App\Models\PriceList;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Finance\FinanceSettings;
+use App\Services\Payments\PaymentGatewayManager;
 use App\Services\Pricing\RateCalculator;
 use App\Support\StayDates;
 use Illuminate\Http\RedirectResponse;
@@ -156,7 +157,7 @@ class BookingController extends Controller
         return view('site.booking', [
             'booking' => $booking,
             'invoice' => $booking->currentInvoice(),
-            'methods' => $booking->isBankTransferOnly() ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
+            'methods' => $booking->isBankTransferOnly() || ! app(PaymentGatewayManager::class)->takesOnlinePayments() ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
             'bank' => app(FinanceSettings::class)->bankDetails(),
         ]);
     }

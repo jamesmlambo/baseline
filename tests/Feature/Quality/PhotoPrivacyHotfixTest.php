@@ -12,6 +12,8 @@ use App\Services\SmartTv\TvSettings;
 use App\Support\PictureCleaner;
 use App\Support\PictureInspector;
 use App\Support\StoredPicture;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -216,4 +218,69 @@ it('N-1 always writes with the tool that keeps only the pixels, whatever picture
 
     expectNoCameraData((string) file_get_contents($path));
     expect(PictureInspector::inspect($path, 'image/jpeg'))->toBe(['metadata' => false, 'animated' => false]);
+});
+
+/**
+ * Verify-5 N5-02: a cloud-style disk whose write over an existing file (the cleaned copy going back) fails in the
+ * given way. The first write of the upload is left alone. With $keepFiles, deleting does nothing.
+ */
+function hotfixDiskThatFailsWriteBack(string $name, string $failure, bool $keepFiles = false): void
+{
+    hotfixUseCloudStyleDisk($name);
+    $fake = Storage::disk($name);
+
+    $broken = new class($fake->getDriver(), $fake->getAdapter(), $fake->getConfig()) extends FilesystemAdapter
+    {
+        public string $failure = '';
+
+        public bool $keepFiles = false;
+
+        public function writeStream($path, $resource, array $options = [])
+        {
+            if (! $this->exists($path)) {
+                return parent::writeStream($path, $resource, $options);
+            }
+
+            return match ($this->failure) {
+                'returns false' => false,
+                'throws' => throw new RuntimeException('storage refused the write'),
+                // Reports success but stores only part of the cleaned picture.
+                default => parent::put($path, substr((string) stream_get_contents($resource), 0, 10)),
+            };
+        }
+
+        public function delete($paths)
+        {
+            return $this->keepFiles ? false : parent::delete($paths);
+        }
+
+        public function deleteDirectory($directory)
+        {
+            return $this->keepFiles ? false : parent::deleteDirectory($directory);
+        }
+    };
+
+    $broken->failure = $failure;
+    $broken->keepFiles = $keepFiles;
+    Storage::set($name, $broken);
+}
+
+it('N5-02 refuses the photo and leaves nothing of it stored when the cleaned copy cannot be saved back', function (string $failure): void {
+    hotfixDiskThatFailsWriteBack('public', $failure);
+    $type = AccommodationType::factory()->create();
+
+    expect(fn () => $type->addMedia(hotfixJpegWithCameraData())->toMediaCollection('gallery'))->toThrow(PictureRefused::class);
+
+    expect(Media::query()->count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+})->with(['the write returns false' => ['returns false'], 'the write throws' => ['throws'], 'only part is written' => ['partial']]);
+
+it('N5-03 logs, without the file name, a refused photo whose original cannot be removed', function (): void {
+    Log::spy();
+    hotfixDiskThatFailsWriteBack('public', 'returns false', keepFiles: true);
+    $type = AccommodationType::factory()->create();
+
+    expect(fn () => $type->addMedia(hotfixJpegWithCameraData())->toMediaCollection('gallery'))->toThrow(PictureRefused::class);
+
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []): bool => str_contains($message, 'removing by hand') && ! str_contains(json_encode($context), '.jpg'));
 });

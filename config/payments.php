@@ -9,6 +9,12 @@ return [
     */
     'gateway' => env('PAYMENT_GATEWAY', 'fake'),
 
+    /*
+    | Verify-5 N5-06: the fake gateway runs only where this is switched on by name, and never in production.
+    | Left off, the website offers bank transfer only. Never set it on the live site.
+    */
+    'fake_allowed' => (bool) env('PAYMENT_FAKE_ALLOWED', false),
+
     'gateways' => [
         'fake' => [
             'secret' => env('FAKE_GATEWAY_SECRET'),

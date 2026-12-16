@@ -299,19 +299,21 @@ final class PictureCleaner
      */
     public static function removeStored(string $disk, string $path): bool
     {
-        $gone = rescue(function () use ($disk, $path): bool {
-            $storage = Storage::disk($disk);
+        // Verify-5 N5-03: each attempt stands on its own, so a first attempt that throws still leaves the second.
+        $gone = false;
 
-            foreach ([1, 2] as $attempt) {
+        foreach ([1, 2] as $attempt) {
+            $gone = rescue(function () use ($disk, $path): bool {
+                $storage = Storage::disk($disk);
                 $storage->delete($path);
 
-                if (! $storage->exists($path)) {
-                    return true;
-                }
-            }
+                return ! $storage->exists($path);
+            }, false, report: false);
 
-            return false;
-        }, false, report: false);
+            if ($gone) {
+                break;
+            }
+        }
 
         if (! $gone) {
             Log::error('A picture that was refused could not be removed from storage; it needs removing by hand.', ['disk' => $disk]);

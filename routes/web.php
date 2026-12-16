@@ -23,6 +23,7 @@ use App\Http\Controllers\Site\RedirectController;
 use App\Http\Controllers\Site\RoomController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\StaffMessageAttachmentController;
+use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -90,7 +91,7 @@ Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('webhooks.payments');
 
-if (! app()->isProduction()) {
+if (PaymentGatewayManager::fakeAllowed()) {
     Route::get('/dev/fake-gateway', [FakeGatewayController::class, 'show'])->middleware('signed')->name('dev.fake-gateway.show');
     Route::post('/dev/fake-gateway', [FakeGatewayController::class, 'complete'])->middleware('signed')->name('dev.fake-gateway.complete');
 }

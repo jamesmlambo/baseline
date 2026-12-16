@@ -176,3 +176,29 @@ it('takes a part payment as the deposit when configured', function (): void {
         ->status->toBe(BookingStatus::Confirmed)
         ->payment_status->toBe(PaymentStatus::PartPaid);
 });
+
+it('N5-06 offers bank transfer only and records no payment when the fake provider is not switched on', function (string $environment, bool $allowed): void {
+    $type = financeRoomType();
+    $this->post('/book', bookingForm($type->id));
+    $booking = Booking::query()->sole();
+    config(['payments.fake_allowed' => $allowed]);
+    app()['env'] = $environment;
+    // Outside the testing environment the form-token check applies again; it is not what this test is about.
+    $this->withoutMiddleware();
+
+    $this->get(route('booking.show', $booking->public_token))
+        ->assertOk()
+        ->assertDontSee('Pay with Instant EFT')
+        ->assertDontSee('Pay with Card')
+        ->assertSee('This booking is paid by bank transfer');
+
+    $this->post(route('booking.pay', $booking->public_token), ['method' => 'card'])
+        ->assertRedirect(route('booking.show', $booking->public_token));
+    $this->postJson(route('webhooks.payments', 'fake'), ['event' => GatewayEvent::SUCCEEDED])->assertNotFound();
+
+    expect(Payment::query()->count())->toBe(0)
+        ->and($booking->fresh()->payment_status)->not->toBe(PaymentStatus::VerifiedPaid);
+})->with([
+    'switched off' => ['staging', false],
+    'switched on, but the site is production' => ['production', true],
+]);

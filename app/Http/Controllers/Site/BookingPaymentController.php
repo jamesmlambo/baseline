@@ -34,7 +34,7 @@ class BookingPaymentController extends Controller
             return redirect()->route('booking.show', $token)->with('status', 'This booking cannot be paid online any more. Please contact us.');
         }
 
-        if ($booking->isBankTransferOnly()) {
+        if ($booking->isBankTransferOnly() || ! $gateways->takesOnlinePayments()) {
             return redirect()->route('booking.show', $token)->with('status', 'This booking is paid by bank transfer. The banking details are below.');
         }
 

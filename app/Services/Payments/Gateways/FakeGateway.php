@@ -9,6 +9,7 @@ use App\Services\Payments\CheckoutSession;
 use App\Services\Payments\Contracts\PaymentGateway;
 use App\Services\Payments\Exceptions\InvalidWebhookSignature;
 use App\Services\Payments\GatewayEvent;
+use App\Services\Payments\PaymentGatewayManager;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -27,8 +28,8 @@ class FakeGateway implements PaymentGateway
 
     public function __construct()
     {
-        if (app()->isProduction()) {
-            throw new RuntimeException('The fake payment gateway must never run in production.');
+        if (! PaymentGatewayManager::fakeAllowed()) {
+            throw new RuntimeException('The fake payment gateway runs only where PAYMENT_FAKE_ALLOWED is set, and never in production.');
         }
     }
 
