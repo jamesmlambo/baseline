@@ -1146,3 +1146,14 @@ With the owner’s approval, `composer update` within the existing version limit
 ## Photo-privacy hotfix released (13 Dec 2026)
 
 On the owner's approval, `main` was fast-forwarded from `8c45ef4` to `bf2801f` (`hotfix/photo-privacy`; the dependency security updates are kept). Laravel Cloud deployment 46 succeeded at 06:56 UTC. Read-only checks afterwards: `/up` answers 200, the new picture cleaner is loaded, ImageMagick is present, the 12-megapixel budget is in force. Not yet done: a signed-in upload on the live site, a memory reading, and the inventory of pictures stored before the release. The review branch still has to merge `main` back in before its own release.
+
+## Payments, photo and dependency fix released (16 Dec 2026)
+
+On the owner's approval, `main` was fast-forwarded from `bf2801f` to `d0d9551` (`hotfix/payments-and-photos`). The Laravel Cloud deployment succeeded at 17:20 UTC.
+
+- N5-06: the fake payment provider runs only with `PAYMENT_FAKE_ALLOWED=true` and never in an environment named `production`. Without a provider guests are offered EFT only; without bank details either, the booking form asks them to contact the lodge.
+- N5-02 and N5-03: an upload is refused if its cleaned copy cannot be stored, and removal of the original is confirmed.
+- laravel/framework 13.46.0 and Symfony 8.2.2 (advisories published 16 Dec). No migrations.
+- Tested before release: 1,003 tests locally, all six GitHub jobs (run 49796240757). Not run on staging.
+- Read-only checks afterwards: `/up` 200, fake provider refused, no dev payment routes, methods `eft` only, debug off.
+- Still open: bank details are not set on production, so website booking is closed until they are; the environment is still named `staging`; three fake-paid bookings (R 9 200) need the owner's decision; the 30-minute hold is short for EFT; the fix is not yet merged into the review branch, and staging will need `PAYMENT_FAKE_ALLOWED=true` once it is.
