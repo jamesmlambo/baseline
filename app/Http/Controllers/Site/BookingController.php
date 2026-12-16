@@ -20,7 +20,6 @@ use App\Models\Extra;
 use App\Models\PriceList;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Finance\FinanceSettings;
-use App\Services\Payments\PaymentGatewayManager;
 use App\Services\Pricing\RateCalculator;
 use App\Support\StayDates;
 use Illuminate\Http\RedirectResponse;
@@ -102,7 +101,9 @@ class BookingController extends Controller
         if ($method === PaymentMethod::Eft && $finance->bankDetails() === null) {
             return back()->withInput()->withErrors(['payment_method' => $priceList !== null
                 ? 'Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.'
-                : 'EFT is not available yet. Please choose another way to pay, or contact us.']);
+                : (PaymentMethod::onlineOrder() === [PaymentMethod::Eft]
+                    ? 'We cannot take website bookings at the moment. Please contact us and we will help you book.'
+                    : 'EFT is not available yet. Please choose another way to pay, or contact us.')]);
         }
 
         try {
@@ -157,7 +158,7 @@ class BookingController extends Controller
         return view('site.booking', [
             'booking' => $booking,
             'invoice' => $booking->currentInvoice(),
-            'methods' => $booking->isBankTransferOnly() || ! app(PaymentGatewayManager::class)->takesOnlinePayments() ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
+            'methods' => $booking->isBankTransferOnly() ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
             'bank' => app(FinanceSettings::class)->bankDetails(),
         ]);
     }

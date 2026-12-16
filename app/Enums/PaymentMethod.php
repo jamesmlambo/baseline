@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use App\Models\Setting;
+use App\Services\Payments\PaymentGatewayManager;
 
 /**
  * Payment methods (DEC-05). Display order is a setting (PEND-03); Instant EFT is always first.
@@ -45,12 +46,17 @@ enum PaymentMethod: string
     }
 
     /**
-     * Methods offered to guests on the website, in the configured order with Instant EFT first.
+     * Methods offered to guests on the website, in the configured order with Instant EFT first. While no payment
+     * provider can be used, that is bank transfer only (Verify-5 N5-06).
      *
      * @return list<self>
      */
     public static function onlineOrder(): array
     {
+        if (! app(PaymentGatewayManager::class)->takesOnlinePayments()) {
+            return [self::Eft];
+        }
+
         $configured = Setting::get('payments.method_order', ['instant_eft', 'card', 'eft']);
         $methods = [];
 

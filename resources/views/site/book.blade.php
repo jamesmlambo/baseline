@@ -98,7 +98,11 @@
                 @php($firstAvailable = collect($methods)->first(fn ($method) => ! $isUnavailable($method)))
                 @if ($firstAvailable === null)
                     <p class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800" role="alert">
-                        Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.
+                        @if ($priceListToken)
+                            Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.
+                        @else
+                            We cannot take website bookings at the moment. Please <a class="underline" href="{{ route('contact') }}">contact us</a> and we will help you book.
+                        @endif
                     </p>
                 @endif
                 <div class="mt-4 space-y-3">
@@ -121,6 +125,8 @@
                 </div>
                 @if ($priceListToken)
                     <p class="mt-3 text-sm text-ink-900/70">Bookings from a WhatsApp price list are paid by bank transfer. You will see our banking details and your payment reference after booking. Your room is held while we wait for the money.</p>
+                @elseif ($methods === [\App\Enums\PaymentMethod::Eft])
+                    <p class="mt-3 text-sm text-ink-900/70">You will see our banking details and your payment reference after booking. Your room is held for {{ $holdMinutes }} minutes; your booking is confirmed once the money reaches our account.</p>
                 @else
                     <p class="mt-3 text-sm text-ink-900/70">Your room is held for {{ $holdMinutes }} minutes while you pay. Card details are only ever entered on our payment provider's secure page.</p>
                 @endif

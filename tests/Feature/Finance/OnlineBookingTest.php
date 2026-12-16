@@ -202,3 +202,34 @@ it('N5-06 offers bank transfer only and records no payment when the fake provide
     'switched off' => ['staging', false],
     'switched on, but the site is production' => ['production', true],
 ]);
+
+it('N5-06 offers only bank transfer on the booking form, and refuses card, when no payment provider can be used', function (): void {
+    setBankDetails();
+    config(['payments.fake_allowed' => false]);
+    $type = financeRoomType();
+
+    $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
+        ->assertOk()
+        ->assertSee('value="eft"', false)
+        ->assertDontSee('value="card"', false)
+        ->assertDontSee('value="instant_eft"', false);
+
+    $this->post('/book', bookingForm($type->id, ['payment_method' => 'card']))->assertSessionHasErrors('payment_method');
+    expect(Booking::query()->count())->toBe(0);
+
+    $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))->assertSessionHasNoErrors();
+    expect(Booking::query()->sole()->status)->toBe(BookingStatus::Hold)
+        ->and(Payment::query()->count())->toBe(0);
+});
+
+it('N5-06 takes no website booking, and says so, when there is neither a payment provider nor bank details', function (): void {
+    config(['payments.fake_allowed' => false]);
+    $type = financeRoomType();
+
+    $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
+        ->assertOk()
+        ->assertSee('We cannot take website bookings at the moment');
+
+    $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))->assertSessionHasErrors('payment_method');
+    expect(Booking::query()->count())->toBe(0);
+});
