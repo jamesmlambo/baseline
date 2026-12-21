@@ -51,6 +51,12 @@
                     </p>
                 </div>
 
+                @if ($payfastTestAmount ?? null)
+                    <div class="rounded-2xl bg-sky-50 p-4 text-sm text-ink-900/80 ring-1 ring-sky-200">
+                        <strong>PayFast test payment.</strong> Paying online charges only {{ $payfastTestAmount->format() }} through PayFast. It does not confirm this booking.
+                    </div>
+                @endif
+
                 <div class="space-y-3">
                     @foreach ($methods as $method)
                         @if ($method->isOnline())

@@ -20,7 +20,10 @@ use App\Models\Extra;
 use App\Models\PriceList;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Finance\FinanceSettings;
+use App\Services\Payments\Gateways\PayfastGateway;
+use App\Services\Payments\PaymentGatewayManager;
 use App\Services\Pricing\RateCalculator;
+use App\Support\Money;
 use App\Support\StayDates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -154,11 +157,17 @@ class BookingController extends Controller
     public function show(string $token): View
     {
         $booking = $this->findByToken($token);
+        $isPayfastTest = app(PaymentGatewayManager::class)->isPayfastTestBooking($booking);
 
         return view('site.booking', [
             'booking' => $booking,
             'invoice' => $booking->currentInvoice(),
-            'methods' => $booking->isBankTransferOnly() ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
+            'methods' => match (true) {
+                $booking->isBankTransferOnly() => [PaymentMethod::Eft],
+                $isPayfastTest => [PaymentMethod::InstantEft, PaymentMethod::Card, PaymentMethod::Eft],
+                default => PaymentMethod::onlineOrder(),
+            },
+            'payfastTestAmount' => $isPayfastTest ? Money::cents(PayfastGateway::TEST_AMOUNT_CENTS) : null,
             'bank' => app(FinanceSettings::class)->bankDetails(),
         ]);
     }

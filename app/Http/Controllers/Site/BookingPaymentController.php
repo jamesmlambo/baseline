@@ -9,6 +9,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Services\Payments\Gateways\PayfastGateway;
 use App\Services\Payments\PaymentGatewayManager;
 use App\Services\Payments\PaymentLedger;
 use App\Support\Money;
@@ -34,7 +35,7 @@ class BookingPaymentController extends Controller
             return redirect()->route('booking.show', $token)->with('status', 'This booking cannot be paid online any more. Please contact us.');
         }
 
-        if ($booking->isBankTransferOnly() || ! $gateways->takesOnlinePayments()) {
+        if ($booking->isBankTransferOnly() || ! $gateways->takesOnlinePaymentsFor($booking)) {
             return redirect()->route('booking.show', $token)->with('status', 'This booking is paid by bank transfer. The banking details are below.');
         }
 
@@ -44,7 +45,11 @@ class BookingPaymentController extends Controller
             return redirect()->route('booking.show', $token);
         }
 
-        $gateway = $gateways->default();
+        if ($gateways->isPayfastTestBooking($booking)) {
+            $amount = Money::cents(PayfastGateway::TEST_AMOUNT_CENTS);
+        }
+
+        $gateway = $gateways->forBooking($booking);
         $method = PaymentMethod::from($request->string('method')->value());
 
         $session = $gateway->createCheckout(

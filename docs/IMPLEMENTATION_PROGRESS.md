@@ -1176,3 +1176,11 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Off unless `PAYMENT_GATEWAY=payfast` and merchant ID, key and passphrase are set. Sandbox refused on the live site.
 - Tests: `PayfastGatewayTest` (17). Finance and Website groups: 193 passed. Full suite not run yet.
 - Not done: a real sandbox payment (PayFast's sandbox returned errors for its own example form on 21 Dec 2026), the lodge's live merchant account, deployment.
+
+### PayFast released switched off; R5 test mode (21 Dec 2026)
+
+- Released to production as deployment 50 (`a0d1680`): PayFast reads the lodge's live merchant details (sandbox off, source-address check on), but `PAYMENT_GATEWAY` is not set, so guests see bank transfer only.
+- PayFast's sandbox kept failing (Error 500, even for PayFast's own example) while status.payfast.io called it Operational, so the owner chose one real R5 payment instead.
+- Test mode (`PAYFAST_TEST_EMAIL`): while PayFast is not on for guests, only bookings whose guest e-mail equals that address are offered PayFast on their booking page, and they are charged R5 (`PayfastGateway::TEST_AMOUNT_CENTS`). Such a payment does not confirm the booking. Everyone else still sees bank transfer only. Remove the setting after the test.
+- The live site has no bank details yet, so the public booking form takes no bookings; the test booking is made by staff in the admin area.
+- Tests: `PayfastGatewayTest` 20.

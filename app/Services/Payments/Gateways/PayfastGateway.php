@@ -40,6 +40,9 @@ class PayfastGateway implements PaymentGateway
         '144.126.193.139/32',
     ];
 
+    /** What a booking in PayFast test mode is charged: R5, PayFast's minimum. */
+    public const TEST_AMOUNT_CENTS = 500;
+
     public function __construct()
     {
         if (! self::configured()) {

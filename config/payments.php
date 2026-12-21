@@ -32,6 +32,13 @@ return [
             'passphrase' => env('PAYFAST_PASSPHRASE'),
             'sandbox' => (bool) env('PAYFAST_SANDBOX', true),
             'check_source_ip' => (bool) env('PAYFAST_CHECK_SOURCE_IP', true) || env('APP_ENV') === 'production',
+
+            /*
+            | Test mode: while PayFast is not switched on for guests (PAYMENT_GATEWAY is not "payfast"), bookings made
+            | with exactly this e-mail address may pay through PayFast, and are charged only R5 (PayFast's
+            | minimum, PayfastGateway::TEST_AMOUNT_CENTS). Everyone else still sees bank transfer only. Remove it once the test has passed.
+            */
+            'test_email' => env('PAYFAST_TEST_EMAIL'),
         ],
     ],
 ];

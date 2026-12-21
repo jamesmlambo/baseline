@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
+use App\Models\Booking;
 use App\Services\Payments\Contracts\PaymentGateway;
 use App\Services\Payments\Gateways\FakeGateway;
 use App\Services\Payments\Gateways\PayfastGateway;
@@ -42,6 +43,32 @@ class PaymentGatewayManager
         } catch (InvalidArgumentException) {
             return false;
         }
+    }
+
+    /** Whether this booking may pay online: everyone once a provider is on, or the PayFast test booking. */
+    public function takesOnlinePaymentsFor(Booking $booking): bool
+    {
+        return $this->takesOnlinePayments() || $this->isPayfastTestBooking($booking);
+    }
+
+    /** The gateway this booking pays through. */
+    public function forBooking(Booking $booking): PaymentGateway
+    {
+        return $this->isPayfastTestBooking($booking) ? $this->driver('payfast') : $this->default();
+    }
+
+    /**
+     * PayFast test mode: PayFast is set up but not switched on for guests, and this booking was made with the
+     * configured test e-mail address. Such a booking is charged only the test amount.
+     */
+    public function isPayfastTestBooking(Booking $booking): bool
+    {
+        $testEmail = trim((string) config('payments.gateways.payfast.test_email'));
+
+        return $testEmail !== ''
+            && self::payfastUsable()
+            && ! $this->takesOnlinePayments()
+            && strcasecmp(trim((string) $booking->lead_guest_email), $testEmail) === 0;
     }
 
     /** PayFast with all its details set, and never the sandbox on the live site. */

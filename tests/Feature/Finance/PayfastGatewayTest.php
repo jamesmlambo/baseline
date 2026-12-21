@@ -41,7 +41,7 @@ beforeEach(function (): void {
     Http::preventStrayRequests();
 });
 
-function payfastBooking(): Booking
+function payfastBooking(array $overrides = []): Booking
 {
     $type = financeRoomType();
 
@@ -59,6 +59,7 @@ function payfastBooking(): Booking
         'country' => 'ZA',
         'payment_method' => 'instant_eft',
         'accept_terms' => '1',
+        ...$overrides,
     ]);
 
     return Booking::query()->sole();
@@ -286,3 +287,63 @@ it('converts PayFast rand amounts to cents exactly', function (string $rand, int
     ['0.29', 29],
     ['1234.56', 123_456],
 ]);
+
+/** Test mode: PayFast set up, not switched on for guests, test e-mail set. */
+function payfastTestMode(): void
+{
+    setBankDetails();
+    config([
+        'payments.gateway' => 'fake',
+        'payments.fake_allowed' => false,
+        'payments.gateways.payfast.test_email' => ' lerato@example.TEST ',
+    ]);
+}
+
+it('PAY-05 test mode lets only the test e-mail pay through PayFast, charging R5, and the booking stays unconfirmed', function (): void {
+    payfastTestMode();
+    $booking = payfastBooking(['payment_method' => 'eft']);
+
+    test()->get(route('booking.show', $booking->public_token))
+        ->assertOk()
+        ->assertSee('PayFast test payment')
+        ->assertSee('R 5.00', false)
+        ->assertSee('Pay with Instant EFT');
+
+    $location = (string) test()->post(route('booking.pay', $booking->public_token), ['method' => 'card'])->headers->get('Location');
+    $payment = Payment::query()->sole();
+
+    expect($payment->gateway)->toBe('payfast')
+        ->and($payment->amount_cents->cents)->toBe(500)
+        ->and($location)->toContain('/payments/payfast/');
+
+    test()->get($location)->assertOk()->assertSee('name="amount" value="5.00"', false);
+
+    payfastConfirms();
+    sendPayfastItn($payment)->assertOk()->assertJson(['outcome' => 'succeeded']);
+
+    expect($payment->fresh()->status)->toBe(PaymentRecordStatus::Succeeded)
+        ->and($booking->fresh()->status)->not->toBe(BookingStatus::Confirmed);
+});
+
+it('PAY-05 test mode offers every other guest bank transfer only', function (): void {
+    payfastTestMode();
+    $booking = payfastBooking(['payment_method' => 'eft', 'email' => 'someone.else@example.test']);
+
+    test()->get(route('booking.show', $booking->public_token))
+        ->assertOk()
+        ->assertDontSee('PayFast test payment')
+        ->assertDontSee('Pay with Instant EFT');
+
+    test()->post(route('booking.pay', $booking->public_token), ['method' => 'card'])
+        ->assertRedirect(route('booking.show', $booking->public_token));
+
+    expect(Payment::query()->where('gateway', 'payfast')->exists())->toBeFalse();
+});
+
+it('PAY-05 charges the real amount once PayFast is switched on for everyone, even for the test e-mail', function (): void {
+    config(['payments.gateways.payfast.test_email' => 'lerato@example.test']);
+    [$booking, $payment] = startPayfastPayment();
+
+    expect($payment->amount_cents->cents)->toBeGreaterThan(500)
+        ->and(app(PaymentGatewayManager::class)->isPayfastTestBooking($booking))->toBeFalse();
+});
