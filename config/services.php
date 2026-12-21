@@ -36,6 +36,17 @@ return [
     ],
 
     // NOTIF-02: web push to staff phones. Keys are made with `php artisan push:keys` and kept only in .env.
+    /*
+     * ATT-01: the Hikvision clock terminal pushes clock-ins to /webhooks/attendance/hikvision/{token}
+     * ("HTTP Listening" on the device). Off until the on-site test passes (docs/HIKVISION_POC.md).
+     * The token is a long random secret; the serial is stored on every punch from this terminal.
+     */
+    'hikvision' => [
+        'enabled' => (bool) env('HIKVISION_PUSH_ENABLED', false),
+        'token' => env('HIKVISION_PUSH_TOKEN'),
+        'device_serial' => env('HIKVISION_DEVICE_SERIAL'),
+    ],
+
     'webpush' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),

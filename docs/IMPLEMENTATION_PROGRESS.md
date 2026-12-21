@@ -1101,3 +1101,68 @@ Laravel Cloud restarted the production server four times on 7 Dec 2026 (11:18, 1
 - **Monitoring.** `App\Services\Operations\MemoryWatch` writes a log line only when something is heavy or slow: `Memory: scheduled task` (task name), `Memory: heavy request` (route pattern only, via `RecordHeavyRequests`), and `Memory: long-running process` once an hour for `mail:listen`, which now stops itself to be started fresh if it passes `MEMORY_RECYCLE_MB` (160). Limits are in `config/operations.php`.
 - **Still suspected, not changed.** Opening or saving a very large email holds the whole message in memory several times over (`MessageStore`); a full-size phone photo is opened whole to strip its metadata (`StripImageMetadata`). Neither happened before any of the four restarts. The new log lines will name them if they do.
 - **Not verified.** The effect on Cloud can only be measured after a deploy (`cloud environment:metrics production --period=24h`).
+
+## Second independent verification answered (8 Dec 2026)
+
+Report: `docs/CODE_REVIEW_VERIFICATION_2.md`. Answer, with the status of every item: `docs/CODE_REVIEW_RESPONSE_3.md`. All on branch `review/code-review-fixes`; nothing merged into `main`.
+
+- **Pictures (SEC-08).** Cleaning moved from after storage to before it. `App\Support\CleaningFilesystem` replaces the media library's file step; `App\Support\PictureCleaner` re-encodes with GD (ImageMagick only to shrink a picture over the pixel budget) and `App\Support\PictureInspector` reads the saved file back to confirm no EXIF, XMP or IPTC block is left. The `StripImageMetadata` listener is gone; older notes that name it describe the earlier design.
+- **Staff phones (MP-01, MP-04).** A push address is written only by `ClaimPushAddress`, in its lock. An earlier session on the same phone is signed out for good. A phone whose owner is no longer staff, or that has not been used for `STAFF_DEVICE_IDLE_DAYS` (60), is signed out.
+- **Email Centre (MAIL-01).** New table `mail_held_messages`: emails that were too large or not handed over, kept by folder, numbering and number, asked for again on later runs and counted on the Mailboxes list.
+- **Not verified.** ImageMagick on Cloud, a real IMAP server, real phones and a real TV. These are for the staging environment.
+
+## Automated quality checks (8 Dec 2026)
+
+Larastan (level 5, existing findings baselined), Pint check, Composer and npm audits, Gitleaks, a test-database safety guard and a GitHub Actions workflow were added on `review/code-review-fixes`; the staff and TV apps got lint, warning, manifest, source-rule, dependency and secret checks on `review/quality-checks`. Both apps pass on GitHub. The website’s dependency audit fails on 40 real advisories and three jobs cannot install packages because of a dead lock-file address; both wait for the owner’s approval of dependency updates. Full detail, results and costs: `docs/QUALITY_ASSURANCE.md`.
+
+## PHP packages updated, checks green on GitHub (8 Dec 2026)
+
+With the owner’s approval, `composer update` within the existing version limits (commit `bb2e640`): 0 advisories left of 40, and the dead lock-file address is gone. All 7 website jobs pass on GitHub’s Linux runner at `d0fa7c8`: 996 tests, with ImageMagick. Staging runs the updated branch and was checked by script; the admin panel screens were not, because no staging admin account has two-step sign-in set up. Later the same day, at the owner's request, the package update alone was released: `main` moved from `08e2cc1` to `8c45ef4` and production deployed it successfully. Nothing else from the review branch was merged. The PHPStan, Android Lint and Kotlin baselines are technical debt, not resolved findings. Detail: `docs/DEPENDENCY_UPGRADE_REPORT.md` and `docs/QUALITY_ASSURANCE.md`.
+
+## Third independent verification answered (8 Dec 2026)
+
+`docs/CODE_REVIEW_VERIFICATION_3.md` kept as received; answered in `docs/CODE_REVIEW_RESPONSE_4.md`. Production stays on `8c45ef4`; nothing merged into `main`.
+
+- Fixed in source: R3-01 (checks test the merge, release gate), R3-02 and R3-03 (photo storage read-back, pixel budget, allow-list check), R3-04 (one time limit and lock for a mail sync), R3-06 (staff sign-out and TV sleep clock, in the two app repositories), R3-07 (test isolation, D-03), R3-08 in part (accepted exceptions pinned).
+- `main` merged into the review branch; runtime packages identical on both.
+- Verified on GitHub's Linux runner with ImageMagick: all jobs and the release gate pass (1036 tests). The production commit run there fails two photo-data tests (finding N-1 in the response).
+- Verified on staging: two-step sign-in with a real authenticator code for the made-up administrator, 87 admin pages, staff panel, staff and TV APIs.
+- Still open: phones, TV, real IMAP, Cloud's ImageMagick, restore drill, branch protection, database history of one day.
+
+## Fourth independent verification answered (8 Dec 2026)
+
+`docs/CODE_REVIEW_VERIFICATION_4.md` kept as received; answered in `docs/CODE_REVIEW_RESPONSE_5.md`. Production stays on `8c45ef4`; nothing merged into `main`; the photo hotfix is not released.
+
+- Photo-privacy hotfix (N-1) prepared from `8c45ef4` on local branch `hotfix/photo-privacy` (`bf2801f`): 10 files, no package or migration change. Not on GitHub yet, so not checked there.
+- Fixed in source: R4-01 (checks describe the commit they checked out, no skipping), R4-02 (one bounded upload copy, verified cleanup), R4-03 (exact block shapes, GIF limits), R4-04 (Email Centre forward-only clock, turns, writes only while holding the folder), R4-07 (staging seeder refuses any other database), R4-08 (exceptions pinned by content, test guard for read/write servers), R4-05 and R4-06 in the app repositories.
+- Read on production with permission: ImageMagick, GD and EXIF installed, 256 MB PHP limit, `pg_dump` present; 35 backup archives, newest 8 Dec 16:00; one day of point-in-time recovery. No archive restored.
+- Staging cannot reach production: different clusters, servers, passwords, buckets and keys; staging's credentials refused by production's server.
+- Verified on staging with made-up records: bookings, invoices, credit note, payment, check-in and check-out, attendance and corrections, staff tasks, staff messages, photographs (small, broken, 12-megapixel), TV pairing, guest requests and messages.
+- Verified on GitHub: website `a0a72d1` all jobs green (1,098 tests with ImageMagick); staff app `75d60d4` and TV app `b216869` green.
+- Written: `docs/DEVICE_TEST_PROCEDURES.md`, `docs/RELEASE_CHECKLIST.md`.
+- Found: task, review and work-activity photos are stored on the instance's own disk on Cloud and would be lost at a deployment; production reports its environment name as `staging`.
+- Still open: hotfix on GitHub and owner's approval, phones, TV, real IMAP, restore drill, branch protection, inventory of stored pictures.
+
+## Photo-privacy hotfix released (13 Dec 2026)
+
+On the owner's approval, `main` was fast-forwarded from `8c45ef4` to `bf2801f` (`hotfix/photo-privacy`; the dependency security updates are kept). Laravel Cloud deployment 46 succeeded at 06:56 UTC. Read-only checks afterwards: `/up` answers 200, the new picture cleaner is loaded, ImageMagick is present, the 12-megapixel budget is in force. Not yet done: a signed-in upload on the live site, a memory reading, and the inventory of pictures stored before the release. The review branch still has to merge `main` back in before its own release.
+
+## Payments, photo and dependency fix released (16 Dec 2026)
+
+On the owner's approval, `main` was fast-forwarded from `bf2801f` to `d0d9551` (`hotfix/payments-and-photos`). The Laravel Cloud deployment succeeded at 17:20 UTC.
+
+- N5-06: the fake payment provider runs only with `PAYMENT_FAKE_ALLOWED=true` and never in an environment named `production`. Without a provider guests are offered EFT only; without bank details either, the booking form asks them to contact the lodge.
+- N5-02 and N5-03: an upload is refused if its cleaned copy cannot be stored, and removal of the original is confirmed.
+- laravel/framework 13.46.0 and Symfony 8.2.2 (advisories published 16 Dec). No migrations.
+- Tested before release: 1,003 tests locally, all six GitHub jobs (run 49796240757). Not run on staging.
+- Read-only checks afterwards: `/up` 200, fake provider refused, no dev payment routes, methods `eft` only, debug off.
+- Still open: bank details are not set on production, so website booking is closed until they are; the environment is still named `staging`; three fake-paid bookings (R 9 200) need the owner's decision; the 30-minute hold is short for EFT; the fix is not yet merged into the review branch, and staging will need `PAYMENT_FAKE_ALLOWED=true` once it is.
+
+## Hikvision clock terminal: push receiver (21 Dec 2026)
+
+Pre-launch work paused at the owner's request; development continues on the review line.
+
+- Device settings read on site (read-only, owner signed in): firmware V4.39.180, HTTP Listening available, clock on SAST, attendance mode Auto, employee IDs are plain numbers. Recorded in `docs/HIKVISION_POC.md`.
+- Built: `POST /webhooks/attendance/hikvision/{token}`. The device pushes each event; only access events naming a person become punches; heartbeats and failed attempts are ignored; pictures and names are never stored (DEC-07); duplicates are ignored (ATT-02); unknown IDs are kept unmatched. Off unless `HIKVISION_PUSH_ENABLED=true` with a token of at least 32 characters and the device serial.
+- Tests: `HikvisionPushTest` (8). Staff and Quality groups: 258 passed, 4 skipped. Full suite not run.
+- Not done: the test with the real device (needs the owner's go-ahead to save the HTTP Listening address on the device), certificate behaviour over HTTPS, outage recovery. Not on staging or production.

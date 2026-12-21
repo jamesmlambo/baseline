@@ -115,12 +115,12 @@ Only requirements that have been worked on are listed. Everything else is still 
 | EMP-02 | Rosters, leave, holidays, changes, cover | Tested | `Roster`, `LeaveManager`, roster screens | `AttendanceTest`, `PeopleTest`, `PeopleScreensTest` |
 | EMP-03 | Staff see only their own; owner/managers see all | Tested | `PeopleRecordPolicy`, My shifts/leave/attendance | `PeopleTest`, `PeopleScreensTest` |
 | EMP-04 | Off duty never absent; no non-urgent notices | Tested | `AttendanceCalculator`, `StaffAlert::via` | `AttendanceTest` |
-| ATT-01 | AttendanceSource: CSV, manual, Hikvision | Tested (Hikvision stub until POC) | `CsvAttendanceSource`, `PunchRecorder::manual`, `HikvisionAttendanceSource` | `AttendanceTest` |
+| ATT-01 | AttendanceSource: CSV, manual, Hikvision | Tested (Hikvision push receiver tested with sample events; real device pending POC) | `CsvAttendanceSource`, `PunchRecorder::manual`, `PunchRecorder::recordFromDevice`, `HikvisionEventReader`, `HikvisionEventController` | `AttendanceTest`, `HikvisionPushTest` |
 | ATT-02 | Raw punches separate, idempotent import | Tested | `PunchRecorder::import`, `AttendancePunch::dedupKey` | `AttendanceTest`, `PeopleScreensTest` |
 | ATT-03 | Statuses and clock windows per shift | Tested | `AttendanceCalculator`, `Shift::windowOn` | `AttendanceTest` |
 | ATT-04 | Corrections with permission, reason, audit | Tested | `AttendanceCorrections` | `AttendanceTest`, `PeopleScreensTest` |
 | ATT-05 | Monthly payroll-ready CSV | Tested | `AttendanceExport` | `AttendanceTest` |
-| ATT-06 | Hikvision POC document | Written (device test not done) | `docs/HIKVISION_POC.md` | — |
+| ATT-06 | Hikvision POC document | Device settings recorded 21 Dec 2026; device tests not done | `docs/HIKVISION_POC.md` | — |
 | LSR-01 | Bookable services catalogue; spa price list and Leisure Facilities page (day visit, VIP areas) with photos | Tested | `Service`, Services screen, `PageController`, `site/page.blade.php` | `LeisureTest`, `LeisureScreensTest`, `SpaPageTest`, `LeisureFacilitiesPageTest` |
 | LSR-02 | Slots, capacity, hours, notice, cancellation, payment | Tested (online public payment later) | `ServiceAvailability`, `ServiceBookings` | `LeisureTest`, `LeisureScreensTest` |
 | LSR-03 | Spa needs therapist + room | Tested | `ServiceBookings::hold`, exclusion constraint | `LeisureTest` |

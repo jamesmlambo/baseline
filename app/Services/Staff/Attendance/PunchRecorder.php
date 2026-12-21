@@ -85,6 +85,40 @@ class PunchRecorder
     }
 
     /**
+     * ATT-01/02: one punch pushed by a clock terminal. The terminal authenticates through its secret
+     * link, so there is no user and no import batch. Returns false for a duplicate (the terminal
+     * may send the same event again).
+     */
+    public function recordFromDevice(PunchData $item): bool
+    {
+        $employeeId = Employee::query()->where('device_person_id', $item->devicePersonId)->value('id');
+
+        $inserted = DB::table('attendance_punches')->insertOrIgnore([
+            'source' => $item->source->value,
+            'device_serial' => $item->deviceSerial,
+            'device_person_id' => $item->devicePersonId,
+            'employee_id' => $employeeId,
+            'punched_at' => $item->punchedAt->toIso8601String(),
+            'direction' => $item->direction->value,
+            'verify_mode' => $item->verifyMode,
+            'dedup_key' => AttendancePunch::dedupKey($item->source, $item->deviceSerial, $item->devicePersonId, $item->punchedAt, $item->direction),
+            'raw' => json_encode($item->raw),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($inserted === 0) {
+            return false;
+        }
+
+        if ($employeeId !== null) {
+            $this->recalculate([$employeeId => [$item->punchedAt->setTimezone('Africa/Johannesburg')->toDateString() => true]]);
+        }
+
+        return true;
+    }
+
+    /**
      * ATT-01/04: a punch entered by hand (e.g. the terminal was down), with a reason.
      */
     public function manual(Employee $employee, CarbonImmutable $punchedAt, PunchDirection $direction, string $reason, User $by): AttendancePunch

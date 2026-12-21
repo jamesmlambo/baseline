@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AppStartController;
 use App\Http\Controllers\Dev\FakeGatewayController;
 use App\Http\Controllers\EmployeePhotoController;
+use App\Http\Controllers\HikvisionEventController;
 use App\Http\Controllers\IcalExportController;
 use App\Http\Controllers\MailCentreController;
 use App\Http\Controllers\PaymentWebhookController;
@@ -90,6 +91,12 @@ Route::middleware('web')->prefix('email-centre')->whereNumber(['message', 'attac
 Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('webhooks.payments');
+
+// ATT-01: clock-ins pushed by the Hikvision terminal (secret link; off until the on-site test passes).
+// After an outage the terminal replays its stored events at about two a second, hence the higher limit.
+Route::post('/webhooks/attendance/hikvision/{token}', HikvisionEventController::class)
+    ->middleware('throttle:600,1')
+    ->name('webhooks.hikvision');
 
 if (PaymentGatewayManager::fakeAllowed()) {
     Route::get('/dev/fake-gateway', [FakeGatewayController::class, 'show'])->middleware('signed')->name('dev.fake-gateway.show');

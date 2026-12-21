@@ -1,6 +1,8 @@
 # Hikvision terminal — proof of concept (ATT-06)
 
-**Status: NOT STARTED. Needs the real device on site.** Until this passes, attendance comes from CSV exports and authorised manual entries (People › Attendance). The code adapter is `App\Services\Staff\Attendance\HikvisionAttendanceSource`, which deliberately refuses to run.
+**Status: IN PROGRESS (21 Dec 2026).** Device settings read on site; the push receiver is built and tested with sample events, but not yet with the real device. Until the tests below pass, attendance comes from CSV exports and authorised manual entries (People › Attendance), and the receiver stays off (`HIKVISION_PUSH_ENABLED=false`).
+
+**Chosen route: push ("HTTP Listening").** The website runs on Laravel Cloud and cannot reach the lodge network, so the device sends each event to the website instead: `POST /webhooks/attendance/hikvision/{token}` (`HikvisionEventController`, `HikvisionEventReader`, `PunchRecorder::recordFromDevice`). The long secret token in the link is the device's only credential; a wrong token or a switched-off receiver gives 404. The pull adapter `HikvisionAttendanceSource` (ISAPI from the server) stays a stub that refuses to run.
 
 Device: **Hikvision DS-K1T342MFWX-E1** (face / fingerprint, with PIN or M1 card as the alternative — DEC-07).
 
@@ -13,14 +15,29 @@ Device: **Hikvision DS-K1T342MFWX-E1** (face / fingerprint, with PIN or M1 card 
 
 | Item | Result |
 |---|---|
-| Firmware version (Configuration › System › Device information) | _to fill_ |
-| Device serial number | _to fill_ |
-| Network: fixed IP / VLAN, reachable from the app server? | _to fill_ |
-| Protocol chosen: **ISAPI** (app pulls events over HTTPS on the LAN) or **ISUP / EHome** (device pushes to the server) | _to fill_ |
-| HTTPS with a valid certificate, or HTTP on an isolated network only | _to fill_ |
-| Device clock: timezone set to SAST (UTC+2), NTP server | _to fill_ |
+| Firmware version (Configuration › System › Device information) | V4.39.180 build 250912 (web V5.2.1_R0401), read 21 Dec 2026 |
+| Device serial number | GL3359086 |
+| Network: fixed IP / VLAN, reachable from the app server? | Wired, DHCP (192.168.18.148 on 21 Dec), internet access via the lodge router. Not reachable from Cloud, so push is used. A DHCP reservation is advised |
+| Protocol chosen: **ISAPI** (app pulls events over HTTPS on the LAN) or **ISUP / EHome** (device pushes to the server) | **HTTP Listening** (System and Maintenance › Network › Network Service): device pushes events over HTTPS to a domain and URL. ISUP 5.0 also offered but not used (needs a Hikvision server) |
+| HTTPS with a valid certificate, or HTTP on an isolated network only | HTTPS to the website. Whether the device checks the certificate: _to test_. Laptop test uses HTTP on the lodge LAN only |
+| Device clock: timezone set to SAST (UTC+2), NTP server | Clock matched SAST on 21 Dec (10:24 event at 10:26). NTP setting not read |
 | Sample event (paste one, redact names): `employeeNoString`, `time`, `attendanceStatus`, `currentVerifyMode`, `serialNo` | _to fill_ |
-| How the person ID maps to our employee (`Employee › ID on the clock terminal`) | _to fill_ |
+| How the person ID maps to our employee (`Employee › ID on the clock terminal`) | Employee ID on the device: plain numbers (1 to 14 in use, 12 people). Enter the same number on each employee |
+
+Other settings seen: attendance mode **Auto** (check in/out decided by the device's schedule, sent as `attendanceStatus` checkIn/checkOut); 12 people, all with a fingerprint, 8 with a face, no cards; three people have the device's Administrator role; 27,594 of 150,000 events stored.
+
+## Laptop test (before any live use)
+1. On the laptop `.env`: `HIKVISION_PUSH_ENABLED=true`, a new `HIKVISION_PUSH_TOKEN` (at least 32 random characters), `HIKVISION_DEVICE_SERIAL=GL3359086`.
+2. Serve the laptop app on the lodge network and point HTTP Listening at it (laptop IP, port, URL `/webhooks/attendance/hikvision/<token>`, protocol HTTP). Saving this on the device needs the owner's go-ahead.
+3. Clock in, then check People › Clock events. Record one sample event below.
+4. Afterwards clear the HTTP Listening address on the device again.
+
+## Laptop test results so far (21 Dec 2026)
+- The device posts `multipart/form-data` with one text part named `AccessControllerEvent` holding the JSON event; no picture part was seen. Heartbeats (`eventType: heartBeat`) arrive between events.
+- Clock-ins arrive as major type 5 with `employeeNoString`, `dateTime` with `+02:00`, `currentVerifyMode`, and `attendanceStatus` (`checkIn`) when set; older ones have no status and are stored as direction "unknown". Door, network and failed-fingerprint events (major 2 and 3, and 5 without a person) are ignored.
+- On first connection the device **replays every stored event, oldest first, about two a second** (27,594 events from 8 July: roughly four hours). This also shows how it recovers after an outage. The route limit was raised to 600 a minute for this reason.
+- A factory reset sets the time zone to **GMT+08:00 (Beijing)** while the screen still shows the right local time, so punches arrive with `+08:00` and are stored six hours early. **After any reset, set Time Zone to (GMT+02:00), DST off, and sync the time** (the list has no Pretoria entry; "Athens, Jerusalem" with DST off is UTC+2). Done on 21 Dec 2026 after the owner's factory reset (people re-enrolled from scratch; new employee IDs start at 101 to avoid mixing with the laptop's test history).
+- The device has no way to clear events only: the web pages offer none, and the device's Delete Data menu has only "Person Data" (which deletes staff and their biometrics; do not use).
 
 ## Tests to pass
 
