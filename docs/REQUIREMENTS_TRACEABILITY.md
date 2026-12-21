@@ -52,7 +52,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | PAY-02 | Sequential numbering (LN-), branded one-page PDFs with logo and terms; reception QR and PAID/UNPAID stamp (verify-online QR removed, client decision); Invoices section (view, search, issue against bookings, email, WhatsApp); invoice emailed and SMS sent on payment | Tested | `DocumentNumberer`, `DocumentPdf`, `InvoiceDelivery`, `IssueBookingInvoice`, `InvoiceResource` | `PaymentsTest`, `OnlineBookingTest`, `InvoicesTest`, `DocumentLayoutTest`, `ReferenceNumbersTest` |
 | PAY-03 | Issued documents immutable | Tested | `IsIssuedDocument` | `PaymentsTest` |
 | PAY-04 | Quotation → invoice | Tested | `DocumentIssuer::convertQuotation` | `PaymentsTest` |
-| PAY-05 | Gateway interface + fake driver | Tested (real provider pending PEND-07) | `PaymentGateway`, `FakeGateway` | `OnlineBookingTest` |
+| PAY-05 | Gateway interface + fake driver; PayFast driver | Tested; PayFast built 21 Dec 2026, sandbox payment not yet completed (sandbox was down) | `PaymentGateway`, `FakeGateway`, `PayfastGateway`, `PayfastRedirectController` | `OnlineBookingTest`, `PayfastGatewayTest` |
 | PAY-06 | Signatures, duplicates, out-of-order | Tested | `WebhookProcessor` | `PaymentsTest` |
 | PAY-07 | Manual EFT verified by authorised staff | Tested | `VerifyEftPayment` | `PaymentsTest`, `FinanceAdminTest` |
 | PAY-08 / DEC-06 | Dual-approval refunds | Tested (code + DB) | `RefundWorkflow`, CHECK | `PaymentsTest`, `FinanceAdminTest` |

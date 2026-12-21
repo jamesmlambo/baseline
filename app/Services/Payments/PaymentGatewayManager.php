@@ -6,6 +6,7 @@ namespace App\Services\Payments;
 
 use App\Services\Payments\Contracts\PaymentGateway;
 use App\Services\Payments\Gateways\FakeGateway;
+use App\Services\Payments\Gateways\PayfastGateway;
 use InvalidArgumentException;
 
 /**
@@ -26,6 +27,7 @@ class PaymentGatewayManager
     {
         return match (true) {
             $name === 'fake' && self::fakeAllowed() => app(FakeGateway::class),
+            $name === 'payfast' && self::payfastUsable() => app(PayfastGateway::class),
             default => throw new InvalidArgumentException("Payment gateway [{$name}] is not configured."),
         };
     }
@@ -40,6 +42,12 @@ class PaymentGatewayManager
         } catch (InvalidArgumentException) {
             return false;
         }
+    }
+
+    /** PayFast with all its details set, and never the sandbox on the live site. */
+    public static function payfastUsable(): bool
+    {
+        return PayfastGateway::configured() && ! (PayfastGateway::sandbox() && app()->isProduction());
     }
 
     public static function fakeAllowed(): bool

@@ -19,6 +19,7 @@ use App\Http\Controllers\Site\FaqController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\NewsController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\PayfastRedirectController;
 use App\Http\Controllers\Site\PriceListController;
 use App\Http\Controllers\Site\RedirectController;
 use App\Http\Controllers\Site\RoomController;
@@ -87,6 +88,11 @@ Route::middleware('web')->prefix('email-centre')->whereNumber(['message', 'attac
     Route::get('/messages/{message}/body', [MailCentreController::class, 'body'])->name('email-centre.body');
     Route::get('/attachments/{attachment}', [MailCentreController::class, 'attachment'])->name('email-centre.attachment');
 });
+
+// PAY-05: hands the guest to PayFast's hosted page (PayFast takes a signed form POST, not a link).
+Route::get('/payments/payfast/{reference}', PayfastRedirectController::class)
+    ->middleware('signed')
+    ->name('payments.payfast.redirect');
 
 Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')

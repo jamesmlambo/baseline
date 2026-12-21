@@ -1166,3 +1166,13 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Built: `POST /webhooks/attendance/hikvision/{token}`. The device pushes each event; only access events naming a person become punches; heartbeats and failed attempts are ignored; pictures and names are never stored (DEC-07); duplicates are ignored (ATT-02); unknown IDs are kept unmatched. Off unless `HIKVISION_PUSH_ENABLED=true` with a token of at least 32 characters and the device serial.
 - Tests: `HikvisionPushTest` (8). Staff and Quality groups: 258 passed, 4 skipped. Full suite not run.
 - Not done: the test with the real device (needs the owner's go-ahead to save the HTTP Listening address on the device), certificate behaviour over HTTPS, outage recovery. Not on staging or production.
+
+## PayFast online payments (21 Dec 2026)
+
+- Owner chose PayFast. Built on branch `feature/payfast` from the live code (`b04ed79`), not on the review line.
+- `PayfastGateway` follows PayFast's developer docs (read 21 Dec 2026): signed checkout form (documented field order, `urlencode`, passphrase, MD5), ITN accepted only after the four checks PayFast lists (signature, PayFast address, amount, server `VALID`), plus our merchant ID. Duplicate ITNs and wrong amounts are handled by the existing webhook pipeline.
+- Guest goes to `/payments/payfast/{reference}` (signed link, open payments only), which posts the form to PayFast. No guest personal details are sent.
+- Refunds: PayFast Refunds API when PayFast pays back to the original method; otherwise staff are told to refund in the PayFast dashboard.
+- Off unless `PAYMENT_GATEWAY=payfast` and merchant ID, key and passphrase are set. Sandbox refused on the live site.
+- Tests: `PayfastGatewayTest` (17). Finance and Website groups: 193 passed. Full suite not run yet.
+- Not done: a real sandbox payment (PayFast's sandbox returned errors for its own example form on 21 Dec 2026), the lodge's live merchant account, deployment.
