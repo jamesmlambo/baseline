@@ -1184,3 +1184,9 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Test mode (`PAYFAST_TEST_EMAIL`): while PayFast is not on for guests, only bookings whose guest e-mail equals that address are offered PayFast on their booking page, and they are charged R5 (`PayfastGateway::TEST_AMOUNT_CENTS`). Such a payment does not confirm the booking. Everyone else still sees bank transfer only. Remove the setting after the test.
 - The live site has no bank details yet, so the public booking form takes no bookings; the test booking is made by staff in the admin area.
 - Tests: `PayfastGatewayTest` 20.
+
+### R5 live test and sender-address check (21 Dec 2026)
+
+- Owner paid R5 on test booking LN-999Y4Z. PayFast accepted the checkout (merchant details and signature correct), and its ITN reached the site at 15:44 SAST with a valid signature.
+- The ITN was refused (401) only by the sender-address check: it came from 13.245.74.88 (Amazon EC2, af-south-1), outside PayFast's published ranges and not behind www/w1w/w2w/sandbox.payfast.co.za.
+- Owner approved dropping that check. ITNs must still match the merchant ID, carry PayFast's passphrase-salted signature and be confirmed `VALID` by PayFast's server; addresses outside the published list are logged. `PAYFAST_CHECK_SOURCE_IP` removed.

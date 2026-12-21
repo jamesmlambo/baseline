@@ -13,6 +13,7 @@ use App\Services\Payments\PaymentGatewayManager;
 use App\Support\Money;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -34,7 +35,6 @@ beforeEach(function (): void {
             'merchant_key' => '46f0cd694581a',
             'passphrase' => PAYFAST_TEST_PASSPHRASE,
             'sandbox' => true,
-            'check_source_ip' => true,
         ],
     ]);
 
@@ -188,7 +188,6 @@ it('PAY-06 refuses a PayFast ITN that fails a security check, and the booking st
 })->with([
     'tampered signature' => [[], str_repeat('0', 32), PAYFAST_SOURCE_IP, 'VALID'],
     'another merchant' => [['merchant_id' => '10000101'], null, PAYFAST_SOURCE_IP, 'VALID'],
-    'not from PayFast' => [[], null, '203.0.113.9', 'VALID'],
     'PayFast does not confirm it' => [[], null, PAYFAST_SOURCE_IP, 'INVALID'],
 ]);
 
@@ -346,4 +345,14 @@ it('PAY-05 charges the real amount once PayFast is switched on for everyone, eve
 
     expect($payment->amount_cents->cents)->toBeGreaterThan(500)
         ->and(app(PaymentGatewayManager::class)->isPayfastTestBooking($booking))->toBeFalse();
+});
+
+it('PAY-06 accepts a PayFast-confirmed ITN from outside the published addresses, and logs the address', function (): void {
+    [, $payment] = startPayfastPayment();
+    payfastConfirms();
+    Log::spy();
+
+    sendPayfastItn($payment, ip: '13.245.74.88')->assertOk()->assertJson(['outcome' => 'succeeded']);
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => $context === ['ip' => '13.245.74.88'])->once();
 });

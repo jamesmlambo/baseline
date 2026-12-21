@@ -26,12 +26,16 @@ use Symfony\Component\HttpFoundation\IpUtils;
  *
  * The guest's browser posts a signed form to PayFast's hosted page (PAY-09: card and bank details are entered
  * only there). PayFast then posts an Instant Transaction Notification (ITN) to our webhook. An ITN counts only
- * after all four of PayFast's checks pass: our merchant ID and signature, a PayFast source address, and PayFast's
- * own server confirming the data ("VALID"). The amount is compared by the webhook pipeline.
+ * after our merchant ID, PayFast's signature (salted with the secret passphrase) and PayFast's own server
+ * confirming the data ("VALID") all pass. The amount is compared by the webhook pipeline.
+ *
+ * PayFast's fourth recommended check, the sender's address, is not enforced: on 21 Dec 2026 the first live ITN came
+ * from 13.245.74.88 (Amazon, Cape Town), which is neither in PayFast's published ranges nor behind its hostnames.
+ * The owner chose to rely on the server confirmation instead. An address outside the published ranges is logged.
  */
 class PayfastGateway implements PaymentGateway
 {
-    /** PayFast's published ITN source ranges ("Ports and IP addresses", updated list). */
+    /** PayFast's published ITN source ranges ("Ports and IP addresses"). Used only to log senders outside them. */
     public const SOURCE_RANGES = [
         '197.97.145.144/28',
         '41.74.179.192/27',
@@ -143,10 +147,8 @@ class PayfastGateway implements PaymentGateway
             throw new InvalidWebhookSignature('PayFast ITN signature mismatch.');
         }
 
-        if (config('payments.gateways.payfast.check_source_ip') !== false && ! IpUtils::checkIp((string) $request->ip(), self::SOURCE_RANGES)) {
-            Log::warning('PayFast ITN from an address outside PayFast\'s published ranges.', ['ip' => $request->ip()]);
-
-            throw new InvalidWebhookSignature('PayFast ITN from an unknown address.');
+        if (! IpUtils::checkIp((string) $request->ip(), self::SOURCE_RANGES)) {
+            Log::info('PayFast ITN from an address outside PayFast\'s published ranges; accepted only if PayFast confirms it.', ['ip' => $request->ip()]);
         }
 
         $confirmation = Http::timeout(15)

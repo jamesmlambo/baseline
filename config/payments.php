@@ -22,16 +22,13 @@ return [
 
         /*
         | PayFast. The sandbox (sandbox.payfast.co.za, no real money) is the default and is refused on the live site;
-        | set PAYFAST_SANDBOX=false only with the lodge's own live merchant details. check_source_ip rejects
-        | notifications from outside PayFast's published addresses; it may be turned off only away from production
-        | (a laptop test replays notifications by hand).
+        | set PAYFAST_SANDBOX=false only with the lodge's own live merchant details.
         */
         'payfast' => [
             'merchant_id' => env('PAYFAST_MERCHANT_ID'),
             'merchant_key' => env('PAYFAST_MERCHANT_KEY'),
             'passphrase' => env('PAYFAST_PASSPHRASE'),
             'sandbox' => (bool) env('PAYFAST_SANDBOX', true),
-            'check_source_ip' => (bool) env('PAYFAST_CHECK_SOURCE_IP', true) || env('APP_ENV') === 'production',
 
             /*
             | Test mode: while PayFast is not switched on for guests (PAYMENT_GATEWAY is not "payfast"), bookings made
