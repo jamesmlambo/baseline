@@ -1190,3 +1190,9 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Owner paid R5 on test booking LN-999Y4Z. PayFast accepted the checkout (merchant details and signature correct), and its ITN reached the site at 15:44 SAST with a valid signature.
 - The ITN was refused (401) only by the sender-address check: it came from 13.245.74.88 (Amazon EC2, af-south-1), outside PayFast's published ranges and not behind www/w1w/w2w/sandbox.payfast.co.za.
 - Owner approved dropping that check. ITNs must still match the merchant ID, carry PayFast's passphrase-salted signature and be confirmed `VALID` by PayFast's server; addresses outside the published list are logged. `PAYFAST_CHECK_SOURCE_IP` removed.
+
+### Payment return page (21 Dec 2026)
+
+- A guest coming back from the payment provider now sees what has been recorded: "payment received" (with the amount), "we're confirming your payment" (the page checks again every 5 seconds, 12 times), "still being confirmed", "did not go through", or "we are checking it" (amount mismatch). Cancelling on PayFast's page returns to the booking with "Payment cancelled".
+- The webhook still decides whether money arrived; the page only reports it.
+- Tests: `OnlineBookingTest` 2 new. Full suite 1033 passed.

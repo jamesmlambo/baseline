@@ -55,7 +55,7 @@ class BookingPaymentController extends Controller
         $session = $gateway->createCheckout(
             $booking->payments()->make(['amount_cents' => $amount, 'method' => $method]),
             route('booking.return', $token),
-            route('booking.show', $token),
+            route('booking.show', [$token, 'payment' => 'cancelled']),
         );
 
         $ledger->startOnlinePayment($booking, $method, $amount, $gateway->name(), $session->gatewayReference);
@@ -96,9 +96,9 @@ class BookingPaymentController extends Controller
      * Where the provider sends the guest back. Rendered directly (not redirected) so the
      * provider's flash message survives. The webhook, not this page, decides whether money arrived.
      */
-    public function return(string $token, BookingController $bookings): View
+    public function return(Request $request, string $token, BookingController $bookings): View
     {
-        return $bookings->show($token);
+        return $bookings->afterPayment($token, max(0, min($request->integer('check'), BookingController::AFTER_PAYMENT_CHECKS)));
     }
 
     private function canTakePayment(Booking $booking): bool

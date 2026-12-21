@@ -7,6 +7,7 @@ require_once __DIR__.'/FinanceTestHelpers.php';
 use App\Enums\BookingStatus;
 use App\Enums\PaymentRecordStatus;
 use App\Enums\PaymentStatus;
+use App\Http\Controllers\Site\BookingController;
 use App\Mail\BookingConfirmedMail;
 use App\Mail\BookingReceived;
 use App\Models\Booking;
@@ -232,4 +233,38 @@ it('N5-06 takes no website booking, and says so, when there is neither a payment
 
     $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))->assertSessionHasErrors('payment_method');
     expect(Booking::query()->count())->toBe(0);
+});
+
+it('PAY-05 tells the returning guest the payment is being confirmed, checks again, then thanks them once it is received', function (): void {
+    $booking = reserve();
+    $payment = startFakePayment($booking);
+    $refresh = 'content="5;url='.route('booking.return', [$booking->public_token, 'check' => 1]).'"';
+
+    $this->get(route('booking.return', $booking->public_token))
+        ->assertOk()
+        ->assertSee('confirming your payment')
+        ->assertSee($refresh, false);
+
+    $this->get(route('booking.return', [$booking->public_token, 'check' => BookingController::AFTER_PAYMENT_CHECKS]))
+        ->assertSee('Your payment is still being confirmed')
+        ->assertDontSee('http-equiv="refresh"', false);
+
+    sendFakeWebhook(GatewayEvent::SUCCEEDED, $payment)->assertOk();
+
+    $this->get(route('booking.return', [$booking->public_token, 'check' => 3]))
+        ->assertSee('Thank you, your payment was received')
+        ->assertSee($payment->amount_cents->format())
+        ->assertDontSee('http-equiv="refresh"', false);
+});
+
+it('PAY-05 tells the returning guest when the payment failed, and when they cancelled it', function (): void {
+    $booking = reserve();
+    sendFakeWebhook(GatewayEvent::FAILED, startFakePayment($booking))->assertOk();
+
+    $this->get(route('booking.return', $booking->public_token))
+        ->assertSee('Your payment did not go through')
+        ->assertDontSee('http-equiv="refresh"', false);
+
+    $this->get(route('booking.show', [$booking->public_token, 'payment' => 'cancelled']))->assertSee('Payment cancelled');
+    $this->get(route('booking.show', $booking->public_token))->assertDontSee('Payment cancelled');
 });

@@ -9,6 +9,7 @@ use App\Actions\Bookings\Data\ReservationRequest;
 use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentRecordStatus;
 use App\Exceptions\RoomUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\CaptureCampaign;
@@ -17,6 +18,7 @@ use App\Mail\BookingReceived;
 use App\Models\AccommodationType;
 use App\Models\Booking;
 use App\Models\Extra;
+use App\Models\Payment;
 use App\Models\PriceList;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Finance\FinanceSettings;
@@ -38,6 +40,9 @@ use Throwable;
  */
 class BookingController extends Controller
 {
+    /** How many times the page checks again for the provider's confirmation, five seconds apart. */
+    public const AFTER_PAYMENT_CHECKS = 12;
+
     public function create(Request $request, AvailabilityService $availability, RateCalculator $rates, FinanceSettings $finance): View|RedirectResponse
     {
         $type = AccommodationType::query()->active()->find($request->integer('type'));
@@ -154,7 +159,39 @@ class BookingController extends Controller
         return redirect()->route('booking.show', $booking->public_token);
     }
 
-    public function show(string $token): View
+    public function show(Request $request, string $token): View
+    {
+        return $this->render($token, $request->query('payment') === 'cancelled' ? 'cancelled' : null);
+    }
+
+    /**
+     * The booking page as the guest sees it on coming back from the payment provider (PAY-05).
+     * The webhook, not this page, records the money: this only reports what has been recorded so far.
+     * While the provider has not confirmed yet, the page checks again every few seconds, up to
+     * AFTER_PAYMENT_CHECKS times.
+     */
+    public function afterPayment(string $token, int $check): View
+    {
+        $latest = self::findByToken($token)->payments
+            ->filter(fn (Payment $payment): bool => $payment->gateway !== null)
+            ->sortByDesc('id')
+            ->first();
+
+        $notice = match ($latest?->status) {
+            PaymentRecordStatus::Succeeded => 'received',
+            PaymentRecordStatus::Initiated => $check < self::AFTER_PAYMENT_CHECKS ? 'waiting' : 'still_waiting',
+            PaymentRecordStatus::ReconciliationRequired => 'review',
+            PaymentRecordStatus::Failed, PaymentRecordStatus::Cancelled => 'unsuccessful',
+            default => null,
+        };
+
+        return $this->render($token, $notice, $latest, $check);
+    }
+
+    /**
+     * @param  'cancelled'|'received'|'waiting'|'still_waiting'|'review'|'unsuccessful'|null  $paymentNotice
+     */
+    private function render(string $token, ?string $paymentNotice, ?Payment $payment = null, int $check = 0): View
     {
         $booking = $this->findByToken($token);
         $isPayfastTest = app(PaymentGatewayManager::class)->isPayfastTestBooking($booking);
@@ -169,6 +206,9 @@ class BookingController extends Controller
             },
             'payfastTestAmount' => $isPayfastTest ? Money::cents(PayfastGateway::TEST_AMOUNT_CENTS) : null,
             'bank' => app(FinanceSettings::class)->bankDetails(),
+            'paymentNotice' => $paymentNotice,
+            'noticePayment' => $payment,
+            'nextCheckUrl' => $paymentNotice === 'waiting' ? route('booking.return', [$token, 'check' => $check + 1]) : null,
         ]);
     }
 

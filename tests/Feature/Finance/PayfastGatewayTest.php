@@ -144,7 +144,7 @@ it('PAY-05 sends the guest to PayFast with a correctly signed form and confirms 
         'merchant_id' => '10000100',
         'merchant_key' => '46f0cd694581a',
         'return_url' => route('booking.return', $booking->public_token),
-        'cancel_url' => route('booking.show', $booking->public_token),
+        'cancel_url' => route('booking.show', [$booking->public_token, 'payment' => 'cancelled']),
         'notify_url' => route('webhooks.payments', 'payfast'),
         'm_payment_id' => $payment->gateway_reference,
         'amount' => number_format($payment->amount_cents->cents / 100, 2, '.', ''),

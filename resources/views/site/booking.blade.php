@@ -17,6 +17,51 @@
         <section class="space-y-6" aria-labelledby="status-heading">
             <h2 id="status-heading" class="sr-only">Booking status</h2>
 
+            @if ($nextCheckUrl ?? null)
+                @push('head')
+                    <meta http-equiv="refresh" content="5;url={{ $nextCheckUrl }}">
+                @endpush
+            @endif
+
+            @switch($paymentNotice ?? null)
+                @case('received')
+                    <div class="rounded-2xl bg-emerald-50 p-6 ring-1 ring-emerald-200" role="status">
+                        <p class="font-display text-2xl font-semibold text-emerald-900">Thank you, your payment was received</p>
+                        <p class="mt-2 text-ink-900/80">We received <strong>{{ $noticePayment->amount_cents->format() }}</strong> for booking {{ $booking->reference }}. Your receipt is in the summary.</p>
+                    </div>
+                    @break
+                @case('waiting')
+                    <div class="rounded-2xl bg-sky-50 p-6 ring-1 ring-sky-200" role="status">
+                        <p class="font-display text-2xl font-semibold text-ink-900">Thank you, we're confirming your payment</p>
+                        <p class="mt-2 text-ink-900/80">We are waiting for our payment provider to confirm it. This usually takes a few seconds and this page will update on its own. Please do not pay again.</p>
+                    </div>
+                    @break
+                @case('still_waiting')
+                    <div class="rounded-2xl bg-sky-50 p-6 ring-1 ring-sky-200" role="status">
+                        <p class="font-display text-2xl font-semibold text-ink-900">Your payment is still being confirmed</p>
+                        <p class="mt-2 text-ink-900/80">Our payment provider has not confirmed it yet. If you completed the payment, please do not pay again: open this page again in a few minutes, or <a class="font-semibold underline" href="{{ route('contact') }}">contact us</a> with reference {{ $booking->reference }}.</p>
+                    </div>
+                    @break
+                @case('review')
+                    <div class="rounded-2xl bg-amber-50 p-6 ring-1 ring-amber-200" role="status">
+                        <p class="font-display text-2xl font-semibold text-ink-900">We received a payment and are checking it</p>
+                        <p class="mt-2 text-ink-900/80">The amount did not match what we expected, so our team will check it and contact you. Please do not pay again.</p>
+                    </div>
+                    @break
+                @case('unsuccessful')
+                    <div class="rounded-2xl bg-red-50 p-6 text-red-900 ring-1 ring-red-200" role="alert">
+                        <p class="font-display text-2xl font-semibold">Your payment did not go through</p>
+                        <p class="mt-2">No money was taken for this attempt. You can try again below.</p>
+                    </div>
+                    @break
+                @case('cancelled')
+                    <div class="rounded-2xl bg-sand-100 p-6" role="status">
+                        <p class="font-display text-2xl font-semibold text-ink-900">Payment cancelled</p>
+                        <p class="mt-2 text-ink-900/80">You left the payment page before paying, so nothing was charged. You can try again below.</p>
+                    </div>
+                    @break
+            @endswitch
+
             @if ($status === BookingStatus::Confirmed || $status === BookingStatus::CheckedIn || $status === BookingStatus::CheckedOut)
                 <div class="rounded-2xl bg-lodge-800/5 p-6 ring-1 ring-lodge-700/20" role="status">
                     <p class="font-display text-2xl font-semibold text-lodge-900">Your booking is confirmed</p>
