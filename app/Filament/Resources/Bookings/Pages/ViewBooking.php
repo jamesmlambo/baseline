@@ -37,6 +37,7 @@ class ViewBooking extends ViewRecord
         return [
             ReceptionActions::checkIn()->after(fn () => $this->refreshRecord()),
             ReceptionActions::checkOut()->after(fn () => $this->refreshRecord()),
+            BreakfastLinkActions::forBooking()->color('gray'),
             PaymentActions::record()
                 ->visible(fn (Booking $record): bool => $record->status->holdsInventory())
                 ->after(fn () => $this->refreshRecord()),
@@ -54,7 +55,6 @@ class ViewBooking extends ViewRecord
                 ReceptionActions::moveRoom()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::addCharge()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::logEvent()->after(fn () => $this->refreshRecord()),
-                BreakfastLinkActions::forBooking(),
                 ReceptionActions::portalLink(),
                 ReceptionActions::endPortalAccess()->after(fn () => $this->refreshRecord()),
                 Action::make('tvCheckout')

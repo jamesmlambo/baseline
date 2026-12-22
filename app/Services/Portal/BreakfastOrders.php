@@ -68,6 +68,12 @@ class BreakfastOrders
         $morning = CarbonImmutable::parse($booking->arrival_date->toDateString(), self::TIMEZONE)->addDay();
         $last = CarbonImmutable::parse($booking->departure_date->toDateString(), self::TIMEZONE);
 
+        // A guest still checked in after the booked departure (a late check-out not yet recorded) can order for tomorrow.
+        if ($booking->status === BookingStatus::CheckedIn) {
+            $tomorrow = CarbonImmutable::parse($now->setTimezone(self::TIMEZONE)->toDateString(), self::TIMEZONE)->addDay();
+            $last = $last->max($tomorrow);
+        }
+
         for (; $morning->lessThanOrEqualTo($last); $morning = $morning->addDay()) {
             if ($now->lessThan($this->cutoffFor($morning))) {
                 $mornings[] = $morning;
@@ -125,7 +131,10 @@ class BreakfastOrders
      */
     public function linkFor(Booking $booking, ?string $morning = null, string $via = BreakfastOrder::SOURCE_LINK): string
     {
-        $expires = CarbonImmutable::parse($booking->departure_date->toDateString(), self::TIMEZONE)->addDay()->setTime(12, 0);
+        $lastMorning = collect($this->openMornings($booking))->last();
+        $expires = CarbonImmutable::parse(($lastMorning ?? $booking->departure_date)->toDateString(), self::TIMEZONE)->max(
+            CarbonImmutable::parse($booking->departure_date->toDateString(), self::TIMEZONE),
+        )->addDay()->setTime(12, 0);
 
         return URL::temporarySignedRoute('breakfast.show', $expires, array_filter([
             'booking' => $booking->id,
@@ -146,7 +155,8 @@ class BreakfastOrders
 
         return Booking::query()
             ->whereIn('status', [BookingStatus::Confirmed, BookingStatus::CheckedIn])
-            ->whereDate('departure_date', '>=', $now->setTimezone(self::TIMEZONE)->toDateString())
+            ->where(fn ($query) => $query->where('status', BookingStatus::CheckedIn)
+                ->orWhereDate('departure_date', '>=', $now->setTimezone(self::TIMEZONE)->toDateString()))
             ->with('activeBookingRooms.room')
             ->orderBy('arrival_date')
             ->get()

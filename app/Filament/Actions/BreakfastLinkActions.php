@@ -8,6 +8,7 @@ use App\Filament\Forms\PhoneInput;
 use App\Models\Booking;
 use App\Services\Portal\BreakfastOrders;
 use App\Support\PhoneNumbers;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Radio;
@@ -35,13 +36,22 @@ final class BreakfastLinkActions
             ->label('Send breakfast link')
             ->icon('phosphor-coffee-duotone')
             ->authorize(fn (Booking $record): bool => auth()->user()->can('update', $record))
-            ->visible(fn (Booking $record): bool => app(BreakfastOrders::class)->openMornings($record) !== [])
+            ->visible(fn (Booking $record): bool => app(BreakfastOrders::class)->canOrder($record))
             ->modalHeading('Send the breakfast link')
             ->modalDescription(self::description(...))
             ->modalSubmitActionLabel('Send')
             ->fillForm(fn (Booking $record): array => self::contactDetails($record))
             ->schema(self::fields())
-            ->action(fn (Booking $record, array $data, Action $action) => self::send($record, $data, $action));
+            ->action(function (Booking $record, array $data, Action $action): void {
+                if (app(BreakfastOrders::class)->openMornings($record) === []) {
+                    Notification::make()->warning()->title('No breakfast can be ordered for this stay any more')
+                        ->body('Orders close at '.app(BreakfastOrders::class)->cutoffTime().' the evening before, and this stay has no morning left.')->send();
+
+                    return;
+                }
+
+                self::send($record, $data, $action);
+            });
     }
 
     /**
@@ -92,7 +102,7 @@ final class BreakfastLinkActions
     /**
      * @return list<Component|Field>
      */
-    private static function fields(): array
+    public static function fields(): array
     {
         return [
             Radio::make('send_by')
@@ -117,7 +127,7 @@ final class BreakfastLinkActions
     /**
      * @return array{phone: ?string, email: ?string, send_by: string}
      */
-    private static function contactDetails(?Booking $booking): array
+    public static function contactDetails(?Booking $booking): array
     {
         return [
             'phone' => $booking?->lead_guest_phone,
@@ -132,7 +142,7 @@ final class BreakfastLinkActions
             .' the evening before. Orders appear under Front desk › Breakfast orders.';
     }
 
-    private static function stayLabel(Booking $booking): string
+    public static function stayLabel(Booking $booking): string
     {
         $room = $booking->activeBookingRooms->map(fn ($bookingRoom): ?string => $bookingRoom->room?->name)->filter()->implode(', ');
 
@@ -145,6 +155,17 @@ final class BreakfastLinkActions
      */
     private static function send(Booking $booking, array $data, Action $action): void
     {
+        self::deliver($booking, $data, fn (string $url) => $action->getLivewire()->js('window.open('.json_encode($url).', "_blank")'));
+    }
+
+    /**
+     * Email the link, or open WhatsApp with it through [openUrl]. Returns false when the email could not be sent.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Closure(string): mixed  $openUrl
+     */
+    public static function deliver(Booking $booking, array $data, Closure $openUrl): bool
+    {
         $orders = app(BreakfastOrders::class);
 
         if (($data['send_by'] ?? 'whatsapp') === 'email') {
@@ -154,17 +175,19 @@ final class BreakfastLinkActions
                 report($exception);
                 Notification::make()->danger()->title('The email could not be sent. Please try again or use WhatsApp.')->send();
 
-                return;
+                return false;
             }
 
             activity('breakfast')->performedOn($booking)->causedBy(auth()->user())->log("Breakfast link for {$booking->reference} emailed");
             Notification::make()->success()->title('Breakfast link emailed to '.$data['email'])->send();
 
-            return;
+            return true;
         }
 
         $url = PhoneNumbers::whatsAppUrl($data['phone'] ?? null, $orders->whatsAppText($booking));
         activity('breakfast')->performedOn($booking)->causedBy(auth()->user())->log("Breakfast link for {$booking->reference} opened in WhatsApp to send");
-        $action->getLivewire()->js('window.open('.json_encode($url).', "_blank")');
+        $openUrl($url);
+
+        return true;
     }
 }

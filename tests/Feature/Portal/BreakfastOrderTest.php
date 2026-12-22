@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 require_once __DIR__.'/PortalTestHelpers.php';
 
+use App\Enums\BookingStatus;
 use App\Enums\StaffRole;
+use App\Filament\Pages\SendBreakfastLink;
 use App\Filament\Resources\Bookings\Pages\ViewBooking;
 use App\Filament\Resources\BreakfastOrders\Pages\ListBreakfastOrders;
 use App\Mail\BreakfastLinkMail;
@@ -230,4 +232,52 @@ it('BRK-08 sends the link from Breakfast orders after choosing a stay that can s
         ->assertHasNoActionErrors();
 
     Mail::assertSent(BreakfastLinkMail::class, fn (BreakfastLinkMail $mail): bool => $mail->hasTo('lerato@example.test') && $mail->booking->is($stay));
+});
+
+it('BRK-09 sends the breakfast link from the Send breakfast link page', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stay = portalStay();
+
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+
+    Livewire::test(SendBreakfastLink::class)
+        ->assertSee('Send a guest the breakfast link')
+        ->fillForm(['booking_id' => $stay->id, 'send_by' => 'email', 'email' => 'lerato@example.test'])
+        ->call('send')
+        ->assertHasNoFormErrors()
+        ->assertNotified('Breakfast link emailed to lerato@example.test');
+
+    Mail::assertSent(BreakfastLinkMail::class, fn (BreakfastLinkMail $mail): bool => $mail->hasTo('lerato@example.test') && $mail->booking->is($stay));
+});
+
+it('BRK-09 keeps the Send breakfast link page from staff outside the front desk', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    $this->actingAs(staffUser(StaffRole::HousekeepingWorker))->get(SendBreakfastLink::getUrl())->assertForbidden();
+});
+
+it('BRK-10 lets a guest still checked in after the booked departure order for tomorrow', function (): void {
+    $stay = portalStay();
+    $this->travelTo(CarbonImmutable::parse('2027-06-14 09:00', 'Africa/Johannesburg'));
+
+    expect(array_map(fn (CarbonImmutable $day): string => $day->toDateString(), app(BreakfastOrders::class)->openMornings($stay)))->toBe(['2027-06-15'])
+        ->and(app(BreakfastOrders::class)->staysToInvite()->pluck('id')->all())->toBe([$stay->id]);
+
+    $this->post(breakfastLink($stay), ['served_on' => '2027-06-15', 'plates' => [breakfastPlate()]])->assertSessionHasNoErrors();
+    expect(BreakfastOrder::query()->sole()->served_on->toDateString())->toBe('2027-06-15');
+});
+
+it('BRK-10 shows the breakfast link button on a stay with no morning left and explains why', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stay = portalStay();
+    $stay->forceFill(['status' => BookingStatus::Confirmed])->save();
+    $this->travelTo(CarbonImmutable::parse('2027-06-12 09:00', 'Africa/Johannesburg'));
+
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+    Livewire::test(ViewBooking::class, ['record' => $stay->getRouteKey()])
+        ->assertActionVisible('breakfastLink')
+        ->callAction('breakfastLink', ['send_by' => 'email', 'email' => 'lerato@example.test'])
+        ->assertNotified('No breakfast can be ordered for this stay any more');
+
+    Mail::assertNotSent(BreakfastLinkMail::class);
 });
