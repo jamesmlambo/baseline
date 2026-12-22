@@ -11,7 +11,9 @@ use App\Models\AttendanceDay;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Models\Setting;
+use App\Models\Shift;
 use App\Services\Staff\Roster;
+use App\Services\Staff\RosterDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -24,6 +26,8 @@ use Illuminate\Support\Collection;
  *   without an out (or the reverse) → Incomplete; first in after start + grace → Late; else Worked.
  *   Late minutes are only counted past the grace, and early-leave minutes only before end − early-leave grace.
  * - A rostered day is only decided once its window has closed.
+ * - Flexible days (an employee with a flexible shift, no rota): a day off the rota with clockings inside that
+ *   shift's window is worked out like a rostered day; without clockings it stays Off duty, never Absent.
  * - Days corrected by a manager are never recalculated (ATT-04).
  */
 class AttendanceCalculator
@@ -42,9 +46,9 @@ class AttendanceCalculator
         }
 
         $rosterDay = $this->roster->dayFor($employee, $date);
+        $shift = $rosterDay->isWorking() ? $rosterDay->shift : $this->flexibleShiftWorked($employee, $rosterDay, $date);
 
-        if ($rosterDay->isWorking()) {
-            $shift = $rosterDay->shift;
+        if ($shift !== null) {
             $period = $shift->periodOn($date);
             $window = $shift->windowOn($date);
 
@@ -110,9 +114,10 @@ class AttendanceCalculator
         $dayStart = $date->startOfDay();
         $dayEnd = $date->endOfDay();
         $yesterday = $this->roster->dayFor($employee, $date->subDay());
+        $yesterdayShift = $yesterday->isWorking() ? $yesterday->shift : $this->flexibleShiftWorked($employee, $yesterday, $date->subDay());
 
-        if ($yesterday->isWorking()) {
-            $dayStart = max($dayStart, $yesterday->shift->windowOn($date->subDay())['closes']);
+        if ($yesterdayShift !== null) {
+            $dayStart = max($dayStart, $yesterdayShift->windowOn($date->subDay())['closes']);
         }
 
         $punches = $this->punches($employee, $dayStart, $dayEnd);
@@ -128,6 +133,22 @@ class AttendanceCalculator
             'minutes_worked' => $firstIn !== null && $lastOut !== null ? (int) $firstIn->diffInMinutes($lastOut) : 0,
             'late_minutes' => 0,
         ]);
+    }
+
+    /**
+     * The employee's flexible shift when [date] is a day off the rota on which they clocked inside its window.
+     */
+    private function flexibleShiftWorked(Employee $employee, RosterDay $rosterDay, CarbonImmutable $date): ?Shift
+    {
+        $shift = $employee->flexibleShift;
+
+        if ($shift === null || ! $shift->is_active || $rosterDay->kind !== RosterDay::OFF || $employee->status !== EmployeeStatus::Active) {
+            return null;
+        }
+
+        $window = $shift->windowOn($date);
+
+        return $this->punches($employee, $window['opens'], $window['closes'])->isNotEmpty() ? $shift : null;
     }
 
     /**

@@ -98,6 +98,9 @@ class EmployeeResource extends Resource
                     ->helperText('The person / employee number used on the Hikvision terminal or in CSV exports. Earlier unmatched punches are linked when you save.')
                     ->maxLength(64)
                     ->unique(ignoreRecord: true),
+                Select::make('flexible_shift_id')->label('Works changing days on this shift (no rota)')
+                    ->relationship('flexibleShift', 'name', fn (Builder $query) => $query->where('is_active', true))
+                    ->helperText('For staff whose days change. On a day they are not on the rota, their clock-in and clock-out are recorded against this shift\'s times; a day they do not come is off duty, never absent.'),
                 Textarea::make('notes')->rows(2),
             ]),
         ]);

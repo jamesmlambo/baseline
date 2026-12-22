@@ -147,6 +147,40 @@ it('ATT-03 applies the night shift windows: clock in 16:00–18:00, clock out 07
     'out after 09:00 does not count' => ['2027-06-14 16:30', '2027-06-15 09:15', AttendanceStatus::Incomplete, 0, 0],
 ]);
 
+it('ATT-03 records a flexible-days night worker whenever they clock in, and never marks the other days absent', function (): void {
+    $this->travelTo(sast('2027-06-17 12:00'));
+    $night = Shift::query()->create([
+        'name' => 'Night shift', 'starts_at' => '17:00', 'ends_at' => '08:00', 'clock_in_opens_minutes' => 60,
+        'late_after_minutes' => 60, 'early_leave_grace_minutes' => 30, 'clock_out_closes_minutes' => 60, 'is_demo' => true,
+    ]);
+    $employee = activeEmployee();
+    $employee->update(['flexible_shift_id' => $night->id]);
+    punch($employee, '2027-06-14 17:10', PunchDirection::In);
+    punch($employee, '2027-06-15 07:50', PunchDirection::Out);
+    punch($employee, '2027-06-16 18:25', PunchDirection::In);
+    punch($employee, '2027-06-17 08:05', PunchDirection::Out);
+
+    $monday = derived($employee, '2027-06-14');
+    $wednesday = derived($employee, '2027-06-16');
+
+    expect($monday->status)->toBe(AttendanceStatus::Worked)
+        ->and($monday->shift_id)->toBe($night->id)
+        ->and($monday->minutes_worked)->toBe(880)
+        ->and($monday->early_leave_minutes)->toBe(0)
+        ->and(derived($employee, '2027-06-15')->status)->toBe(AttendanceStatus::OffDuty)
+        ->and($wednesday->status)->toBe(AttendanceStatus::Late)
+        ->and($wednesday->late_minutes)->toBe(85);
+});
+
+it('ATT-03 waits for a flexible night to end before deciding it', function (): void {
+    $this->travelTo(sast('2027-06-14 21:00'));
+    $employee = activeEmployee();
+    $employee->update(['flexible_shift_id' => Shift::query()->create(['name' => 'Night shift', 'starts_at' => '17:00', 'ends_at' => '08:00', 'is_demo' => true])->id]);
+    punch($employee, '2027-06-14 16:55', PunchDirection::In);
+
+    expect(derived($employee))->toBeNull();
+});
+
 it('EMP-04 never marks off-duty staff absent', function (): void {
     $employee = activeEmployee();
     rosterOn($employee, dayShift(), weekdays: [2, 3, 4, 5, 6]);

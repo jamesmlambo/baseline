@@ -22,7 +22,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 #[Fillable([
     'user_id', 'department_id', 'employee_number', 'first_name', 'middle_names', 'surname', 'full_name', 'preferred_name', 'job_title',
     'date_of_birth', 'id_number', 'residential_address', 'phone', 'email', 'emergency_contact_name', 'emergency_contact_phone', 'next_of_kin_relationship', 'starts_on', 'ends_on',
-    'device_person_id', 'status', 'notes', 'is_demo',
+    'device_person_id', 'flexible_shift_id', 'status', 'notes', 'is_demo',
 ])]
 class Employee extends Model implements HasMedia
 {
@@ -167,6 +167,16 @@ class Employee extends Model implements HasMedia
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * ATT-03: the shift whose rules apply on days this person comes in without a rota.
+     *
+     * @return BelongsTo<Shift, $this>
+     */
+    public function flexibleShift(): BelongsTo
+    {
+        return $this->belongsTo(Shift::class, 'flexible_shift_id');
     }
 
     /**
