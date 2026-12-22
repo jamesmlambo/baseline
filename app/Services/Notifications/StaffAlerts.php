@@ -20,6 +20,7 @@ use App\Filament\Resources\ChannelExceptions\ChannelExceptionResource;
 use App\Filament\Resources\GuestMessages\GuestMessageResource;
 use App\Filament\Resources\GuestRequests\GuestRequestResource;
 use App\Filament\Resources\Payments\PaymentResource;
+use App\Filament\Resources\RoomProblems\RoomProblemResource;
 use App\Filament\Resources\Tasks\TaskResource;
 use App\Filament\Staff\Pages\Messages as StaffMessages;
 use App\Filament\Staff\Pages\MyShifts;
@@ -35,6 +36,7 @@ use App\Models\KitchenTicket;
 use App\Models\LeaveRequest;
 use App\Models\MailMessage;
 use App\Models\Payment;
+use App\Models\RoomProblem;
 use App\Models\RosterChange;
 use App\Models\StaffMessage;
 use App\Models\Task;
@@ -145,6 +147,10 @@ final class StaffAlerts
             array_push($kinds, 'guest_request', 'guest_message', 'checkout_request', 'escalated', 'channel_problem', 'booking_confirmed', 'new_email', 'payment_check');
         }
 
+        if ($user->hasAnyRole([StaffRole::Administrator->value, StaffRole::Owner->value, StaffRole::Manager->value])) {
+            $kinds[] = 'room_problem';
+        }
+
         if ($user->hasRole(StaffRole::KitchenStaff->value)) {
             $kinds[] = 'kitchen_order';
         }
@@ -180,6 +186,7 @@ final class StaffAlerts
                 ->where('created_at', '>=', now()->subDays(2))
                 ->latest('id')->limit(self::LIMIT)->pluck('id'),
             'payment_check' => Payment::query()->where('status', PaymentRecordStatus::PendingVerification)->latest('id')->limit(self::LIMIT)->pluck('id'),
+            'room_problem' => RoomProblem::query()->overdue()->latest('id')->limit(self::LIMIT)->pluck('id'),
             'kitchen_order' => KitchenTicket::query()->where('status', KitchenTicketStatus::New)->latest('id')->limit(self::LIMIT)->pluck('id'),
             // Tasks I gave myself do not alert.
             'my_task' => Task::query()->open()->assignedTo($user)
@@ -244,6 +251,7 @@ final class StaffAlerts
             'booking_confirmed' => $this->alert($kind, 'booking', $one ? 'New confirmed booking' : "{$count} new confirmed bookings", $this->bookingDetail($new), BookingResource::getUrl(panel: 'admin')),
             'new_email' => $this->alert($kind, 'email', $one ? 'New email' : "{$count} new emails", 'In the Email Centre inbox.', EmailCentre::getUrl(panel: 'admin')),
             'payment_check' => $this->alert($kind, 'payment', 'A payment needs checking', 'Proof of payment is waiting to be verified.', PaymentResource::getUrl(panel: 'admin')),
+            'room_problem' => $this->alert($kind, 'urgent', $one ? 'A room problem is not fixed' : "{$count} room problems are not fixed", 'Found at a room inspection. See Rooms needing attention.', RoomProblemResource::getUrl(panel: 'admin'), urgent: true),
             'kitchen_order' => $this->alert($kind, 'kitchen', $one ? 'New kitchen order' : "{$count} new kitchen orders", 'On the kitchen screen.', KitchenTicketResource::getUrl(panel: 'staff')),
             'my_task' => $this->taskAlert($new, $panel),
             'staff_message' => $this->alert($kind, 'message', $one ? 'New message' : "{$count} new messages", $this->messageDetail($new), $panel === 'staff' ? StaffMessages::getUrl(panel: 'staff') : AdminMessages::getUrl(panel: 'admin')),

@@ -1231,3 +1231,18 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Laravel Cloud: domain added to the production environment; hostname, SSL and origin verified the same morning.
 - Afrihost DNS: three records added and nothing else changed (www, mail and the root domain stay on Afrihost): TXT `_cf-custom-hostname.new` (Cloud verification), CNAME `_acme-challenge.new` (SSL), A `new` → 103.133.1.1 (overrides the `*` wildcard for this name only).
 - Same morning (10:50, once Google and Cloudflare DNS showed the new address): APP_URL set to https://new.nyalalodge.co.za on production and redeployed; new links (emails, breakfast, portal, invoices, PayFast return and notify URLs, which are built per payment) use the new address. Still to check: any address typed into the PayFast dashboard itself. The laravel.cloud address keeps working (clock terminal, TV app and links already sent use it).
+
+## Room Inspection Checklist (22 Dec 2026)
+
+- Client: the paper "Housekeeping: Room Inspection Checklist" on the system, so no paper is used: choose a room, answer the checklist, keep every inspection with its date, show the rooms that need attention and warn when something found is not fixed.
+- Built (RIC-01 to RIC-09): `RoomInspectionChecklist` (the form's 39 items in its five sections, client's wording), `RoomInspections` service, tables `room_inspections` (kept whole, never edited or deleted) and `room_problems` (one open problem per room and item). Operations › Room Inspection Checklist, Rooms needing attention, Past room inspections; the same three screens are on the staff site, because an inspector has no admin access.
+- Each item is OK, Needs attention (note, urgent) or N/A; N/A is there because the form has lines for 2, 4 and 6 guests. "Mark the rest OK" answers what is left of a section.
+- A problem closes when operations staff mark it fixed (name, time, what was done) or when a later inspection finds the item OK. Found again while open, it keeps its first date.
+- Warnings: the owner and managers get an email and an on-screen/phone alert once a problem is open longer than the setting `inspections.unfixed_days` (3, our default, not yet confirmed by the client), repeated after the same number of days; urgent problems warn at once and then daily. `rooms:warn-unfixed` runs daily at 08:00.
+- Separate from the scored inspections after a clean (HK-05): this checklist does not change a room's Ready/Dirty status.
+- Before use on the live site: someone needs the Inspector role (nobody has it on 22 Dec).
+- Tests: `RoomInspectionChecklistTest` (9).
+
+### Live content changes (22 Dec 2026, owner request)
+
+- Day Visit R100 → R85, VIP 1 Area R100 → R150, VIP 2 Area R150 → R100, Foot massage R180 → R280 (all per person). Twin Double Bed Room sleeps at most 4 (was 2); its rate stays R1 400 with no extra-guest charge. The FAQ answer with the Day Visit price and the room's summary ("for two") were corrected to match.

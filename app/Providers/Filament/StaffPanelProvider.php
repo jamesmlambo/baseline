@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\RoomInspectionChecklist;
+use App\Filament\Resources\RoomInspections\RoomInspectionResource;
+use App\Filament\Resources\RoomProblems\RoomProblemResource;
 use App\Livewire\StaffAlertCentre;
 use App\Support\PanelTheme;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -49,8 +52,14 @@ class StaffPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/Staff/Resources'), for: 'App\Filament\Staff\Resources')
             ->discoverPages(in: app_path('Filament/Staff/Pages'), for: 'App\Filament\Staff\Pages')
+            // Shared with the admin panel: an inspector only has this site.
+            ->resources([
+                RoomInspectionResource::class,
+                RoomProblemResource::class,
+            ])
             ->pages([
                 Dashboard::class,
+                RoomInspectionChecklist::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Staff/Widgets'), for: 'App\Filament\Staff\Widgets')
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.partials.app-head')->render())

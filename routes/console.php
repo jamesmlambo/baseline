@@ -11,6 +11,7 @@ use App\Models\ApiIdempotencyKey;
 use App\Models\Mailbox;
 use App\Models\StaffSyncRemoval;
 use App\Services\Channels\ChannelSync;
+use App\Services\Housekeeping\RoomInspections;
 use App\Services\MailCentre\MailboxSync;
 use App\Services\MailCentre\MailListener;
 use App\Services\Notifications\PushAlerts;
@@ -105,6 +106,10 @@ Artisan::command('housekeeping:deep-cleans', function (GenerateDeepCleans $actio
 Artisan::command('maintenance:run-schedules', function (RunMaintenanceSchedules $action): void {
     $this->info("Created {$action->handle()} preventive maintenance task(s).");
 })->purpose('Create tasks for preventive maintenance that is due (HK-08)');
+
+Artisan::command('rooms:warn-unfixed', function (RoomInspections $inspections): void {
+    $this->info("Warned about {$inspections->warnAboutUnfixed()} room problem(s) not fixed in time.");
+})->purpose('Warn the owner and managers about room inspection problems not fixed in time (RIC-07)');
 
 Artisan::command('attendance:derive {--date= : Work date (YYYY-MM-DD); default yesterday and today}', function (AttendanceCalculator $calculator): void {
     $dates = $this->option('date')
@@ -207,6 +212,12 @@ $inProcess('housekeeping:deep-cleans')
 
 $inProcess('maintenance:run-schedules')
     ->dailyAt('06:05')
+    ->timezone('Africa/Johannesburg')
+    ->withoutOverlapping()
+    ->onOneServer();
+
+$inProcess('rooms:warn-unfixed')
+    ->dailyAt('08:00')
     ->timezone('Africa/Johannesburg')
     ->withoutOverlapping()
     ->onOneServer();

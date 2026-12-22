@@ -64,6 +64,7 @@ class SettingSeeder extends Seeder
             $this->setting('escalation', 'escalation.owner_minutes', 'Escalate unanswered guest request to owner after (minutes)', 30, 'integer', 'PEND-12', 'Recommended default.'),
             $this->setting('housekeeping', 'inspections.scale_max', 'Inspection score scale: highest score', 5, 'integer', 'PEND-15', 'Development default. Each checklist item is scored from 0 to this number.'),
             $this->setting('housekeeping', 'inspections.pass_mark', 'Inspection pass mark (each item)', 4, 'integer', 'PEND-15', 'Development default. Any item scored below this fails the inspection and creates rework.'),
+            $this->setting('housekeeping', 'inspections.unfixed_days', 'Room inspections: warn when a problem is not fixed after (days)', 3, 'integer', null, 'The owner and managers are emailed, and again after the same number of days while it stays unfixed. Problems marked urgent warn at once and then every day.'),
             $this->setting('features', 'features.indemnity', 'Ask for a safety / indemnity acknowledgement on services that need one (yes/no)', 'no', 'string', 'PEND-14', 'Off until the client approves the wording (legal review needed).'),
             $this->setting('features', 'features.vouchers', 'Vouchers (yes/no)', 'no', 'string', 'PEND-14', 'Not built yet. Optional extra.'),
             $this->setting('features', 'features.packages', 'Packages (yes/no)', 'no', 'string', 'PEND-14', 'Not built yet. Optional extra.'),

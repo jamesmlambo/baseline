@@ -28,6 +28,7 @@ use App\Models\MaintenanceSchedule;
 use App\Models\MenuCategoryRule;
 use App\Models\Payment;
 use App\Models\PublicHoliday;
+use App\Models\RoomProblem;
 use App\Models\RosterChange;
 use App\Models\RosterPattern;
 use App\Models\Service;
@@ -170,7 +171,7 @@ class AppServiceProvider extends ServiceProvider
 
         // NOTIF-02: push alerts leave as soon as something they could be about is saved (the site may be asleep
         // between visits, so the minute job alone is not enough).
-        foreach ([GuestRequest::class, GuestMessage::class, Task::class, StaffMessage::class, BookingStatusHistory::class, ChannelException::class, Payment::class, KitchenTicket::class, MailMessage::class, DutyTransfer::class, RosterChange::class, LeaveRequest::class] as $alertModel) {
+        foreach ([GuestRequest::class, GuestMessage::class, Task::class, StaffMessage::class, BookingStatusHistory::class, ChannelException::class, Payment::class, KitchenTicket::class, RoomProblem::class, MailMessage::class, DutyTransfer::class, RosterChange::class, LeaveRequest::class] as $alertModel) {
             $alertModel::saved(fn () => PushAlerts::somethingChanged());
         }
 

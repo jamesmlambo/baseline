@@ -107,6 +107,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | HK-03 | Reception assigns housekeeping; owner/manager assign maintenance | Tested | `TaskPolicy::assignType` | `HousekeepingTest`, `HousekeepingScreensTest` |
 | HK-04 | Monday deep clean with spec checklist | Tested | `GenerateDeepCleans`, `TaskChecklistSeeder` | `HousekeepingTest` |
 | HK-05 | Scored inspections, rework, re-inspection | Tested (scale PENDING PEND-15) | `Inspections::record` | `HousekeepingTest`, `HousekeepingScreensTest` |
+| RIC-01–09 | Room Inspection Checklist (client, 22 Dec 2026): the paper form's 39 items per room, dated history, rooms needing attention, warnings while a problem is not fixed | Tested | `RoomInspectionChecklist`, `RoomInspections`, Room inspections and Room problems resources (both panels), `rooms:warn-unfixed` | `RoomInspectionChecklistTest` |
 | HK-06 | Ready only after clean + inspection, owner override | Tested | `Inspections`, Room status board | `HousekeepingTest`, `HousekeepingScreensTest` |
 | HK-07 | Cleaning effort per room type | Implemented (used by rosters in M9) | `CleaningEstimate` | — |
 | HK-08 | Faults, preventive schedules, equipment history, warranties, costs; any task repeating every N days, weeks or months | Tested | `TaskManager::reportFault`, `TaskManager::createRecurring`, `RunMaintenanceSchedules`, `RepeatUnit`, Equipment | `HousekeepingTest`, `HousekeepingScreensTest`, `RecurringTasksTest` |
