@@ -11,7 +11,7 @@ return [
 
     /*
     | Verify-5 N5-06: the fake gateway runs only where this is switched on by name, and never in production.
-    | Left off, the website offers bank transfer only. Never set it on the live site.
+    | Left off, and with no real provider, the website takes no bookings. Never set it on the live site.
     */
     'fake_allowed' => (bool) env('PAYMENT_FAKE_ALLOWED', false),
 
@@ -32,8 +32,8 @@ return [
 
             /*
             | Test mode: while PayFast is not switched on for guests (PAYMENT_GATEWAY is not "payfast"), bookings made
-            | with exactly this e-mail address may pay through PayFast, and are charged only R5 (PayFast's
-            | minimum, PayfastGateway::TEST_AMOUNT_CENTS). Everyone else still sees bank transfer only. Remove it once the test has passed.
+            | with one of these e-mail addresses (separated by commas) may pay through PayFast, and are charged only R5
+            | (PayFast's minimum, PayfastGateway::TEST_AMOUNT_CENTS). Everyone else is asked to contact the lodge. Remove it once the test has passed.
             */
             'test_email' => env('PAYFAST_TEST_EMAIL'),
         ],

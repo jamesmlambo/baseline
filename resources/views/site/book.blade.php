@@ -92,42 +92,24 @@
             </fieldset>
 
             <fieldset>
-                <legend class="font-display text-2xl font-semibold text-lodge-900">How would you like to pay?</legend>
-                {{-- A greyed-out choice is never sent by the browser, so only an available method starts ticked. --}}
-                @php($isUnavailable = fn (\App\Enums\PaymentMethod $method): bool => $method === \App\Enums\PaymentMethod::Eft && ! $bankDetailsAvailable)
-                @php($firstAvailable = collect($methods)->first(fn ($method) => ! $isUnavailable($method)))
-                @if ($firstAvailable === null)
+                <legend class="font-display text-2xl font-semibold text-lodge-900">How you pay</legend>
+                @unless ($takesOnlinePayments)
                     <p class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800" role="alert">
-                        @if ($priceListToken)
-                            Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.
-                        @else
-                            We cannot take website bookings at the moment. Please <a class="underline" href="{{ route('contact') }}">contact us</a> and we will help you book.
-                        @endif
+                        We cannot take website bookings at the moment. Please <a class="underline" href="{{ route('contact') }}">contact us</a> and we will help you book.
                     </p>
-                @endif
-                <div class="mt-4 space-y-3">
-                    @foreach ($methods as $index => $method)
-                        @php($disabled = $isUnavailable($method))
-                        <label @class([
-                            'flex items-start gap-3 rounded-2xl border border-sand-200 bg-white p-4 has-[:checked]:border-lodge-700 has-[:checked]:ring-2 has-[:checked]:ring-lodge-700/20',
-                            'cursor-pointer' => ! $disabled,
-                            'opacity-60' => $disabled,
-                        ])>
-                            <input type="radio" name="payment_method" value="{{ $method->value }}" required @disabled($disabled)
-                                @checked(! $disabled && old('payment_method', $firstAvailable?->value) === $method->value) class="mt-1 size-4 border-sand-300 text-lodge-800">
-                            <span>
-                                <span class="font-semibold text-ink-900">{{ $method->label() }}</span>
-                                @if ($index === 0)<span class="ml-2 rounded-full bg-lodge-800/10 px-2 py-0.5 text-xs font-semibold text-lodge-800">Recommended</span>@endif
-                                <span class="block text-sm text-ink-900/70">{{ $disabled ? 'Not available yet.' : $method->description() }}</span>
-                            </span>
-                        </label>
-                    @endforeach
-                </div>
-                @if ($priceListToken)
-                    <p class="mt-3 text-sm text-ink-900/70">Bookings from a WhatsApp price list are paid by bank transfer. You will see our banking details and your payment reference after booking. Your room is held while we wait for the money.</p>
-                @elseif ($methods === [\App\Enums\PaymentMethod::Eft])
-                    <p class="mt-3 text-sm text-ink-900/70">You will see our banking details and your payment reference after booking. Your room is held for {{ $holdMinutes }} minutes; your booking is confirmed once the money reaches our account.</p>
-                @else
+                @endunless
+                @if ($methods !== [])
+                    <div class="mt-4 space-y-3">
+                        @foreach ($methods as $method)
+                            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-sand-200 bg-white p-4 has-[:checked]:border-lodge-700 has-[:checked]:ring-2 has-[:checked]:ring-lodge-700/20">
+                                <input type="radio" name="payment_method" value="{{ $method->value }}" required @checked($loop->first) class="mt-1 size-4 border-sand-300 text-lodge-800">
+                                <span>
+                                    <span class="font-semibold text-ink-900">{{ $method->label() }}</span>
+                                    <span class="block text-sm text-ink-900/70">{{ $method->description() }}</span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
                     <p class="mt-3 text-sm text-ink-900/70">Your room is held for {{ $holdMinutes }} minutes while you pay. Card details are only ever entered on our payment provider's secure page.</p>
                 @endif
             </fieldset>
@@ -149,7 +131,7 @@
                 </label>
             </div>
 
-            <button type="submit" @disabled(! $isAvailable || $firstAvailable === null) class="w-full rounded-full bg-lodge-800 px-6 py-3.5 font-semibold text-white transition hover:bg-lodge-700 disabled:opacity-50 sm:w-auto">
+            <button type="submit" @disabled(! $isAvailable || $methods === []) class="w-full rounded-full bg-lodge-800 px-6 py-3.5 font-semibold text-white transition hover:bg-lodge-700 disabled:opacity-50 sm:w-auto">
                 Continue to payment
             </button>
         </div>

@@ -145,7 +145,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | PRIV-03 | Retention per data type, legal hold, anonymisation, nothing deleted until approved | Tested | `GuestPrivacy`, `RetentionReview`, `privacy:retention` | `PrivacyAndSecurityTest` |
 | PRIV-05 | Encrypted backups, tested restore | Tested (restore run 21 Nov 2026) | `config/backup.php`, `backup:restore-test` | docs/BACKUP_RESTORE.md |
 | ACC-10 | No demo/fake drivers in production; PENDING flagged | Tested | `ProductionReadiness`, `app:production-check` | `PrivacyAndSecurityTest` |
-| OBK-02 | Payment methods in configured order, Instant EFT first | Tested | `PaymentMethod::forWebsite`, booking page | `OnlineBookingTest` |
+| OBK-02 | Card is the only way to pay on the website (client, 22 Dec 2026; was: configured order, Instant EFT first) | Tested | `PaymentMethod::onlineOrder`, `CardType`, booking page | `OnlineBookingTest`, `PriceListTest` |
 | PRIV-02 | Consent records, opt-outs respected by automations | Tested | `Messenger::decide`, guest opt-outs, marketing consent | `MessengerTest`, `OnlineBookingTest` |
 | PRIV-04 | Compliance VERIFY list | Documented | `docs/COMPLIANCE_TODO.md` | — |
 | GST-09 | RECOMMENDED: pre-check-in link, preferences with consent | NOT built (recommended item) | — | — |

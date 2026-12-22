@@ -55,7 +55,7 @@ class DemoWebsiteSeeder extends Seeder
 
         $faqs = [
             ['Bookings', 'What time is check-in and check-out?', 'DEMO — check-in and check-out times are still to be confirmed by the guesthouse.'],
-            ['Bookings', 'How do I pay?', 'Instant EFT is shown first. Ordinary EFT and card payments are also accepted. We never ask for card details by WhatsApp or SMS.'],
+            ['Bookings', 'How do I pay?', 'By credit or debit card on a secure payment page. We never ask for card details by WhatsApp or SMS.'],
             ['Facilities', 'Can day visitors use the pool and braai areas?', 'DEMO — day passes are planned. Prices and hours to be confirmed.'],
             ['During your stay', 'How do I order meals or extra towels?', 'Scan the QR code in your room and enter the code sent to your booking phone number.'],
         ];

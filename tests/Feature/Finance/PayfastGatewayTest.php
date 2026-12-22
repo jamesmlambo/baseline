@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__.'/FinanceTestHelpers.php';
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordStatus;
 use App\Models\Booking;
 use App\Models\Payment;
@@ -57,7 +58,7 @@ function payfastBooking(array $overrides = []): Booking
         'phone' => '082 555 0101',
         'id_number' => '8001015009087',
         'country' => 'ZA',
-        'payment_method' => 'instant_eft',
+        'payment_method' => 'card',
         'accept_terms' => '1',
         ...$overrides,
     ]);
@@ -126,7 +127,7 @@ function payfastConfirms(string $answer = 'VALID'): void
 function startPayfastPayment(): array
 {
     $booking = payfastBooking();
-    $redirect = test()->post(route('booking.pay', $booking->public_token), ['method' => 'instant_eft']);
+    $redirect = test()->post(route('booking.pay', $booking->public_token), ['card' => 'credit']);
 
     return [$booking, Payment::query()->sole(), (string) $redirect->headers->get('Location')];
 }
@@ -149,6 +150,7 @@ it('PAY-05 sends the guest to PayFast with a correctly signed form and confirms 
         'm_payment_id' => $payment->gateway_reference,
         'amount' => number_format($payment->amount_cents->cents / 100, 2, '.', ''),
         'item_name' => 'Booking '.$booking->reference,
+        'payment_method' => 'cc',
     ];
 
     foreach ([...$expected, 'signature' => payfastDocumentedSignature($expected)] as $name => $value) {
@@ -219,7 +221,7 @@ it('PAY-05 opens the PayFast hand-off only through its signed link and only whil
     test()->get($location)->assertNotFound();
 });
 
-it('PAY-05 offers bank transfer only while PayFast is not fully set up, or when the sandbox is set on the live site', function (array $settings, string $environment): void {
+it('PAY-05 takes no online payments while PayFast is not fully set up, or when the sandbox is set on the live site', function (array $settings, string $environment): void {
     config(['payments.gateways.payfast' => [...config('payments.gateways.payfast'), ...$settings]]);
     app()['env'] = $environment;
 
@@ -294,21 +296,21 @@ function payfastTestMode(): void
     config([
         'payments.gateway' => 'fake',
         'payments.fake_allowed' => false,
-        'payments.gateways.payfast.test_email' => ' lerato@example.TEST ',
+        'payments.gateways.payfast.test_email' => 'owner@example.test, lerato@example.TEST ',
     ]);
 }
 
-it('PAY-05 test mode lets only the test e-mail pay through PayFast, charging R5, and the booking stays unconfirmed', function (): void {
+it('PAY-05 test mode lets a test e-mail in the list pay through PayFast, charging R5, and the booking stays unconfirmed', function (): void {
     payfastTestMode();
-    $booking = payfastBooking(['payment_method' => 'eft']);
+    $booking = payfastBooking();
 
     test()->get(route('booking.show', $booking->public_token))
         ->assertOk()
         ->assertSee('PayFast test payment')
         ->assertSee('R 5.00', false)
-        ->assertSee('Pay with Instant EFT');
+        ->assertSee('Pay with debit card');
 
-    $location = (string) test()->post(route('booking.pay', $booking->public_token), ['method' => 'card'])->headers->get('Location');
+    $location = (string) test()->post(route('booking.pay', $booking->public_token), ['card' => 'debit'])->headers->get('Location');
     $payment = Payment::query()->sole();
 
     expect($payment->gateway)->toBe('payfast')
@@ -324,20 +326,31 @@ it('PAY-05 test mode lets only the test e-mail pay through PayFast, charging R5,
         ->and($booking->fresh()->status)->not->toBe(BookingStatus::Confirmed);
 });
 
-it('PAY-05 test mode offers every other guest bank transfer only', function (): void {
+it('PAY-05 test mode takes no booking from any other e-mail', function (string $email): void {
     payfastTestMode();
-    $booking = payfastBooking(['payment_method' => 'eft', 'email' => 'someone.else@example.test']);
+    $type = financeRoomType();
 
-    test()->get(route('booking.show', $booking->public_token))
+    test()->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
         ->assertOk()
-        ->assertDontSee('PayFast test payment')
-        ->assertDontSee('Pay with Instant EFT');
+        ->assertSee('We cannot take website bookings at the moment');
 
-    test()->post(route('booking.pay', $booking->public_token), ['method' => 'card'])
-        ->assertRedirect(route('booking.show', $booking->public_token));
+    test()->post('/book', [
+        'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'children' => 0,
+        'first_name' => 'Lerato', 'last_name' => 'Demo', 'email' => $email, 'phone' => '082 555 0101', 'id_number' => '8001015009087',
+        'country' => 'ZA', 'payment_method' => 'card', 'accept_terms' => '1',
+    ])->assertSessionHasErrors('payment_method');
 
-    expect(Payment::query()->where('gateway', 'payfast')->exists())->toBeFalse();
-});
+    expect(Booking::query()->count())->toBe(0);
+})->with(['someone.else@example.test', 'erato@example.test']);
+
+it('PAY-05 locks the PayFast page to the kind of card the guest chose', function (string $card, string $code): void {
+    $booking = payfastBooking();
+
+    $location = (string) test()->post(route('booking.pay', $booking->public_token), ['card' => $card])->headers->get('Location');
+
+    test()->get($location)->assertOk()->assertSee('name="payment_method" value="'.$code.'"', false);
+    expect(Payment::query()->sole()->method)->toBe(PaymentMethod::Card);
+})->with([['credit', 'cc'], ['debit', 'dc']]);
 
 it('PAY-05 charges the real amount once PayFast is switched on for everyone, even for the test e-mail', function (): void {
     config(['payments.gateways.payfast.test_email' => 'lerato@example.test']);

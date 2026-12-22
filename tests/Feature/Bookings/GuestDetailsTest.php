@@ -39,7 +39,7 @@ function detailsBookingForm(int $typeId, array $overrides = []): array
         'phone' => '082 555 0101',
         'id_number' => '8001015009087',
         'country' => 'ZA',
-        'payment_method' => 'instant_eft',
+        'payment_method' => 'card',
         'accept_terms' => '1',
         ...$overrides,
     ];

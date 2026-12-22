@@ -1246,3 +1246,11 @@ Pre-launch work paused at the owner's request; development continues on the revi
 ### Live content changes (22 Dec 2026, owner request)
 
 - Day Visit R100 → R85, VIP 1 Area R100 → R150, VIP 2 Area R150 → R100, Foot massage R180 → R280 (all per person). Twin Double Bed Room sleeps at most 4 (was 2); its rate stays R1 400 with no extra-guest charge. The FAQ answer with the Day Visit price and the room's summary ("for two") were corrected to match.
+
+## Card only at the website checkout (22 Dec 2026)
+
+- Client: remove EFT when people check out; people must only use a card. Also one more e-mail address for the PayFast test.
+- Built: the booking form, booking page and "payment needed" e-mail no longer offer Instant EFT or bank transfer, for WhatsApp price-list bookings too (replaces the decision of 24 Nov 2026). PayFast opens for one method only and treats credit and debit cards separately, so the guest chooses "credit card" or "debit card" (`CardType`).
+- While no provider is on for guests, the website takes no bookings and asks them to contact the lodge; in PayFast test mode only the test e-mails can book. `PAYFAST_TEST_EMAIL` takes several addresses separated by commas.
+- Unchanged: guests who already booked by EFT still see the banking details; staff still record cash and EFT; invoices and quotations still print the banking details.
+- Not yet tested against the real PayFast: the `cc` and `dc` pages.

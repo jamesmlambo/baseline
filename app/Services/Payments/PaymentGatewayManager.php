@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * Resolves the configured gateway by name. Real providers are registered here once approved.
  *
  * Verify-5 N5-06: the fake gateway exists only where it is switched on by name (PAYMENT_FAKE_ALLOWED) and the site
- * is not production. Anywhere else no gateway is usable, so the website offers bank transfer only and no booking
+ * is not production. Anywhere else no gateway is usable, so the website takes no bookings and no booking
  * can be marked paid without money.
  */
 class PaymentGatewayManager
@@ -58,17 +58,33 @@ class PaymentGatewayManager
     }
 
     /**
-     * PayFast test mode: PayFast is set up but not switched on for guests, and this booking was made with the
-     * configured test e-mail address. Such a booking is charged only the test amount.
+     * PayFast test mode: PayFast is set up but not switched on for guests, and this booking was made with one of
+     * the configured test e-mail addresses. Such a booking is charged only the test amount.
      */
     public function isPayfastTestBooking(Booking $booking): bool
     {
-        $testEmail = trim((string) config('payments.gateways.payfast.test_email'));
+        return $this->isPayfastTestEmail((string) $booking->lead_guest_email);
+    }
 
-        return $testEmail !== ''
-            && self::payfastUsable()
-            && ! $this->takesOnlinePayments()
-            && strcasecmp(trim((string) $booking->lead_guest_email), $testEmail) === 0;
+    public function isPayfastTestEmail(string $email): bool
+    {
+        return $this->inPayfastTestMode() && in_array(mb_strtolower(trim($email)), self::payfastTestEmails(), true);
+    }
+
+    /** PayFast is set up and has test e-mail addresses, but is not switched on for guests. */
+    public function inPayfastTestMode(): bool
+    {
+        return self::payfastTestEmails() !== [] && self::payfastUsable() && ! $this->takesOnlinePayments();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function payfastTestEmails(): array
+    {
+        $emails = explode(',', mb_strtolower((string) config('payments.gateways.payfast.test_email')));
+
+        return array_values(array_filter(array_map(trim(...), $emails), fn (string $email): bool => $email !== ''));
     }
 
     /** PayFast with all its details set, and never the sandbox on the live site. */

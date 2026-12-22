@@ -253,12 +253,12 @@ class Booking extends Model
     }
 
     /**
-     * Bookings made through WhatsApp (price-list links, or by staff from a WhatsApp chat) are paid
-     * by bank transfer only (client decision, 24 Nov 2026): no Instant EFT or card checkout.
+     * Booked on the website before card became the only way to pay there (client decision, 22 Dec 2026), with bank
+     * transfer chosen. These guests were given the banking details, so they may still pay that way.
      */
-    public function isBankTransferOnly(): bool
+    public function mayPayByBankTransfer(): bool
     {
-        return $this->source === BookingSource::WhatsApp;
+        return $this->preferred_payment_method === PaymentMethod::Eft;
     }
 
     public function nights(): int

@@ -1,6 +1,6 @@
 @php
     use App\Enums\BookingStatus;
-    use App\Enums\PaymentMethod;
+    use App\Enums\CardType;
     use App\Enums\PaymentRecordStatus;
 
     $status = $booking->status;
@@ -8,7 +8,6 @@
     $awaitingEft = $booking->payments->contains(fn ($payment) => $payment->status === PaymentRecordStatus::PendingVerification);
     $paidSoFar = $booking->paidTotal();
     $canPay = in_array($status, [BookingStatus::Hold, BookingStatus::Pending], true) && ! $holdExpired;
-    $preferred = $booking->preferred_payment_method;
 @endphp
 <x-layouts.site :title="'Booking '.$booking->reference" :noindex="true">
     <x-site.page-header :title="'Booking '.$booking->reference" :summary="$booking->arrival_date->format('D j M Y').' – '.$booking->departure_date->format('D j M Y')" />
@@ -102,36 +101,26 @@
                     </div>
                 @endif
 
-                <div class="space-y-3">
-                    @foreach ($methods as $method)
-                        @if ($method->isOnline())
+                @if ($canPayByCard)
+                    <div class="space-y-3">
+                        @foreach (CardType::cases() as $card)
                             <form method="POST" action="{{ route('booking.pay', $booking->public_token) }}">
                                 @csrf
-                                <input type="hidden" name="method" value="{{ $method->value }}">
-                                <button type="submit" @class([
-                                    'w-full rounded-full px-6 py-3.5 font-semibold transition',
-                                    'bg-lodge-800 text-white hover:bg-lodge-700' => $method === ($preferred?->isOnline() ? $preferred : PaymentMethod::InstantEft),
-                                    'border border-sand-300 bg-white text-ink-900 hover:bg-sand-100' => $method !== ($preferred?->isOnline() ? $preferred : PaymentMethod::InstantEft),
-                                ])>
-                                    Pay with {{ $method->label() }}
+                                <input type="hidden" name="card" value="{{ $card->value }}">
+                                <button type="submit" class="w-full rounded-full bg-lodge-800 px-6 py-3.5 font-semibold text-white transition hover:bg-lodge-700">
+                                    Pay with {{ $card->label() }}
                                 </button>
                             </form>
-                        @endif
-                    @endforeach
-                </div>
-
-                @if (! $bank && $booking->isBankTransferOnly())
-                    <div class="rounded-2xl border border-sand-200 bg-white p-5 text-sm text-ink-900/80">
-                        This booking is paid by bank transfer. Please reply to us on WhatsApp for our banking details, using your booking reference <strong class="font-mono">{{ $booking->reference }}</strong>.
+                        @endforeach
                     </div>
-                @elseif (! $bank && collect($methods)->doesntContain(fn ($method) => $method->isOnline()))
+                @elseif (! $bank)
                     <div class="rounded-2xl border border-sand-200 bg-white p-5 text-sm text-ink-900/80">
-                        This booking is paid by bank transfer. Please contact us for our banking details, using your booking reference <strong class="font-mono">{{ $booking->reference }}</strong>.
+                        Card payments are not available at the moment. Please <a class="font-semibold underline" href="{{ route('contact') }}">contact us</a> about paying, using your booking reference <strong class="font-mono">{{ $booking->reference }}</strong>.
                     </div>
                 @endif
 
                 @if ($bank)
-                    <details class="rounded-2xl border border-sand-200 bg-white p-5" @if ($preferred === PaymentMethod::Eft || $booking->isBankTransferOnly()) open @endif>
+                    <details class="rounded-2xl border border-sand-200 bg-white p-5" open>
                         <summary class="cursor-pointer font-semibold text-ink-900">Pay by EFT (bank transfer)</summary>
                         <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                             <dt class="text-ink-900/60">Bank</dt><dd>{{ $bank['bank'] }}</dd>

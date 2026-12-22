@@ -75,7 +75,7 @@ Baseline Lodge is a South African guesthouse. The platform is one Laravel applic
 | DEC-02 | Exact **physical room assigned at booking** for every source, including OTA bookings. If no room can be safely allocated, the booking goes to an exception queue. Never overbook. |
 | DEC-03 | Booking.com and LekkeSlaap are approved targets. Airbnb is not in day-one scope. |
 | DEC-04 | Keep **both** room QR codes and SMS links. QR access requires a 6-digit OTP to the booking phone. A verified booker may authorise extra guest numbers. |
-| DEC-05 | **Instant EFT shown first.** Ordinary EFT and card are also offered. Proof of EFT is not settlement. |
+| DEC-05 | **Instant EFT shown first.** Ordinary EFT and card are also offered. Proof of EFT is not settlement. **Replaced 22 Dec 2026 (client): card only on the website; staff may still record cash and EFT.** |
 | DEC-06 | Refunds need **two different authorised people** and a full audit trail. |
 | DEC-07 | Keep the **Hikvision DS-K1T342MFWX-E1**, with face/fingerprint plus a PIN/M1-card fallback. Biometric templates stay on the device and never enter our database. |
 | DEC-08 | Offline mode is a **read-only** cache. No bookings, payments or room allocation while offline. |

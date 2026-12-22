@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments\Contracts;
 
+use App\Enums\CardType;
 use App\Models\Payment;
 use App\Services\Payments\CheckoutSession;
 use App\Services\Payments\Exceptions\InvalidWebhookSignature;
@@ -22,7 +23,7 @@ interface PaymentGateway
     /**
      * Start a hosted checkout. Card details are entered only on the provider's page (PAY-09).
      */
-    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl): CheckoutSession;
+    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl, CardType $card = CardType::Credit): CheckoutSession;
 
     /**
      * Verify the webhook signature and translate the provider's payload.

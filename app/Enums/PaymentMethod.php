@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-use App\Models\Setting;
 use App\Services\Payments\PaymentGatewayManager;
 
 /**
- * Payment methods (DEC-05). Display order is a setting (PEND-03); Instant EFT is always first.
+ * Payment methods. Guests pay by card only on the website (client decision, 22 Dec 2026, replacing DEC-05 and PEND-03);
+ * staff can still record cash and bank transfers, and older Instant EFT payments keep their method.
  */
 enum PaymentMethod: string
 {
@@ -46,38 +46,16 @@ enum PaymentMethod: string
     }
 
     /**
-     * Methods offered to guests on the website, in the configured order with Instant EFT first. While no payment
-     * provider can be used, that is bank transfer only (Verify-5 N5-06).
+     * Methods offered to guests on the website: card only (client decision, 22 Dec 2026). Nothing is offered while
+     * no payment provider can be used, except to the PayFast test e-mail addresses.
      *
      * @return list<self>
      */
     public static function onlineOrder(): array
     {
-        if (! app(PaymentGatewayManager::class)->takesOnlinePayments()) {
-            return [self::Eft];
-        }
+        $gateways = app(PaymentGatewayManager::class);
 
-        $configured = Setting::get('payments.method_order', ['instant_eft', 'card', 'eft']);
-        $methods = [];
-
-        foreach ((array) $configured as $value) {
-            $method = self::tryFrom((string) $value);
-
-            if ($method !== null && $method !== self::Cash && ! in_array($method, $methods, true)) {
-                $methods[] = $method;
-            }
-        }
-
-        $methods = array_values(array_filter($methods, fn (self $method): bool => $method !== self::InstantEft));
-        array_unshift($methods, self::InstantEft);
-
-        foreach ([self::Card, self::Eft] as $required) {
-            if (! in_array($required, $methods, true)) {
-                $methods[] = $required;
-            }
-        }
-
-        return $methods;
+        return $gateways->takesOnlinePayments() || $gateways->inPayfastTestMode() ? [self::Card] : [];
     }
 
     /**

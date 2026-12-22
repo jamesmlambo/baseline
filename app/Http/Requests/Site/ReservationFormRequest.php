@@ -11,6 +11,8 @@ use Illuminate\Validation\Rule;
 
 class ReservationFormRequest extends FormRequest
 {
+    public const NOT_TAKING_BOOKINGS = 'We cannot take website bookings at the moment. Please contact us and we will help you book.';
+
     public function authorize(): bool
     {
         return true;
@@ -52,6 +54,7 @@ class ReservationFormRequest extends FormRequest
             'accept_terms.accepted' => 'Please confirm you have read the booking and cancellation policies.',
             'phone.regex' => 'Please enter a valid phone number.',
             'payment_method.required' => 'Please choose how you would like to pay.',
+            'payment_method.in' => PaymentMethod::onlineOrder() === [] ? self::NOT_TAKING_BOOKINGS : 'Bookings on the website are paid by card.',
             ...GuestDetails::messages(),
         ];
     }

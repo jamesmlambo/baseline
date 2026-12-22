@@ -32,7 +32,7 @@ class BookingReceived extends Mailable
     {
         return new Content(markdown: 'mail.booking-received', with: [
             'booking' => $this->booking,
-            'bank' => app(FinanceSettings::class)->bankDetails(),
+            'bank' => $this->booking->mayPayByBankTransfer() ? app(FinanceSettings::class)->bankDetails() : null,
             'statusUrl' => route('booking.show', $this->booking->public_token),
         ]);
     }

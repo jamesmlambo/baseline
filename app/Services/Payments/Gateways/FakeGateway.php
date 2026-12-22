@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments\Gateways;
 
+use App\Enums\CardType;
 use App\Models\Payment;
 use App\Services\Payments\CheckoutSession;
 use App\Services\Payments\Contracts\PaymentGateway;
@@ -38,7 +39,7 @@ class FakeGateway implements PaymentGateway
         return 'fake';
     }
 
-    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl): CheckoutSession
+    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl, CardType $card = CardType::Credit): CheckoutSession
     {
         $reference = 'fake_'.Str::lower(Str::random(24));
 

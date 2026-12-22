@@ -106,7 +106,7 @@ it('WA-02 records a booking made from the price list as a WhatsApp booking', fun
     $this->post('/book', [
         'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'children' => 0,
         'first_name' => 'Thabo', 'last_name' => 'Demo', 'email' => 'thabo@example.test', 'phone' => '082 777 0001', 'id_number' => '8001015009087', 'country' => 'ZA',
-        'payment_method' => 'eft', 'accept_terms' => '1', 'price_list' => $priceList->token,
+        'payment_method' => 'card', 'accept_terms' => '1', 'price_list' => $priceList->token,
     ])->assertRedirect();
 
     $booking = Booking::query()->sole();
@@ -115,7 +115,7 @@ it('WA-02 records a booking made from the price list as a WhatsApp booking', fun
         ->and($priceList->fresh()->booking_id)->toBe($booking->id);
 });
 
-it('WA-02 offers only bank transfer to guests who book from a WhatsApp price list', function (): void {
+it('WA-02 takes card only from guests who book from a WhatsApp price list', function (): void {
     setBankDetails();
     $type = financeRoomType();
     $priceList = priceListFor();
@@ -127,36 +127,14 @@ it('WA-02 offers only bank transfer to guests who book from a WhatsApp price lis
 
     $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'price_list' => $priceList->token]))
         ->assertOk()
-        ->assertSee('value="eft"', false)
-        ->assertDontSee('value="instant_eft"', false)
-        ->assertDontSee('value="card"', false);
+        ->assertSee('value="card"', false)
+        ->assertDontSee('value="eft"', false);
 
-    // Choosing a card or Instant EFT anyway is refused and books nothing.
-    $this->post('/book', $form + ['payment_method' => 'card'])->assertSessionHasErrors('payment_method');
+    $this->post('/book', $form + ['payment_method' => 'eft'])->assertSessionHasErrors('payment_method');
     expect(Booking::query()->count())->toBe(0);
 
-    $this->post('/book', $form + ['payment_method' => 'eft'])->assertRedirect();
-    $booking = Booking::query()->sole();
-
-    $this->get(route('booking.show', $booking->public_token))
-        ->assertOk()
-        ->assertSee('Pay by EFT (bank transfer)')
-        ->assertDontSee('Pay with Instant EFT')
-        ->assertDontSee('Pay with Card');
-
-    $this->post(route('booking.pay', $booking->public_token), ['method' => 'card'])->assertRedirect(route('booking.show', $booking->public_token));
-    expect($booking->payments()->count())->toBe(0);
-});
-
-it('WA-02 still lets ordinary website guests pay by card or Instant EFT', function (): void {
-    setBankDetails();
-    $type = financeRoomType();
-
-    $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
-        ->assertOk()
-        ->assertSee('value="instant_eft"', false)
-        ->assertSee('value="card"', false)
-        ->assertSee('value="eft"', false);
+    $this->post('/book', $form + ['payment_method' => 'card'])->assertRedirect();
+    $this->get(route('booking.show', Booking::query()->sole()->public_token))->assertOk()->assertSee('Pay with credit card')->assertDontSee('EFT');
 });
 
 it('ignores an expired price-list token when booking', function (): void {
@@ -167,7 +145,7 @@ it('ignores an expired price-list token when booking', function (): void {
     $this->post('/book', [
         'accommodation_type_id' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2,
         'first_name' => 'T', 'last_name' => 'D', 'email' => 't@example.test', 'phone' => '082 777 0001', 'id_number' => '8001015009087', 'country' => 'ZA',
-        'payment_method' => 'instant_eft', 'accept_terms' => '1', 'price_list' => $priceList->token,
+        'payment_method' => 'card', 'accept_terms' => '1', 'price_list' => $priceList->token,
     ]);
 
     expect(Booking::query()->sole()->source)->toBe(BookingSource::Website)
@@ -224,31 +202,4 @@ it('rejects message wording with an unknown placeholder', function (): void {
 
     expect($template->fresh()->version)->toBe(1);
     expect(staffUser(StaffRole::Receptionist)->can('update', $template))->toBeFalse();
-});
-
-it('WA-02 explains up front when bank transfer is not set up instead of ticking a choice that cannot be sent', function (): void {
-    $type = financeRoomType();
-    $priceList = priceListFor();
-
-    $page = $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'price_list' => $priceList->token]))
-        ->assertOk()
-        ->assertSee('Bank transfer is not available yet, so this booking cannot be made online.');
-
-    expect($page->getContent())
-        ->not->toMatch('/name="payment_method" value="eft"[^>]*checked/')
-        ->toMatch('/<button type="submit" disabled/');
-});
-
-it('WA-02 ticks bank transfer, ready to send, once bank details are saved', function (): void {
-    setBankDetails();
-    $type = financeRoomType();
-    $priceList = priceListFor();
-
-    $page = $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2, 'price_list' => $priceList->token]))
-        ->assertOk()
-        ->assertDontSee('Bank transfer is not available yet');
-
-    expect($page->getContent())
-        ->toMatch('/name="payment_method" value="eft" required\s+checked/')
-        ->not->toMatch('/<button type="submit" disabled/');
 });

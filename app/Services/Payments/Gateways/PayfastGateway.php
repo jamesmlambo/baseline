@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments\Gateways;
 
+use App\Enums\CardType;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
 use App\Services\Payments\CheckoutSession;
@@ -78,7 +79,7 @@ class PayfastGateway implements PaymentGateway
     /**
      * PayFast takes a form POST, so the guest first goes to our own page, which posts the signed form for them.
      */
-    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl): CheckoutSession
+    public function createCheckout(Payment $payment, string $returnUrl, string $cancelUrl, CardType $card = CardType::Credit): CheckoutSession
     {
         $reference = 'pf_'.Str::lower(Str::random(24));
 
@@ -87,6 +88,7 @@ class PayfastGateway implements PaymentGateway
                 'reference' => $reference,
                 'return' => $returnUrl,
                 'cancel' => $cancelUrl,
+                'card' => $card->value,
             ]),
             gatewayReference: $reference,
         );
@@ -99,11 +101,12 @@ class PayfastGateway implements PaymentGateway
 
     /**
      * The checkout form, in PayFast's documented field order, with its signature last.
+     * "payment_method" locks PayFast's page to the kind of card the guest chose, so EFT and the rest are not shown.
      * No guest name, e-mail or phone is sent: PayFast asks the payer for what it needs.
      *
      * @return array<string, string>
      */
-    public function checkoutFields(Payment $payment, string $returnUrl, string $cancelUrl): array
+    public function checkoutFields(Payment $payment, string $returnUrl, string $cancelUrl, CardType $card = CardType::Credit): array
     {
         $fields = [
             'merchant_id' => (string) config('payments.gateways.payfast.merchant_id'),
@@ -114,6 +117,7 @@ class PayfastGateway implements PaymentGateway
             'm_payment_id' => (string) $payment->gateway_reference,
             'amount' => number_format($payment->amount_cents->cents / 100, 2, '.', ''),
             'item_name' => Str::limit('Booking '.$payment->payer_reference, 100, ''),
+            'payment_method' => $card->payfastCode(),
         ];
 
         $fields['signature'] = md5($this->parameterString($fields, trim: true).'&passphrase='.urlencode(trim($this->passphrase())));

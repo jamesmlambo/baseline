@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__.'/FinanceTestHelpers.php';
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Site\BookingController;
@@ -38,19 +39,21 @@ function bookingForm(int $typeId, array $overrides = []): array
         'phone' => '082 555 0101',
         'id_number' => '8001015009087',
         'country' => 'ZA',
-        'payment_method' => 'instant_eft',
+        'payment_method' => 'card',
         'accept_terms' => '1',
         ...$overrides,
     ];
 }
 
-it('OBK-02 offers Instant EFT first on the booking page', function (): void {
+it('OBK-02 offers card only on the booking page, even with banking details saved', function (): void {
+    setBankDetails();
     $type = financeRoomType();
 
     $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
         ->assertOk()
-        ->assertSeeInOrder(['Instant EFT', 'Recommended', 'Card', 'EFT (bank transfer)'])
-        ->assertSee('Not available yet.');
+        ->assertSee('value="card"', false)
+        ->assertDontSee('EFT')
+        ->assertDontSee('bank transfer');
 });
 
 it('creates a held booking with guest profile, extras and invoice, and emails the guest', function (): void {
@@ -77,13 +80,40 @@ it('creates a held booking with guest profile, extras and invoice, and emails th
     Mail::assertSent(BookingReceived::class, fn (BookingReceived $mail): bool => $mail->hasTo('lerato@example.test'));
 });
 
-it('refuses EFT while no banking details are configured', function (): void {
+it('OBK-02 refuses a website booking to be paid by EFT', function (string $method): void {
+    setBankDetails();
     $type = financeRoomType();
 
-    $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))
-        ->assertSessionHasErrors('payment_method');
+    $this->post('/book', bookingForm($type->id, ['payment_method' => $method]))
+        ->assertSessionHasErrors(['payment_method' => 'Bookings on the website are paid by card.']);
 
     expect(Booking::query()->count())->toBe(0);
+})->with(['eft', 'instant_eft']);
+
+it('OBK-02 shows a card booking no banking details, on its page or in its email, and takes no EFT notice for it', function (): void {
+    setBankDetails();
+    $type = financeRoomType();
+    $this->post('/book', bookingForm($type->id));
+    $booking = Booking::query()->sole();
+
+    $this->get(route('booking.show', $booking->public_token))
+        ->assertOk()
+        ->assertSee('Pay with credit card')
+        ->assertSee('Pay with debit card')
+        ->assertDontSee('EFT')
+        ->assertDontSee('0000000000');
+    (new BookingReceived($booking))->assertDontSeeInHtml('EFT')->assertDontSeeInHtml('0000000000');
+
+    $this->post(route('booking.eft', $booking->public_token))->assertRedirect(route('booking.show', $booking->public_token));
+    expect(Payment::query()->count())->toBe(0);
+});
+
+it('OBK-02 still shows the banking details to a guest who booked by EFT before card became the only way', function (): void {
+    setBankDetails();
+    $booking = reserve(method: PaymentMethod::Eft);
+
+    $this->get(route('booking.show', $booking->public_token))->assertOk()->assertSee('0000000000');
+    (new BookingReceived($booking))->assertSeeInHtml('0000000000');
 });
 
 it('sends the guest back to search when the last room has just gone', function (): void {
@@ -105,9 +135,9 @@ it('pays online end to end through the fake provider and confirms the booking', 
     $this->get(route('booking.show', $booking->public_token))
         ->assertOk()
         ->assertSee('please pay to confirm')
-        ->assertSee('Pay with Instant EFT');
+        ->assertSee('Pay with credit card');
 
-    $redirect = $this->post(route('booking.pay', $booking->public_token), ['method' => 'instant_eft']);
+    $redirect = $this->post(route('booking.pay', $booking->public_token), ['card' => 'credit']);
     $payment = Payment::query()->sole();
     $redirect->assertRedirect();
     expect($redirect->headers->get('Location'))->toContain('/dev/fake-gateway');
@@ -178,7 +208,7 @@ it('takes a part payment as the deposit when configured', function (): void {
         ->payment_status->toBe(PaymentStatus::PartPaid);
 });
 
-it('N5-06 offers bank transfer only and records no payment when the fake provider is not switched on', function (string $environment, bool $allowed): void {
+it('N5-06 offers no online payment and records none when the fake provider is not switched on', function (string $environment, bool $allowed): void {
     $type = financeRoomType();
     $this->post('/book', bookingForm($type->id));
     $booking = Booking::query()->sole();
@@ -189,11 +219,11 @@ it('N5-06 offers bank transfer only and records no payment when the fake provide
 
     $this->get(route('booking.show', $booking->public_token))
         ->assertOk()
-        ->assertDontSee('Pay with Instant EFT')
-        ->assertDontSee('Pay with Card')
-        ->assertSee('This booking is paid by bank transfer');
+        ->assertDontSee('Pay with credit card')
+        ->assertDontSee('Pay with debit card')
+        ->assertSee('Card payments are not available at the moment');
 
-    $this->post(route('booking.pay', $booking->public_token), ['method' => 'card'])
+    $this->post(route('booking.pay', $booking->public_token), ['card' => 'credit'])
         ->assertRedirect(route('booking.show', $booking->public_token));
     $this->postJson(route('webhooks.payments', 'fake'), ['event' => GatewayEvent::SUCCEEDED])->assertNotFound();
 
@@ -204,36 +234,21 @@ it('N5-06 offers bank transfer only and records no payment when the fake provide
     'switched on, but the site is production' => ['production', true],
 ]);
 
-it('N5-06 offers only bank transfer on the booking form, and refuses card, when no payment provider can be used', function (): void {
+it('N5-06 takes no website booking, and says so, when no payment provider can be used', function (string $method): void {
     setBankDetails();
     config(['payments.fake_allowed' => false]);
     $type = financeRoomType();
 
-    $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
+    $page = $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
         ->assertOk()
-        ->assertSee('value="eft"', false)
-        ->assertDontSee('value="card"', false)
-        ->assertDontSee('value="instant_eft"', false);
+        ->assertSee('We cannot take website bookings at the moment')
+        ->assertDontSee('name="payment_method"', false);
+    expect($page->getContent())->toMatch('/<button type="submit" disabled/');
 
-    $this->post('/book', bookingForm($type->id, ['payment_method' => 'card']))->assertSessionHasErrors('payment_method');
+    $this->post('/book', bookingForm($type->id, ['payment_method' => $method]))
+        ->assertSessionHasErrors(['payment_method' => 'We cannot take website bookings at the moment. Please contact us and we will help you book.']);
     expect(Booking::query()->count())->toBe(0);
-
-    $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))->assertSessionHasNoErrors();
-    expect(Booking::query()->sole()->status)->toBe(BookingStatus::Hold)
-        ->and(Payment::query()->count())->toBe(0);
-});
-
-it('N5-06 takes no website booking, and says so, when there is neither a payment provider nor bank details', function (): void {
-    config(['payments.fake_allowed' => false]);
-    $type = financeRoomType();
-
-    $this->get(route('book', ['type' => $type->id, 'arrival' => '2027-06-10', 'departure' => '2027-06-12', 'adults' => 2]))
-        ->assertOk()
-        ->assertSee('We cannot take website bookings at the moment');
-
-    $this->post('/book', bookingForm($type->id, ['payment_method' => 'eft']))->assertSessionHasErrors('payment_method');
-    expect(Booking::query()->count())->toBe(0);
-});
+})->with(['card', 'eft']);
 
 it('PAY-05 tells the returning guest the payment is being confirmed, checks again, then thanks them once it is received', function (): void {
     $booking = reserve();

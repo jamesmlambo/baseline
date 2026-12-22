@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Site;
 
+use App\Enums\CardType;
 use App\Enums\PaymentRecordStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
@@ -39,11 +40,13 @@ class PayfastRedirectController extends Controller
         $returnUrl = (string) $request->query('return');
         $cancelUrl = (string) $request->query('cancel');
 
+        $card = CardType::tryFrom((string) $request->query('card')) ?? CardType::Credit;
+
         abort_unless(Str::startsWith($returnUrl, url('/')) && Str::startsWith($cancelUrl, url('/')), 404);
 
         return view('site.payments.payfast-redirect', [
             'action' => $gateway->processUrl(),
-            'fields' => $gateway->checkoutFields($payment, $returnUrl, $cancelUrl),
+            'fields' => $gateway->checkoutFields($payment, $returnUrl, $cancelUrl, $card),
             'payment' => $payment,
         ]);
     }

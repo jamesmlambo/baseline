@@ -43,7 +43,7 @@ class BookingController extends Controller
     /** How many times the page checks again for the provider's confirmation, five seconds apart. */
     public const AFTER_PAYMENT_CHECKS = 12;
 
-    public function create(Request $request, AvailabilityService $availability, RateCalculator $rates, FinanceSettings $finance): View|RedirectResponse
+    public function create(Request $request, AvailabilityService $availability, RateCalculator $rates, FinanceSettings $finance, PaymentGatewayManager $gateways): View|RedirectResponse
     {
         $type = AccommodationType::query()->active()->find($request->integer('type'));
         $stay = $this->stayFrom($request);
@@ -70,11 +70,10 @@ class BookingController extends Controller
             'children' => $children,
             'quote' => $quote,
             'extras' => Extra::query()->online()->get(),
-            // Bookings from a WhatsApp price list are paid by bank transfer only.
-            'methods' => $priceList !== null ? [PaymentMethod::Eft] : PaymentMethod::onlineOrder(),
+            'methods' => PaymentMethod::onlineOrder(),
+            'takesOnlinePayments' => $gateways->takesOnlinePayments(),
             'depositPercent' => $finance->depositPercent(),
             'holdMinutes' => $finance->onlineHoldMinutes(),
-            'bankDetailsAvailable' => $finance->bankDetails() !== null,
             'isAvailable' => $availability->availableRoomsQuery($type, $stay)->exists(),
             'priceListToken' => $priceList?->token,
         ]);
@@ -94,7 +93,7 @@ class BookingController extends Controller
         return $priceList?->isUsable() ? $priceList : null;
     }
 
-    public function store(ReservationFormRequest $request, CreateReservation $create, FinanceSettings $finance): RedirectResponse
+    public function store(ReservationFormRequest $request, CreateReservation $create, PaymentGatewayManager $gateways): RedirectResponse
     {
         $type = AccommodationType::query()->findOrFail($request->integer('accommodation_type_id'));
         $stay = new StayDates($request->string('arrival')->value(), $request->string('departure')->value());
@@ -102,16 +101,9 @@ class BookingController extends Controller
 
         $priceList = self::usablePriceList($request->input('price_list'));
 
-        if ($priceList !== null && $method !== PaymentMethod::Eft) {
-            return back()->withInput()->withErrors(['payment_method' => 'Bookings from a WhatsApp price list are paid by bank transfer (EFT).']);
-        }
-
-        if ($method === PaymentMethod::Eft && $finance->bankDetails() === null) {
-            return back()->withInput()->withErrors(['payment_method' => $priceList !== null
-                ? 'Bank transfer is not available yet, so this booking cannot be made online. Please reply on WhatsApp and we will help you.'
-                : (PaymentMethod::onlineOrder() === [PaymentMethod::Eft]
-                    ? 'We cannot take website bookings at the moment. Please contact us and we will help you book.'
-                    : 'EFT is not available yet. Please choose another way to pay, or contact us.')]);
+        // While PayFast is being tested, only the test e-mail addresses can book: nobody else could pay.
+        if (! $gateways->takesOnlinePayments() && ! $gateways->isPayfastTestEmail($request->string('email')->value())) {
+            return back()->withInput()->withErrors(['payment_method' => ReservationFormRequest::NOT_TAKING_BOOKINGS]);
         }
 
         try {
@@ -199,13 +191,9 @@ class BookingController extends Controller
         return view('site.booking', [
             'booking' => $booking,
             'invoice' => $booking->currentInvoice(),
-            'methods' => match (true) {
-                $booking->isBankTransferOnly() => [PaymentMethod::Eft],
-                $isPayfastTest => [PaymentMethod::InstantEft, PaymentMethod::Card, PaymentMethod::Eft],
-                default => PaymentMethod::onlineOrder(),
-            },
+            'canPayByCard' => app(PaymentGatewayManager::class)->takesOnlinePaymentsFor($booking),
             'payfastTestAmount' => $isPayfastTest ? Money::cents(PayfastGateway::TEST_AMOUNT_CENTS) : null,
-            'bank' => app(FinanceSettings::class)->bankDetails(),
+            'bank' => $booking->mayPayByBankTransfer() ? app(FinanceSettings::class)->bankDetails() : null,
             'paymentNotice' => $paymentNotice,
             'noticePayment' => $payment,
             'nextCheckUrl' => $paymentNotice === 'waiting' ? route('booking.return', [$token, 'check' => $check + 1]) : null,

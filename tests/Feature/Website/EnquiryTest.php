@@ -169,7 +169,7 @@ it('requires guests to accept the booking policies', function (): void {
         'phone' => '082 000 0000',
         'id_number' => '8001015009087',
         'country' => 'ZA',
-        'payment_method' => 'instant_eft',
+        'payment_method' => 'card',
     ])->assertSessionHasErrors('accept_terms');
 
     expect(Booking::query()->count())->toBe(0);
@@ -189,7 +189,7 @@ it('refuses a party too big for the room', function (): void {
         'phone' => '082 000 0000',
         'id_number' => '8001015009087',
         'country' => 'ZA',
-        'payment_method' => 'instant_eft',
+        'payment_method' => 'card',
         'accept_terms' => '1',
     ])->assertSessionHasErrors('adults');
 

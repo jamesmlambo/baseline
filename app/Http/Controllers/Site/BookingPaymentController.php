@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Site;
 
 use App\Enums\BookingStatus;
+use App\Enums\CardType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordStatus;
 use App\Http\Controllers\Controller;
@@ -19,7 +20,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Paying for a website booking: hand-off to the payment provider, or an EFT notice.
+ * Paying for a website booking: hand-off to the payment provider, or, for a booking made before card
+ * became the only way to pay on the website, an EFT notice.
  */
 class BookingPaymentController extends Controller
 {
@@ -28,15 +30,15 @@ class BookingPaymentController extends Controller
         $booking = BookingController::findByToken($token);
 
         $request->validate([
-            'method' => ['required', Rule::in([PaymentMethod::InstantEft->value, PaymentMethod::Card->value])],
+            'card' => ['required', Rule::enum(CardType::class)],
         ]);
 
         if (! $this->canTakePayment($booking)) {
             return redirect()->route('booking.show', $token)->with('status', 'This booking cannot be paid online any more. Please contact us.');
         }
 
-        if ($booking->isBankTransferOnly() || ! $gateways->takesOnlinePaymentsFor($booking)) {
-            return redirect()->route('booking.show', $token)->with('status', 'This booking is paid by bank transfer. The banking details are below.');
+        if (! $gateways->takesOnlinePaymentsFor($booking)) {
+            return redirect()->route('booking.show', $token)->with('status', 'Card payments are not available at the moment. Please contact us about paying for this booking.');
         }
 
         $amount = $this->amountToPay($booking);
@@ -50,12 +52,13 @@ class BookingPaymentController extends Controller
         }
 
         $gateway = $gateways->forBooking($booking);
-        $method = PaymentMethod::from($request->string('method')->value());
+        $method = PaymentMethod::Card;
 
         $session = $gateway->createCheckout(
             $booking->payments()->make(['amount_cents' => $amount, 'method' => $method]),
             route('booking.return', $token),
             route('booking.show', [$token, 'payment' => 'cancelled']),
+            CardType::from($request->string('card')->value()),
         );
 
         $ledger->startOnlinePayment($booking, $method, $amount, $gateway->name(), $session->gatewayReference);
@@ -74,6 +77,10 @@ class BookingPaymentController extends Controller
 
         if (! $this->canTakePayment($booking)) {
             return redirect()->route('booking.show', $token)->with('status', 'Please contact us about this booking.');
+        }
+
+        if (! $booking->mayPayByBankTransfer()) {
+            return redirect()->route('booking.show', $token)->with('status', 'This booking is paid by card.');
         }
 
         $alreadyNotified = $booking->payments()->where('status', PaymentRecordStatus::PendingVerification)->exists();
