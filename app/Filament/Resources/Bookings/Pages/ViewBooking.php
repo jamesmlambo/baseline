@@ -8,6 +8,7 @@ use App\Actions\Bookings\CancelBooking;
 use App\Actions\Bookings\ReinstateBooking;
 use App\Enums\BookingStatus;
 use App\Enums\TvCheckoutMode;
+use App\Filament\Actions\BreakfastLinkActions;
 use App\Filament\Actions\PaymentActions;
 use App\Filament\Actions\ReceptionActions;
 use App\Filament\Resources\Bookings\BookingResource;
@@ -53,7 +54,7 @@ class ViewBooking extends ViewRecord
                 ReceptionActions::moveRoom()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::addCharge()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::logEvent()->after(fn () => $this->refreshRecord()),
-                ReceptionActions::breakfastLink(),
+                BreakfastLinkActions::forBooking(),
                 ReceptionActions::portalLink(),
                 ReceptionActions::endPortalAccess()->after(fn () => $this->refreshRecord()),
                 Action::make('tvCheckout')

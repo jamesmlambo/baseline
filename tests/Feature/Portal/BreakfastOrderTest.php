@@ -7,6 +7,7 @@ require_once __DIR__.'/PortalTestHelpers.php';
 use App\Enums\StaffRole;
 use App\Filament\Resources\Bookings\Pages\ViewBooking;
 use App\Filament\Resources\BreakfastOrders\Pages\ListBreakfastOrders;
+use App\Mail\BreakfastLinkMail;
 use App\Models\Booking;
 use App\Models\BreakfastOrder;
 use App\Models\TvDevice;
@@ -168,17 +169,65 @@ it('BRK-07 keeps breakfast orders away from staff outside the front desk', funct
     $this->actingAs(staffUser(StaffRole::HousekeepingWorker))->get(route('filament.admin.resources.breakfast-orders.index'))->assertForbidden();
 });
 
-it('BRK-08 lets reception send the breakfast link by WhatsApp', function (): void {
+it('BRK-08 lets reception send the breakfast link by WhatsApp from the booking', function (): void {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $stay = portalStay();
 
     $this->actingAs(staffUser(StaffRole::Receptionist));
     Livewire::test(ViewBooking::class, ['record' => $stay->getRouteKey()])
-        ->callAction('breakfastLink', ['phone' => null])
+        ->callAction('breakfastLink', ['send_by' => 'whatsapp', 'phone' => null])
         ->assertHasNoActionErrors();
 
+    Mail::assertNotSent(BreakfastLinkMail::class);
     expect(app(BreakfastOrders::class)->whatsAppText($stay))
         ->toContain('Hi Lerato, choose your Lodge@Nyala breakfast here:')
         ->toContain('/breakfast/'.$stay->id.'?')
         ->toContain('Please order by 22:00 the evening before.');
+});
+
+it('BRK-08 emails the breakfast link to the address reception enters', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stay = portalStay();
+
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+    Livewire::test(ViewBooking::class, ['record' => $stay->getRouteKey()])
+        ->callAction('breakfastLink', ['send_by' => 'email', 'email' => 'lerato@example.test'])
+        ->assertHasNoActionErrors()
+        ->assertNotified('Breakfast link emailed to lerato@example.test');
+
+    Mail::assertSent(BreakfastLinkMail::class, fn (BreakfastLinkMail $mail): bool => $mail->hasTo('lerato@example.test')
+        && $mail->booking->is($stay)
+        && str_contains($mail->breakfastLink, '/breakfast/'.$stay->id.'?'));
+});
+
+it('BRK-08 needs an email address to send by email', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stay = portalStay();
+
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+    Livewire::test(ViewBooking::class, ['record' => $stay->getRouteKey()])
+        ->callAction('breakfastLink', ['send_by' => 'email', 'email' => ''])
+        ->assertHasActionErrors(['email' => 'required']);
+
+    Mail::assertNotSent(BreakfastLinkMail::class);
+});
+
+it('BRK-08 sends the link from Breakfast orders after choosing a stay that can still order', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stay = portalStay();
+    $cancelled = reserve(email: 'other@example.test');
+
+    $this->actingAs(staffUser(StaffRole::Receptionist));
+    Livewire::test(ListBreakfastOrders::class)
+        ->mountAction('sendBreakfastLink')
+        ->assertFormFieldExists('booking_id', function ($field) use ($stay, $cancelled): bool {
+            $options = $field->getOptions();
+
+            return array_key_exists($stay->id, $options) && ! array_key_exists($cancelled->id, $options);
+        })
+        ->setActionData(['booking_id' => $stay->id, 'send_by' => 'email', 'email' => 'lerato@example.test'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    Mail::assertSent(BreakfastLinkMail::class, fn (BreakfastLinkMail $mail): bool => $mail->hasTo('lerato@example.test') && $mail->booking->is($stay));
 });

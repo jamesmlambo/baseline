@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Services\Portal;
 
 use App\Enums\BookingStatus;
+use App\Mail\BreakfastLinkMail;
 use App\Models\Booking;
 use App\Models\BreakfastOrder;
 use App\Models\Setting;
 use App\Support\BreakfastMenu;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 
@@ -129,6 +132,31 @@ class BreakfastOrders
             'morning' => $morning,
             'via' => $via !== BreakfastOrder::SOURCE_LINK ? $via : null,
         ]));
+    }
+
+    /**
+     * Stays that can still order a breakfast, for reception to send the link to: confirmed or checked in, with a
+     * morning still open, soonest arrival first.
+     *
+     * @return Collection<int, Booking>
+     */
+    public function staysToInvite(?CarbonImmutable $now = null): Collection
+    {
+        $now ??= CarbonImmutable::now();
+
+        return Booking::query()
+            ->whereIn('status', [BookingStatus::Confirmed, BookingStatus::CheckedIn])
+            ->whereDate('departure_date', '>=', $now->setTimezone(self::TIMEZONE)->toDateString())
+            ->with('activeBookingRooms.room')
+            ->orderBy('arrival_date')
+            ->get()
+            ->filter(fn (Booking $booking): bool => $this->openMornings($booking, $now) !== [])
+            ->values();
+    }
+
+    public function emailLink(Booking $booking, string $email): void
+    {
+        Mail::to($email)->send(new BreakfastLinkMail($booking, $this->linkFor($booking), $this->cutoffTime()));
     }
 
     public function whatsAppText(Booking $booking): string

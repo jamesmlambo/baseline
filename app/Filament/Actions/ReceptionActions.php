@@ -14,15 +14,12 @@ use App\Enums\BookingStatus;
 use App\Enums\FrontDeskLogType;
 use App\Enums\RoomCleaningStatus;
 use App\Filament\Forms\MoneyInput;
-use App\Filament\Forms\PhoneInput;
 use App\Models\Booking;
 use App\Models\FrontDeskLog;
 use App\Models\Room;
 use App\Services\Availability\AvailabilityService;
-use App\Services\Portal\BreakfastOrders;
 use App\Services\Portal\PortalAccess;
 use App\Support\Money;
-use App\Support\PhoneNumbers;
 use App\Support\QrCode;
 use App\Support\StayDates;
 use Carbon\CarbonImmutable;
@@ -245,37 +242,6 @@ final class ReceptionActions
     /**
      * GST-03: a 30-minute portal link for a guest who cannot receive the code, issued after reception checks ID.
      */
-    /**
-     * Custom breakfast (client, 22 Dec 2026): opens WhatsApp with the guest's breakfast link ready to send.
-     */
-    public static function breakfastLink(): Action
-    {
-        return Action::make('breakfastLink')
-            ->label('Send breakfast link (WhatsApp)')
-            ->icon('heroicon-o-chat-bubble-oval-left')
-            ->authorize(fn (Booking $record): bool => auth()->user()->can('update', $record))
-            ->visible(fn (Booking $record): bool => app(BreakfastOrders::class)->openMornings($record) !== [])
-            ->modalHeading('Send the breakfast link')
-            ->modalDescription(fn (): string => 'Opens WhatsApp with the breakfast link ready to send. The guest chooses breakfast for each guest, by '.app(BreakfastOrders::class)->cutoffTime().' the night before.')
-            ->modalSubmitActionLabel('Open WhatsApp')
-            ->fillForm(fn (Booking $record): array => ['phone' => $record->lead_guest_phone])
-            ->schema([
-                PhoneInput::make(
-                    'phone',
-                    'WhatsApp number',
-                    whatsAppMessage: fn (Booking $record): string => app(BreakfastOrders::class)->whatsAppText($record),
-                    helperText: 'Leave empty to choose the chat in WhatsApp.',
-                ),
-            ])
-            ->action(function (Booking $record, array $data, Action $action): void {
-                $url = PhoneNumbers::whatsAppUrl($data['phone'] ?? null, app(BreakfastOrders::class)->whatsAppText($record));
-
-                activity('breakfast')->performedOn($record)->causedBy(auth()->user())->log("Breakfast link for {$record->reference} opened in WhatsApp to send");
-
-                $action->getLivewire()->js('window.open('.json_encode($url).', "_blank")');
-            });
-    }
-
     public static function portalLink(): Action
     {
         return Action::make('portalLink')

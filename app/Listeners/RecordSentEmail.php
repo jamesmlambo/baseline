@@ -6,6 +6,7 @@ namespace App\Listeners;
 
 use App\Mail\BookingConfirmedMail;
 use App\Mail\BookingReceived;
+use App\Mail\BreakfastLinkMail;
 use App\Mail\DailyReportMail;
 use App\Mail\InvoiceMail;
 use App\Mail\PortalCodeMail;
@@ -43,6 +44,7 @@ class RecordSentEmail
         NewConfirmedBooking::class => 'reception_booking',
         PortalCodeMail::class => 'portal',
         PortalWelcomeMail::class => 'portal',
+        BreakfastLinkMail::class => 'portal',
         StaffAlert::class => 'staff_alert',
         GuestRequestEscalated::class => 'staff_alert',
         MessagingSpendAlert::class => 'staff_alert',
