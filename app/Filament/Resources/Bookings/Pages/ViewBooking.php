@@ -53,6 +53,7 @@ class ViewBooking extends ViewRecord
                 ReceptionActions::moveRoom()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::addCharge()->after(fn () => $this->refreshRecord()),
                 ReceptionActions::logEvent()->after(fn () => $this->refreshRecord()),
+                ReceptionActions::breakfastLink(),
                 ReceptionActions::portalLink(),
                 ReceptionActions::endPortalAccess()->after(fn () => $this->refreshRecord()),
                 Action::make('tvCheckout')

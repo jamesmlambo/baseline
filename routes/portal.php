@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Portal\BreakfastController;
 use App\Http\Controllers\Portal\PortalAccessController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\Portal\PortalLeisureController;
@@ -20,12 +21,24 @@ Route::prefix('stay')->name('portal.')->group(function (): void {
     Route::post('/r/{token}/verify', [PortalAccessController::class, 'verify'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:portal-verify')->name('room.verify.submit');
     Route::get('/link/{booking}', [PortalAccessController::class, 'link'])->whereNumber('booking')->middleware('signed')->name('link');
     Route::post('/sign-out', [PortalAccessController::class, 'signOut'])->name('sign-out');
+});
+
+/*
+| Custom breakfast (client, 22 Dec 2026): the signed link sent by WhatsApp, or opened from the portal or the TV QR code.
+*/
+Route::prefix('breakfast')->name('breakfast.')->middleware('signed')->group(function (): void {
+    Route::get('/{booking}', [BreakfastController::class, 'show'])->whereNumber('booking')->name('show');
+    Route::post('/{booking}', [BreakfastController::class, 'store'])->whereNumber('booking')->middleware('throttle:portal-actions')->name('store');
+});
+
+Route::prefix('stay')->name('portal.')->group(function (): void {
 
     Route::middleware(EnsurePortalStay::class)->group(function (): void {
         Route::get('/home', [PortalController::class, 'home'])->name('home');
         Route::get('/requests', [PortalController::class, 'requests'])->name('requests');
         Route::post('/requests', [PortalController::class, 'storeRequest'])->middleware('throttle:portal-actions')->name('requests.store');
         Route::get('/menu', [PortalController::class, 'menu'])->name('menu');
+        Route::get('/breakfast', [BreakfastController::class, 'fromPortal'])->name('breakfast');
         Route::post('/menu', [PortalController::class, 'order'])->middleware('throttle:portal-actions')->name('menu.order');
         Route::get('/messages', [PortalController::class, 'messages'])->name('messages');
         Route::post('/messages', [PortalController::class, 'sendMessage'])->middleware('throttle:portal-actions')->name('messages.send');

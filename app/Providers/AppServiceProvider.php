@@ -11,6 +11,7 @@ use App\Models\AttendanceDay;
 use App\Models\AttendanceImport;
 use App\Models\AttendancePunch;
 use App\Models\BookingStatusHistory;
+use App\Models\BreakfastOrder;
 use App\Models\ChannelException;
 use App\Models\CleaningEstimate;
 use App\Models\Department;
@@ -145,6 +146,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Faq::class, WebsiteContentPolicy::class);
         Gate::policy(Amenity::class, WebsiteContentPolicy::class);
         Gate::policy(GuestRequest::class, FrontDeskRecordPolicy::class);
+        Gate::policy(BreakfastOrder::class, FrontDeskRecordPolicy::class);
         Gate::policy(GuestMessage::class, FrontDeskRecordPolicy::class);
         Gate::policy(Asset::class, OperationsRecordPolicy::class);
         Gate::policy(MaintenanceSchedule::class, OperationsRecordPolicy::class);

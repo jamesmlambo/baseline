@@ -100,6 +100,7 @@ Only requirements that have been worked on are listed. Everything else is still 
 | GST-06 | Session scoped to stay; ends on checkout, move, QR change, revoke | Tested | `PortalAccess::currentStay`, `EnsurePortalStay` | `PortalAccessTest` |
 | GST-07 | Requests, room service, messages, bill, reviews | Tested | `GuestRequests`, `ModerateReview`, portal pages | `PortalStayTest`, `PortalStaffScreensTest` |
 | GST-08 | Reception inbox, alert, escalation | Tested | Guest requests/messages resources, `StaffAlertCentre` (was `GuestPortalAlert`), `EscalateGuestRequests` | `PortalStayTest`, `PortalStaffScreensTest` |
+| BRK-01–08 | Custom breakfast (client, 22 Dec 2026): plate per guest, 22:00 day-before cut-off, signed WhatsApp/portal/TV-QR link, reception list | Tested | `BreakfastMenu`, `BreakfastOrders`, `BreakfastController`, Breakfast orders resource, `TvFood::breakfast` | `BreakfastOrderTest` |
 | CHK-04 | Turnover idempotent on retry | Tested | `CreateTurnoverTasks`, `TaskManager::createOnce` | `HousekeepingTest` |
 | HK-01 | Task types | Implemented | `TaskType` | `HousekeepingTest` |
 | HK-02 | Assignee, checklist, evidence, photos | Tested | `TaskManager::complete`, My tasks | `HousekeepingTest`, `HousekeepingScreensTest` |

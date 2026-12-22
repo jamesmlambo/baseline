@@ -14,6 +14,10 @@
             <span class="block font-semibold">Order food</span>
             <span class="text-xs text-ink-900/60">To your room</span>
         </a>
+        <a href="{{ route('portal.breakfast') }}" class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sand-200 hover:ring-lodge-700">
+            <span class="block font-semibold">Breakfast</span>
+            <span class="text-xs text-ink-900/60">Choose yours by {{ app(\App\Services\Portal\BreakfastOrders::class)->cutoffTime() }} the night before</span>
+        </a>
         <a href="{{ route('portal.messages') }}" class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sand-200 hover:ring-lodge-700">
             <span class="block font-semibold">Message reception</span>
             <span class="text-xs text-ink-900/60">{{ $unreadReplies > 0 ? $unreadReplies.' new reply' : 'We reply here' }}</span>

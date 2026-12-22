@@ -8,11 +8,13 @@ use App\Enums\GuestRequestStatus;
 use App\Enums\GuestRequestType;
 use App\Enums\KitchenTicketStatus;
 use App\Models\Booking;
+use App\Models\BreakfastOrder;
 use App\Models\GuestRequest;
 use App\Models\KitchenTicket;
 use App\Models\MenuCategoryRule;
 use App\Models\MenuItem;
 use App\Models\TvDevice;
+use App\Services\Portal\BreakfastOrders;
 use App\Services\Portal\GuestRequests;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -29,7 +31,7 @@ final class TvFood
 {
     public const MAX_NOTE_LENGTH = 200;
 
-    public function __construct(private readonly GuestRequests $requests) {}
+    public function __construct(private readonly GuestRequests $requests, private readonly BreakfastOrders $breakfasts) {}
 
     /**
      * @return array{menu: list<array<string, mixed>>, orders: list<array<string, mixed>>, max_items: int}
@@ -71,6 +73,30 @@ final class TvFood
             })->values()->all(),
             'orders' => $this->orders($stay),
             'max_items' => GuestRequests::MAX_ITEMS_PER_ORDER,
+            'breakfast' => $this->breakfast($stay),
+        ];
+    }
+
+    /**
+     * The custom breakfast (client, 22 Dec 2026) is chosen on the guest's phone: the TV shows a QR code for the
+     * breakfast form, with which mornings are already ordered. Null when no morning can still be ordered.
+     *
+     * @return array{qr: list<string>, title: string, text: string, ordered: list<string>}|null
+     */
+    private function breakfast(Booking $stay): ?array
+    {
+        if ($this->breakfasts->openMornings($stay) === []) {
+            return null;
+        }
+
+        $ordered = BreakfastOrder::query()->where('booking_id', $stay->id)->orderBy('served_on')->pluck('served_on')
+            ->map(fn (CarbonImmutable $day): string => $day->format('D j M'))->values()->all();
+
+        return [
+            'qr' => TvInfo::qrRows($this->breakfasts->linkFor($stay, via: BreakfastOrder::SOURCE_TV)),
+            'title' => 'Choose your breakfast',
+            'text' => 'Scan with your phone to choose breakfast for each guest. Order by '.$this->breakfasts->cutoffTime().' the night before.',
+            'ordered' => $ordered,
         ];
     }
 
