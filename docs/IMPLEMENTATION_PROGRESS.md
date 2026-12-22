@@ -1205,3 +1205,11 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Banking details themselves are entered by the owner under Settings › Payments; saving them also switches on bank transfer for website bookings.
 - Staff: Valencia and Sandile removed from `WorkforceSeeder` (and Valencia's catalogue duties), Simon and Tumi added with no department or timetable until supplied. On the live site the two records are set to inactive with an end date, and their duties stopped, rather than deleted, so attendance history is kept.
 - Tests: `DocumentLayoutTest` 3 new (4 cases); `WorkforceScheduleTest` and `WorkforceDutiesTest` updated for the new staff list.
+
+### Night shift for Simon and Tumi (22 Dec 2026)
+
+- Client: Simon and Tumi work nights, 17:00–08:00, alternating three nights each; the timetable is flexible. Valid clock-in 16:00–18:00, valid clock-out 07:30–09:00.
+- New shift setting `early_leave_grace_minutes` ("Clock-out counts from, minutes before end"): a clock-out that early is not an early departure. 0 for every existing shift.
+- Late minutes are now only counted past the shift's "late after" grace (before, any arrival after the start counted in the summary even when the status was not Late). No existing shift has a grace, so nothing changes for them.
+- Live set-up: a "Night shift" 17:00–08:00 (clock-in opens 60 min before, late after 60, clock-out counts from 30 min before the end, closes 60 min after). Because the rota alternates every three nights rather than by weekday, their nights are entered as roster changes (per date), not as a weekly timetable.
+- Tests: `AttendanceTest` night-shift windows (4 cases).

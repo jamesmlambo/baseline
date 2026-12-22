@@ -15,7 +15,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * A shift with its valid clock-in/out windows (ATT-03). A shift that ends at or before its start
  * time runs past midnight; its work date is the day it starts.
  */
-#[Fillable(['name', 'department_id', 'starts_at', 'ends_at', 'clock_in_opens_minutes', 'late_after_minutes', 'clock_out_closes_minutes', 'is_active', 'is_demo'])]
+#[Fillable(['name', 'department_id', 'starts_at', 'ends_at', 'clock_in_opens_minutes', 'late_after_minutes', 'early_leave_grace_minutes', 'clock_out_closes_minutes', 'is_active', 'is_demo'])]
 class Shift extends Model
 {
     use LogsActivity;
@@ -23,13 +23,14 @@ class Shift extends Model
     /**
      * @var array<string, mixed>
      */
-    protected $attributes = ['clock_in_opens_minutes' => 60, 'late_after_minutes' => 0, 'clock_out_closes_minutes' => 180, 'is_active' => true, 'is_demo' => false];
+    protected $attributes = ['clock_in_opens_minutes' => 60, 'late_after_minutes' => 0, 'early_leave_grace_minutes' => 0, 'clock_out_closes_minutes' => 180, 'is_active' => true, 'is_demo' => false];
 
     protected function casts(): array
     {
         return [
             'clock_in_opens_minutes' => 'integer',
             'late_after_minutes' => 'integer',
+            'early_leave_grace_minutes' => 'integer',
             'clock_out_closes_minutes' => 'integer',
             'is_active' => 'boolean',
             'is_demo' => 'boolean',

@@ -43,6 +43,7 @@ class ShiftResource extends Resource
             TimePicker::make('ends_at')->label('Ends')->seconds(false)->required()->helperText('If it ends before it starts, the shift runs past midnight.'),
             TextInput::make('clock_in_opens_minutes')->label('Clock-in opens (minutes before start)')->integer()->minValue(0)->maxValue(600)->default(60)->required(),
             TextInput::make('late_after_minutes')->label('Late after (minutes past start)')->integer()->minValue(0)->maxValue(240)->default(0)->required(),
+            TextInput::make('early_leave_grace_minutes')->label('Clock-out counts from (minutes before end)')->helperText('A clock-out this many minutes before the end is not an early departure.')->integer()->minValue(0)->maxValue(240)->default(0)->required(),
             TextInput::make('clock_out_closes_minutes')->label('Clock-out closes (minutes after end)')->integer()->minValue(0)->maxValue(720)->default(180)->required(),
             Toggle::make('is_active')->label('In use')->default(true),
             Toggle::make('is_demo')->label('Demo shift'),

@@ -22,6 +22,7 @@ use Illuminate\Support\Collection;
  *   day make it Pending review instead.
  * - Rostered: only punches inside the shift's clock-in/out window count. None → Absent; an in
  *   without an out (or the reverse) → Incomplete; first in after start + grace → Late; else Worked.
+ *   Late minutes are only counted past the grace, and early-leave minutes only before end − early-leave grace.
  * - A rostered day is only decided once its window has closed.
  * - Days corrected by a manager are never recalculated (ATT-04).
  */
@@ -76,7 +77,7 @@ class AttendanceCalculator
                     'last_out' => null,
                     'status' => $isLate($arrival) ? AttendanceStatus::Late : AttendanceStatus::Present,
                     'minutes_worked' => 0,
-                    'late_minutes' => $arrival->greaterThan($period['start']) ? (int) $period['start']->diffInMinutes($arrival) : 0,
+                    'late_minutes' => $isLate($arrival) ? (int) $period['start']->diffInMinutes($arrival) : 0,
                     'early_leave_minutes' => 0,
                 ]);
             }
@@ -96,8 +97,8 @@ class AttendanceCalculator
                 'last_out' => $lastOut,
                 'status' => $status,
                 'minutes_worked' => $firstIn !== null && $lastOut !== null ? (int) $firstIn->diffInMinutes($lastOut) : 0,
-                'late_minutes' => $firstIn !== null && $firstIn->greaterThan($period['start']) ? (int) $period['start']->diffInMinutes($firstIn) : 0,
-                'early_leave_minutes' => $firstIn !== null && $lastOut !== null && $lastOut->lessThan($period['end']) ? (int) $lastOut->diffInMinutes($period['end']) : 0,
+                'late_minutes' => $isLate($firstIn) ? (int) $period['start']->diffInMinutes($firstIn) : 0,
+                'early_leave_minutes' => $firstIn !== null && $lastOut !== null && $lastOut->lessThan($period['end']->subMinutes($shift->early_leave_grace_minutes)) ? (int) $lastOut->diffInMinutes($period['end']) : 0,
             ]);
         }
 

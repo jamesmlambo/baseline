@@ -15,6 +15,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\PublicHoliday;
 use App\Models\RosterChange;
+use App\Models\Shift;
 use App\Notifications\StaffAlert;
 use App\Services\Staff\Attendance\AttendanceCalculator;
 use App\Services\Staff\Attendance\AttendanceCorrections;
@@ -125,6 +126,26 @@ it('ATT-03 counts a night shift that runs past midnight on the day it starts', f
 
     expect($day->status)->toBe(AttendanceStatus::Worked)->and($day->minutes_worked)->toBe(490);
 });
+
+it('ATT-03 applies the night shift windows: clock in 16:00–18:00, clock out 07:30–09:00', function (string $in, string $out, AttendanceStatus $status, int $late, int $early): void {
+    $this->travelTo(sast('2027-06-15 12:00'));
+    $employee = activeEmployee();
+    rosterOn($employee, Shift::query()->create([
+        'name' => 'Night shift', 'starts_at' => '17:00', 'ends_at' => '08:00', 'clock_in_opens_minutes' => 60,
+        'late_after_minutes' => 60, 'early_leave_grace_minutes' => 30, 'clock_out_closes_minutes' => 60, 'is_demo' => true,
+    ]));
+    punch($employee, $in, PunchDirection::In);
+    punch($employee, $out, PunchDirection::Out);
+
+    $day = derived($employee, '2027-06-14');
+
+    expect($day->status)->toBe($status)->and($day->late_minutes)->toBe($late)->and($day->early_leave_minutes)->toBe($early);
+})->with([
+    'inside both windows' => ['2027-06-14 17:45', '2027-06-15 07:35', AttendanceStatus::Worked, 0, 0],
+    'in after 18:00' => ['2027-06-14 18:20', '2027-06-15 08:10', AttendanceStatus::Late, 80, 0],
+    'out before 07:30' => ['2027-06-14 16:10', '2027-06-15 07:10', AttendanceStatus::Worked, 0, 50],
+    'out after 09:00 does not count' => ['2027-06-14 16:30', '2027-06-15 09:15', AttendanceStatus::Incomplete, 0, 0],
+]);
 
 it('EMP-04 never marks off-duty staff absent', function (): void {
     $employee = activeEmployee();
