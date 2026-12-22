@@ -1223,3 +1223,10 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - Tests: `BreakfastOrderTest` (13).
 - Same day: reception can also email the link. "Send breakfast link" (booking page › Front desk, and a button on Front desk › Breakfast orders where the stay is chosen) offers WhatsApp or Email; the email (`BreakfastLinkMail`) is listed in Emails without its contents, like other sign-in links. Tests: 3 more.
 - The older "Breakfast" item on the room-service menu (ordered until 06:00 on the day) is still there; whether to take it off is for the owner.
+
+## Custom domain new.nyalalodge.co.za (22 Dec 2026)
+
+- Owner request: the live site on the subdomain new.nyalalodge.co.za (DNS at Afrihost, hosting package nyalalodge.co.za).
+- Laravel Cloud: domain added to the production environment; hostname, SSL and origin verified the same morning.
+- Afrihost DNS: three records added and nothing else changed (www, mail and the root domain stay on Afrihost): TXT `_cf-custom-hostname.new` (Cloud verification), CNAME `_acme-challenge.new` (SSL), A `new` → 103.133.1.1 (overrides the `*` wildcard for this name only).
+- Still to do: set APP_URL to https://new.nyalalodge.co.za and redeploy once public DNS caches show the new address; then update the PayFast return/notify settings if they name the old address. The laravel.cloud address keeps working (clock terminal, TV app and links already sent use it).
