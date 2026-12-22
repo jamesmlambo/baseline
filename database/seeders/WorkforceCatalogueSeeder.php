@@ -174,16 +174,12 @@ class WorkforceCatalogueSeeder extends Seeder
         };
 
         $lehlohonolo = $person('Lehlohonolo');
-        $valencia = $person('Valencia');
 
         // Lehlohonolo: massage room at about 07:30 every working day; laundry Wednesday and Saturday.
         $duty($massageRoom, $lehlohonolo, ['location' => 'Massage room', 'frequency' => 'working_days', 'time_of_day' => '07:30', 'when_off' => 'unassigned']);
         $duty($laundry, $lehlohonolo, ['frequency' => 'weekdays', 'weekdays' => [3, 6], 'when_off' => 'unassigned']);
-        // Valencia: laundry Thursday, Friday and Saturday.
-        $duty($laundry, $valencia, ['frequency' => 'weekdays', 'weekdays' => [4, 5, 6], 'when_off' => 'unassigned']);
-        // Sunday and Monday default for management review: Lehlohonolo housekeeping, Valencia laundry (swap with a hand-over).
-        $duty($generalHousekeeping, $lehlohonolo, ['frequency' => 'weekdays', 'weekdays' => [1, 7], 'when_off' => 'unassigned', 'notes' => 'Sunday/Monday default: swaps with Valencia when management decides.']);
-        $duty($laundry, $valencia, ['frequency' => 'weekdays', 'weekdays' => [1, 7], 'when_off' => 'unassigned', 'notes' => 'Sunday/Monday default: swaps with Lehlohonolo when management decides.']);
+        // Sunday and Monday default for management review: Lehlohonolo housekeeping.
+        $duty($generalHousekeeping, $lehlohonolo, ['frequency' => 'weekdays', 'weekdays' => [1, 7], 'when_off' => 'unassigned', 'notes' => 'Sunday/Monday default.']);
 
         // Room responsibilities (who gets each room's cleans), not daily cleaning.
         foreach (self::ROOM_GROUPS as $first => $labels) {

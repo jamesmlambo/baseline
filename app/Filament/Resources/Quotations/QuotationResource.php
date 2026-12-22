@@ -158,6 +158,8 @@ class QuotationResource extends Resource
                         ->rows(3)
                         ->maxLength(1000)
                         ->columnSpanFull(),
+                    InvoiceActions::bankDetailsField()
+                        ->columnSpanFull(),
                     Toggle::make('send_email')
                         ->label('Email it to the customer now')
                         ->default(false)

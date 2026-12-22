@@ -12,7 +12,8 @@ use App\Services\Staff\WorkSchedules;
 use Illuminate\Database\Seeder;
 
 /**
- * WFM-03: the seven Lodge@Nyala employees as supplied by the client on 2 Dec 2026, their departments and
+ * WFM-03: the Lodge@Nyala employees as supplied by the client on 2 Dec 2026 (Valencia and Sandile replaced by
+ * Simon and Tumi on 22 Dec 2026), their departments and
  * their timetables as DRAFT work schedules (management chooses the start date and duration, then publishes).
  *
  * Idempotent: an employee who already exists (matched by first name or full name) is reused, never
@@ -30,13 +31,8 @@ class WorkforceSeeder extends Seeder
     public const STAFF = [
         [
             'first' => 'Lehlohonolo', 'surname' => null, 'department' => 'Housekeeping and Laundry',
-            'notes' => 'Cleans the massage room at about 07:30 on working days. Laundry Wednesday and Saturday; housekeeping or laundry on Sunday and Monday (swaps with Valencia when required). Tuesday duty to be confirmed.',
+            'notes' => 'Cleans the massage room at about 07:30 on working days. Laundry Wednesday and Saturday; housekeeping or laundry on Sunday and Monday. Tuesday duty to be confirmed.',
             'days' => [1 => ['07:30', '16:00'], 2 => ['07:30', '16:00'], 3 => ['07:30', '16:00'], 6 => ['07:30', '16:00'], 7 => ['07:30', '16:00']],
-        ],
-        [
-            'first' => 'Valencia', 'surname' => null, 'department' => 'Housekeeping and Laundry',
-            'notes' => 'Laundry Thursday, Friday and Saturday; laundry or housekeeping on Sunday and Monday (swaps with Lehlohonolo when required).',
-            'days' => [1 => ['08:00', '16:00'], 4 => ['08:00', '16:00'], 5 => ['08:00', '16:00'], 6 => ['08:00', '16:00'], 7 => ['08:00', '16:00']],
         ],
         [
             'first' => 'Keneuoe', 'surname' => 'Salewe', 'department' => 'Housekeeping',
@@ -61,9 +57,14 @@ class WorkforceSeeder extends Seeder
             'days' => [1 => ['10:00', '17:00'], 2 => ['10:00', '17:00'], 3 => ['10:00', '17:00'], 4 => ['10:00', '17:00'], 5 => ['10:00', '17:00'], 6 => ['08:00', '15:00']],
         ],
         [
-            'first' => 'Sandile', 'surname' => null, 'department' => null,
-            'notes' => 'Department and duties to be supplied.',
-            'days' => [3 => ['08:00', '17:00'], 4 => ['08:00', '17:00'], 5 => ['08:00', '17:00'], 6 => ['10:00', '20:00']],
+            'first' => 'Simon', 'surname' => null, 'department' => null,
+            'notes' => 'Added on 22 Dec 2026. Department, duties and timetable to be supplied.',
+            'days' => [],
+        ],
+        [
+            'first' => 'Tumi', 'surname' => null, 'department' => null,
+            'notes' => 'Added on 22 Dec 2026. Department, duties and timetable to be supplied.',
+            'days' => [],
         ],
     ];
 
@@ -93,7 +94,7 @@ class WorkforceSeeder extends Seeder
                 ]);
             }
 
-            if (WorkSchedule::query()->where('employee_id', $employee->id)->exists()) {
+            if ($person['days'] === [] || WorkSchedule::query()->where('employee_id', $employee->id)->exists()) {
                 continue;
             }
 

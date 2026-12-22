@@ -30,6 +30,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'include_bank_details' => 'boolean',
             'bill_to' => 'encrypted:array',
             'subtotal_cents' => MoneyCast::class,
             'discount_cents' => MoneyCast::class,
@@ -44,7 +45,7 @@ class Invoice extends Model
 
     protected function mutableAfterIssue(): array
     {
-        return ['voided_at', 'updated_at'];
+        return ['voided_at', 'include_bank_details', 'updated_at'];
     }
 
     /**

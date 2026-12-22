@@ -52,7 +52,7 @@
                 <td class="summary-left"></td>
                 <td class="summary-right">
                     <table class="totals">
-                        <tr class="grand"><td class="serif">Credit</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
+                        <tr class="grand"><td class="serif">Credit @if ($vatNumber)<span class="incl-vat">includes VAT</span>@endif</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
                     </table>
                 </td>
             </tr>
@@ -96,7 +96,7 @@
                         @if (! $document->tax_cents->isZero())
                             <tr><td>VAT</td><td class="num">{{ $document->tax_cents->format() }}</td></tr>
                         @endif
-                        <tr class="grand"><td class="serif">Total</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
+                        <tr class="grand"><td class="serif">Total @if ($vatNumber)<span class="incl-vat">includes VAT</span>@endif</td><td class="num">{{ $document->total_cents->format() }}</td></tr>
                         @if ($isInvoice)
                             <tr><td>Paid</td><td class="num">{{ $document->amountPaid()->format() }}</td></tr>
                             @if (! $document->creditedAmount()->isZero())
@@ -113,11 +113,12 @@
             <div class="box">{!! nl2br(e($document->notes)) !!}</div>
         @endif
 
-        @if ($bank && ($stamp ?? null) !== 'PAID')
+        @if ($bank && $document->include_bank_details && ($stamp ?? null) !== 'PAID')
+            {{-- "Add Banking Details": printed last, so it sits just above the terms and conditions. --}}
             <div class="box">
-                <span class="label">Pay by EFT</span><br>
-                {{ $bank['bank'] }} · {{ $bank['account_name'] }}<br>
-                Account {{ $bank['account_number'] }} · Branch {{ $bank['branch_code'] }}<br>
+                <span class="label">Banking details</span><br>
+                Account name: <strong>{{ $bank['account_name'] }}</strong><br>
+                Bank: {{ $bank['bank'] }} · Account number: {{ $bank['account_number'] }} · Branch code: {{ $bank['branch_code'] }}@if ($bank['swift_code']) · Swift code: {{ $bank['swift_code'] }}@endif<br>
                 Reference: <strong>{{ $document->booking?->reference ?? $document->number }}</strong><br>
                 <span class="muted">Your booking is confirmed once the money reaches our account. Proof of payment alone does not confirm a booking.</span>
             </div>

@@ -79,6 +79,7 @@ class Quotation extends Model
     protected function casts(): array
     {
         return [
+            'include_bank_details' => 'boolean',
             'recipient_email' => 'encrypted',
             'recipient_phone' => 'encrypted',
             'items' => 'array',
@@ -95,7 +96,7 @@ class Quotation extends Model
 
     protected function mutableAfterIssue(): array
     {
-        return ['converted_invoice_id', 'booking_id', 'updated_at'];
+        return ['converted_invoice_id', 'booking_id', 'include_bank_details', 'updated_at'];
     }
 
     /**

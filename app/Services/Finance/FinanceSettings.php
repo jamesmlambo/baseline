@@ -41,7 +41,7 @@ class FinanceSettings
     }
 
     /**
-     * @return array{bank: ?string, account_name: ?string, account_number: ?string, branch_code: ?string}|null
+     * @return array{bank: ?string, account_name: ?string, account_number: ?string, branch_code: ?string, swift_code: ?string}|null
      */
     public function bankDetails(): ?array
     {
@@ -50,6 +50,7 @@ class FinanceSettings
             'account_name' => Setting::get('payments.bank_account_name'),
             'account_number' => Setting::get('payments.bank_account_number'),
             'branch_code' => Setting::get('payments.bank_branch_code'),
+            'swift_code' => Setting::get('payments.bank_swift_code'),
         ];
 
         return $details['account_number'] !== null ? $details : null;

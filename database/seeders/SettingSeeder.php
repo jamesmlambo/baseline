@@ -48,6 +48,7 @@ class SettingSeeder extends Seeder
             $this->setting('payments', 'payments.bank_account_name', 'Bank account name', null, 'string', 'PEND-04'),
             $this->setting('payments', 'payments.bank_account_number', 'Bank account number', null, 'string', 'PEND-04'),
             $this->setting('payments', 'payments.bank_branch_code', 'Bank branch code', null, 'string', 'PEND-04'),
+            $this->setting('payments', 'payments.bank_swift_code', 'Bank Swift code (for payments from abroad)', null, 'string', null, 'Printed with the banking details when set.'),
             $this->setting('payments', 'payments.vat_number', 'VAT number', null, 'string', 'VERIFY', 'Only if the business is VAT-registered. Leave empty otherwise.'),
             $this->setting('payments', 'payments.vat_rate_percent', 'VAT rate added to invoices (%)', null, 'integer', 'VERIFY', 'Leave empty unless a tax adviser confirms VAT applies (COMPLIANCE_TODO).'),
             $this->setting('payments', 'payments.invoice_due_days', 'Invoice due after (days)', 0, 'integer', 'PEND-05', 'Development default: due immediately.'),

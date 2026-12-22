@@ -138,6 +138,7 @@
                             <dt class="text-ink-900/60">Account name</dt><dd>{{ $bank['account_name'] }}</dd>
                             <dt class="text-ink-900/60">Account number</dt><dd class="font-mono">{{ $bank['account_number'] }}</dd>
                             <dt class="text-ink-900/60">Branch code</dt><dd class="font-mono">{{ $bank['branch_code'] }}</dd>
+                            @if ($bank['swift_code'])<dt class="text-ink-900/60">Swift code</dt><dd class="font-mono">{{ $bank['swift_code'] }}</dd>@endif
                             <dt class="text-ink-900/60">Reference</dt><dd class="font-mono font-semibold">{{ $booking->reference }}</dd>
                         </dl>
                         <p class="mt-3 text-xs text-ink-900/60">Your booking is confirmed when the money reaches our account. A proof of payment helps us find it faster but does not confirm the booking on its own.</p>

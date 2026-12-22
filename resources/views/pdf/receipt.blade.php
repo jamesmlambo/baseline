@@ -32,6 +32,7 @@
             <td style="text-align:right;">
                 <div class="label">Amount received</div>
                 <div class="amount-figure serif">{{ $document->amount_cents->format() }}</div>
+                @if ($vatNumber)<div class="incl-vat" style="margin-left:0;">includes VAT</div>@endif
                 <div class="stamp stamp-paid" style="margin-top:4pt;font-size:13pt;padding:3pt 12pt;">RECEIVED</div>
             </td>
         </tr>

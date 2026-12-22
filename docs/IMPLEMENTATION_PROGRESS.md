@@ -1196,3 +1196,12 @@ Pre-launch work paused at the owner's request; development continues on the revi
 - A guest coming back from the payment provider now sees what has been recorded: "payment received" (with the amount), "we're confirming your payment" (the page checks again every 5 seconds, 12 times), "still being confirmed", "did not go through", or "we are checking it" (amount mismatch). Cancelling on PayFast's page returns to the booking with "Payment cancelled".
 - The webhook still decides whether money arrived; the page only reports it.
 - Tests: `OnlineBookingTest` 2 new. Full suite 1033 passed.
+
+## Documents: VAT number, "includes VAT", Add Banking Details; staff changes (22 Dec 2026)
+
+- Client instructions of 22 Dec 2026. The VAT number (setting `payments.vat_number`) is printed in the header of every invoice, quotation, receipt and credit note; when it is set, "includes VAT" is printed beside the total (and the receipt's amount). The VAT rate setting stays empty: prices already include VAT, so no VAT is added on top.
+- "Add Banking Details" tick box on the new-invoice and new-quotation forms (`include_bank_details` on both tables, allowed to change after issue because it is presentation only). When ticked, the lodge's banking details are printed as the last block, just above the terms and conditions. Documents the system issues by itself (website bookings, channel imports, quotation conversions) keep printing them as before. Paid invoices never show them.
+- New setting `payments.bank_swift_code`, printed with the banking details (documents and the guest booking page).
+- Banking details themselves are entered by the owner under Settings › Payments; saving them also switches on bank transfer for website bookings.
+- Staff: Valencia and Sandile removed from `WorkforceSeeder` (and Valencia's catalogue duties), Simon and Tumi added with no department or timetable until supplied. On the live site the two records are set to inactive with an end date, and their duties stopped, rather than deleted, so attendance history is kept.
+- Tests: `DocumentLayoutTest` 3 new (4 cases); `WorkforceScheduleTest` and `WorkforceDutiesTest` updated for the new staff list.

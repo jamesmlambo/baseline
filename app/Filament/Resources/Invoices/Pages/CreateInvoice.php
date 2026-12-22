@@ -48,6 +48,8 @@ class CreateInvoice extends CreateRecord
             throw new Halt;
         }
 
+        $invoice->forceFill(['include_bank_details' => (bool) ($data['add_bank_details'] ?? false)])->save();
+
         if ($data['send_email'] ?? false) {
             $this->emailToGuest($invoice, $booking, $data['message'] ?? null);
         }

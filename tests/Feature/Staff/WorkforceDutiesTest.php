@@ -701,12 +701,12 @@ it('WFM-23 refuses to make a room task for a room someone else looks after', fun
 });
 
 it('WFM-08 gives the supplied duties to someone added in the admin with only a full name', function (): void {
-    Employee::query()->create(['full_name' => 'Valencia', 'status' => EmployeeStatus::Active]);
+    Employee::query()->create(['full_name' => 'Lehlohonolo', 'status' => EmployeeStatus::Active]);
     Employee::query()->create(['full_name' => 'Isaac Demo', 'first_name' => 'Isaac', 'status' => EmployeeStatus::Active, 'is_demo' => true]);
 
     $this->seed(WorkforceCatalogueSeeder::class);
     $this->seed(WorkforceCatalogueSeeder::class);
 
-    expect(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('full_name', 'Valencia'))->count())->toBeGreaterThan(0)
+    expect(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('full_name', 'Lehlohonolo'))->count())->toBeGreaterThan(0)
         ->and(DutyAssignment::query()->whereHas('employee', fn ($query) => $query->where('is_demo', true))->count())->toBe(0);
 });

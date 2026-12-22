@@ -81,6 +81,7 @@
         .bottom { position: fixed; left: 30pt; right: 30pt; bottom: 14pt; }
         .bottom-spacer { visibility: hidden; margin-top: 12pt; padding-bottom: 14pt; }
         .foot { margin: 0 0 5pt; font-size: 6.8pt; color: #78716c; text-align: center; }
+        .incl-vat { margin-left: 4pt; font-family: Helvetica, Arial, sans-serif; font-size: 7pt; font-weight: normal; letter-spacing: 0; }
         .terms { border-top: 0.8pt solid #c7a668; padding-top: 5pt; color: #44403c; font-size: 6.4pt; line-height: 1.3; text-align: justify; }
         .terms h2 { margin: 0 0 2.5pt; font-size: 7.4pt; letter-spacing: 1.6pt; color: #26352b; text-align: center; }
         .terms p { margin: 0 0 2pt; }

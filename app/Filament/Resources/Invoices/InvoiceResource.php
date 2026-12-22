@@ -95,6 +95,7 @@ class InvoiceResource extends Resource
             DiscountFields::section(),
             Section::make('Send')
                 ->schema([
+                    InvoiceActions::bankDetailsField(),
                     Toggle::make('send_email')
                         ->label('Email it to the guest now')
                         ->helperText('Uses the email address on the booking.')

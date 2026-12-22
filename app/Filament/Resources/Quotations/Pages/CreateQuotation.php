@@ -48,6 +48,8 @@ class CreateQuotation extends CreateRecord
             throw new Halt;
         }
 
+        $quotation->forceFill(['include_bank_details' => (bool) ($data['add_bank_details'] ?? false)])->save();
+
         if ($data['send_email'] ?? false) {
             $this->emailToCustomer($quotation, $data['message'] ?? null);
         }

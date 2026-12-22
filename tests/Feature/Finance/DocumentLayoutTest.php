@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 require_once __DIR__.'/FinanceTestHelpers.php';
 
+use App\Actions\Payments\IssueBookingInvoice;
+use App\Enums\PaymentMethod;
+use App\Enums\StaffRole;
+use App\Filament\Resources\Invoices\Pages\CreateInvoice;
+use App\Filament\Resources\Quotations\Pages\CreateQuotation;
+use App\Models\Invoice;
+use App\Models\Quotation;
 use App\Models\Setting;
+use App\Services\Finance\DocumentIssuer;
 use App\Services\Finance\DocumentPdf;
 use App\Services\Payments\GatewayEvent;
+use App\Services\Payments\PaymentLedger;
 use App\Support\DocumentTerms;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     seedFinanceSettings();
@@ -56,3 +67,67 @@ it('PAY-02 makes a long invoice smaller so it still fits on one page with its te
 
     expect($result['pages'])->toBe(1)->and($result['fit'])->toBeGreaterThan(0);
 });
+
+it('PAY-02 prints the VAT number and "includes VAT" beside the total on invoices, quotations and receipts', function (): void {
+    $booking = reserve();
+    sendFakeWebhook(GatewayEvent::SUCCEEDED, startFakePayment($booking))->assertOk();
+    $documents = [$booking->currentInvoice(), app(DocumentIssuer::class)->quotationForBooking($booking), $booking->receipts()->sole()];
+    $pdf = app(DocumentPdf::class);
+
+    foreach ($documents as $document) {
+        expect($pdf->html($document))->not->toContain('VAT no.')->not->toContain('includes VAT');
+    }
+
+    Setting::query()->where('key', 'payments.vat_number')->sole()->update(['value' => '4999999999']);
+
+    foreach ($documents as $document) {
+        expect($pdf->html($document))->toContain('VAT no. 4999999999')->toContain('includes VAT');
+    }
+});
+
+it('PAY-02 prints the banking details, with the Swift code, only on documents that asked for them', function (): void {
+    setBankDetails();
+    Setting::query()->where('key', 'payments.bank_swift_code')->sole()->update(['value' => 'DEMOZAJJ']);
+    $invoice = reserve()->currentInvoice();
+    $pdf = app(DocumentPdf::class);
+
+    expect($pdf->html($invoice))->toContain('Banking details')->toContain('Account name: <strong>Lodge@Nyala (DEMO)</strong>')
+        ->toContain('Branch code: 000000 · Swift code: DEMOZAJJ');
+
+    $invoice->forceFill(['include_bank_details' => false])->save();
+
+    expect($pdf->html($invoice->fresh()))->not->toContain('Banking details')->not->toContain('0000000000');
+});
+
+it('PAY-02 adds the banking details to a new invoice or quotation only when "Add Banking Details" is ticked', function (bool $ticked): void {
+    $undoRepeaterFake = Repeater::fake();
+    setBankDetails();
+    $booking = reserve();
+    app(PaymentLedger::class)->recordAtReception($booking, PaymentMethod::Cash, $booking->total_cents, staffUser(StaffRole::Receptionist));
+    $this->actingAs(staffUser(StaffRole::Manager));
+
+    Livewire::test(CreateInvoice::class)
+        ->assertSchemaComponentExists('add_bank_details')
+        ->fillForm(['booking_id' => $booking->id, 'kind' => IssueBookingInvoice::CHARGE, 'description' => 'Airport transfer', 'quantity' => 1, 'unit_price' => '350', 'add_bank_details' => $ticked])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    Livewire::test(CreateQuotation::class)
+        ->fillForm([
+            'recipient_name' => 'Thandi Demo', 'arrival' => '2027-06-10', 'departure' => '2027-06-12',
+            'rooms' => [['accommodation_type_id' => financeRoomType()->id, 'rooms' => 1, 'adults' => 2, 'children' => 0]], 'extras' => [], 'services' => [],
+            'valid_days' => 7, 'add_bank_details' => $ticked,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $invoice = Invoice::query()->latest('id')->first();
+    expect($booking->invoices()->count())->toBe(2);
+    $quotation = Quotation::query()->sole();
+
+    expect($invoice->include_bank_details)->toBe($ticked)
+        ->and($quotation->include_bank_details)->toBe($ticked)
+        ->and(str_contains(app(DocumentPdf::class)->html($quotation), 'Banking details'))->toBe($ticked);
+
+    $undoRepeaterFake();
+})->with(['ticked' => true, 'not ticked' => false]);

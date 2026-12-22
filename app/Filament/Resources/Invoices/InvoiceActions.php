@@ -8,8 +8,10 @@ use App\Filament\Actions\PaymentActions;
 use App\Filament\Forms\PhoneInput;
 use App\Models\Invoice;
 use App\Services\Finance\DocumentPdf;
+use App\Services\Finance\FinanceSettings;
 use App\Services\Finance\InvoiceDelivery;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -84,6 +86,22 @@ final class InvoiceActions
             ->maxLength(InvoiceDelivery::MAX_MESSAGE_LENGTH)
             ->placeholder('e.g. Thank you for staying with us. The airport transfer has been added as discussed.')
             ->helperText('Shown at the top of the email, above the invoice details.');
+    }
+
+    /**
+     * "Add Banking Details" (client request 22 Dec 2026): print the lodge's banking details on the
+     * document, just above the terms and conditions.
+     */
+    public static function bankDetailsField(): Checkbox
+    {
+        $saved = app(FinanceSettings::class)->bankDetails() !== null;
+
+        return Checkbox::make('add_bank_details')
+            ->label('Add Banking Details')
+            ->default(false)
+            ->helperText($saved
+                ? 'Prints the lodge\'s banking details before the terms and conditions.'
+                : 'No banking details are saved yet. Add them under Settings › Payments first, or nothing is printed.');
     }
 
     public static function whatsApp(): Action

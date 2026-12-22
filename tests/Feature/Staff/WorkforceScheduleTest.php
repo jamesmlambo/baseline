@@ -56,29 +56,32 @@ function employeeNamed(string $firstName): Employee
 
 // --- Staff set-up (WFM-03) ------------------------------------------------------------------
 
-it('WFM-03 sets up the seven employees once, reusing an existing record and inventing nothing', function (): void {
+it('WFM-03 sets up the employees once, reusing an existing record and inventing nothing', function (): void {
     $existing = Employee::query()->create(['full_name' => 'Thabo', 'status' => EmployeeStatus::Active, 'notes' => 'Already here']);
 
     $this->seed(WorkforceSeeder::class);
     $this->seed(WorkforceSeeder::class);
 
     expect(Employee::query()->count())->toBe(7)
-        ->and(WorkSchedule::query()->count())->toBe(7)
+        ->and(WorkSchedule::query()->count())->toBe(5)
+        ->and(Employee::query()->whereIn('first_name', ['Valencia', 'Sandile'])->exists())->toBeFalse()
+        ->and(employeeNamed('Simon')->department_id)->toBeNull()
+        ->and(employeeNamed('Tumi')->status)->toBe(EmployeeStatus::Active)
         ->and($existing->fresh()->notes)->toBe('Already here')
         ->and(employeeNamed('Keneuoe')->full_name)->toBe('Keneuoe Salewe')
         ->and(Employee::query()->whereNotNull('phone')->orWhereNotNull('date_of_birth')->orWhereNotNull('user_id')->count())->toBe(0)
         ->and(WorkSchedule::query()->whereNotNull('effective_from')->count())->toBe(0);
 });
 
-it('WFM-03 configures the supplied weekly hours: 274.5 in total before breaks', function (): void {
+it('WFM-03 configures the supplied weekly hours: 197.5 in total before breaks', function (): void {
     $this->seed(WorkforceSeeder::class);
 
     $hours = WorkSchedule::query()->with('employee')->get()
         ->mapWithKeys(fn (WorkSchedule $schedule): array => [$schedule->employee->first_name => $schedule->weeklyMinutes() / 60]);
 
     expect($hours->all())->toEqual([
-        'Lehlohonolo' => 42.5, 'Valencia' => 40, 'Keneuoe' => 35, 'Thato' => 35, 'Thabo' => 43, 'Isaac' => 42, 'Sandile' => 37,
-    ])->and($hours->sum())->toEqual(274.5);
+        'Lehlohonolo' => 42.5, 'Keneuoe' => 35, 'Thato' => 35, 'Thabo' => 43, 'Isaac' => 42,
+    ])->and($hours->sum())->toEqual(197.5);
 });
 
 it('WFM-03 gives the supplied staffing levels per weekday once the timetables are published', function (): void {
@@ -91,10 +94,10 @@ it('WFM-03 gives the supplied staffing levels per weekday once the timetables ar
         ->count());
 
     // Monday … Sunday
-    expect($week->all())->toBe([4, 5, 6, 6, 6, 7, 2]);
+    expect($week->all())->toBe([3, 5, 5, 4, 4, 5, 1]);
 });
 
-it('WFM-03 has the right Saturday hours for Thabo, Isaac and Sandile, and the 15:00 lunch for Salewe and Thato', function (): void {
+it('WFM-03 has the right Saturday hours for Thabo and Isaac, and the 15:00 lunch for Salewe and Thato', function (): void {
     $this->seed(WorkforceSeeder::class);
     publishSuppliedTimetables();
     $saturday = sast('2027-06-26');
@@ -102,7 +105,6 @@ it('WFM-03 has the right Saturday hours for Thabo, Isaac and Sandile, and the 15
 
     expect($roster->dayFor(employeeNamed('Thabo'), $saturday)->shift->timesLabel())->toBe('12:00–20:00')
         ->and($roster->dayFor(employeeNamed('Isaac'), $saturday)->shift->timesLabel())->toBe('08:00–15:00')
-        ->and($roster->dayFor(employeeNamed('Sandile'), $saturday)->shift->timesLabel())->toBe('10:00–20:00')
         ->and($roster->dayFor(employeeNamed('Keneuoe'), $saturday)->breakLabel())->toBe('Lunch from 15:00')
         ->and($roster->dayFor(employeeNamed('Thato'), $saturday)->breakMinutes)->toBeNull();
 });
@@ -396,7 +398,7 @@ it('WFM-03 puts the supplied timetables to use where they are still untouched dr
     $publish->up();
 
     $thato = app(Roster::class)->dayFor(employeeNamed('Thato'), sast('2027-06-15'));
-    expect(WorkSchedule::query()->where('status', WorkSchedule::PUBLISHED)->count())->toBe(6)
+    expect(WorkSchedule::query()->where('status', WorkSchedule::PUBLISHED)->count())->toBe(4)
         ->and(WorkSchedule::query()->where('status', WorkSchedule::PUBLISHED)->pluck('effective_from')->map->toDateString()->unique()->all())->toBe(['2027-06-14'])
         ->and($dated->fresh()->status)->toBe(WorkSchedule::DRAFT)
         ->and($thato->kind)->toBe('working')
